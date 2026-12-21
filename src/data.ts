@@ -69,7 +69,7 @@ export const projects: Project[] = [
     id: 'barn',
     title: 'Timber Frame Barn',
     context: 'Farm build',
-    date: '2023',
+    date: '2018 – 2023',
     team: 'Crew of about 10',
     summary: 'A timber frame barn, about 100 by 40 feet, with a hand-cut frame made from lumber the crew harvested.',
     did: [
