@@ -31,7 +31,7 @@ function SectionTitle({ n, title, note }: { n: string; title: string; note?: str
 const isDrawing = (m: Media) => /cad|wiring/.test(m.src)
 
 /** Loads nothing until scrolled into view, then plays muted (with controls so you can unmute); pauses when off screen. */
-function LazyVideo({ m, className }: { m: Media; className: string }) {
+function LazyVideo({ m, className, onEnded }: { m: Media; className: string; onEnded?: () => void }) {
   const ref = useRef<HTMLVideoElement>(null)
   useEffect(() => {
     const v = ref.current
@@ -53,7 +53,8 @@ function LazyVideo({ m, className }: { m: Media; className: string }) {
       poster={m.poster ? asset(m.poster) : undefined}
       className={className}
       muted
-      loop
+      loop={!onEnded}
+      onEnded={onEnded}
       playsInline
       controls
       preload="none"
@@ -62,19 +63,56 @@ function LazyVideo({ m, className }: { m: Media; className: string }) {
   )
 }
 
-function MediaView({ m, className = '' }: { m: Media; className?: string }) {
+function MediaView({ m, className = '', onEnded }: { m: Media; className?: string; onEnded?: () => void }) {
   const fit = isDrawing(m) ? 'object-contain bg-white' : 'object-cover'
   return m.video ? (
-    <LazyVideo m={m} className={`h-full w-full ${fit} ${className}`} />
+    <LazyVideo m={m} className={`h-full w-full ${fit} ${className}`} onEnded={onEnded} />
   ) : (
     <img src={asset(m.src)} alt={m.alt} loading="lazy" className={`h-full w-full ${fit} ${className}`} />
   )
+}
+
+const PHOTO_MS = 4000
+const VIDEO_MS = 18000
+
+/** Moves to the next photo every 4s while the gallery is on screen. Videos play to the end (18s at most).
+    Hovering pauses it; picking a thumbnail or touching a video's controls stops it. */
+function useAutoAdvance(all: Media[], sel: number, setSel: (n: number) => void) {
+  const ref = useRef<HTMLDivElement>(null)
+  const [inView, setInView] = useState(false)
+  const [paused, setPaused] = useState(false)
+  const [stopped, setStopped] = useState(false)
+  useEffect(() => {
+    const el = ref.current
+    if (!el) return
+    const io = new IntersectionObserver(([e]) => setInView(e.isIntersecting), { threshold: 0.5 })
+    io.observe(el)
+    return () => io.disconnect()
+  }, [])
+  const running = inView && !paused && !stopped && all.length > 1
+  const isVideo = !!all[sel]?.video
+  const next = (sel + 1) % (all.length || 1)
+  useEffect(() => {
+    if (!running) return
+    const t = window.setTimeout(() => setSel(next), isVideo ? VIDEO_MS : PHOTO_MS)
+    return () => window.clearTimeout(t)
+  }, [running, isVideo, next, setSel])
+  return {
+    ref,
+    stop: () => setStopped(true),
+    onEnded: stopped || all.length < 2 ? undefined : () => setSel(next),
+    hover: {
+      onPointerEnter: (e: React.PointerEvent) => e.pointerType === 'mouse' && setPaused(true),
+      onPointerLeave: () => setPaused(false),
+    },
+  }
 }
 
 function ProjectTile({ p, i }: { p: Project; i: number }) {
   const all = p.cover ? [p.cover, ...p.gallery] : p.gallery
   const [sel, setSel] = useState(0)
   const cur: Media | undefined = all[sel]
+  const auto = useAutoAdvance(all, sel, setSel)
   return (
     <article id={p.id} className="grid scroll-mt-4 grid-cols-1 gap-3 lg:grid-cols-[1.35fr_1fr]">
       {!cur ? (
@@ -90,15 +128,28 @@ function ProjectTile({ p, i }: { p: Project; i: number }) {
         </R>
       ) : (
       <R className="tile flex flex-col gap-3 p-3">
-        <div className="relative aspect-[4/3] overflow-hidden rounded-[12px] bg-white lg:aspect-auto lg:h-[34rem]">
-          <MediaView key={cur.src} m={cur} />
+        <div
+          ref={auto.ref}
+          {...auto.hover}
+          className="relative aspect-[4/3] overflow-hidden rounded-[12px] bg-white lg:aspect-auto lg:h-[34rem]"
+        >
+          <div className="flex h-full transition-transform duration-700 ease-in-out" style={{ transform: `translateX(-${sel * 100}%)` }}>
+            {all.map((m, j) => (
+              <div key={m.src} className="h-full w-full shrink-0" inert={j !== sel} onPointerDown={m.video ? auto.stop : undefined}>
+                <MediaView m={m} onEnded={j === sel ? auto.onEnded : undefined} />
+              </div>
+            ))}
+          </div>
         </div>
         <div className="grid gap-2" style={{ gridTemplateColumns: `repeat(${all.length}, minmax(0, 1fr))` }}>
           {all.map((m, j) => (
             <button
               key={m.src}
               type="button"
-              onClick={() => setSel(j)}
+              onClick={() => {
+                auto.stop()
+                setSel(j)
+              }}
               aria-label={`Show: ${m.caption ?? m.alt}`}
               className={`aspect-square overflow-hidden rounded-[10px] bg-white transition ${j === sel ? 'ring-2 ring-ink ring-offset-2 ring-offset-white/0' : 'opacity-60 hover:opacity-100'}`}
             >
