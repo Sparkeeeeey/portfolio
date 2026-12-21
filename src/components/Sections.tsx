@@ -72,11 +72,23 @@ function MediaView({ m, className = '' }: { m: Media; className?: string }) {
 }
 
 function ProjectTile({ p, i }: { p: Project; i: number }) {
-  const all = [p.cover, ...p.gallery]
+  const all = p.cover ? [p.cover, ...p.gallery] : p.gallery
   const [sel, setSel] = useState(0)
-  const cur = all[sel]
+  const cur: Media | undefined = all[sel]
   return (
     <article id={p.id} className="grid scroll-mt-4 grid-cols-1 gap-3 lg:grid-cols-[1.35fr_1fr]">
+      {!cur ? (
+        <R className="tile flex flex-col p-6 sm:p-8">
+          <dl className="flex flex-1 flex-col divide-y divide-line">
+            {p.facts?.map((f) => (
+              <div key={f.label} className="flex flex-1 flex-col justify-center py-6">
+                <dt className="label order-last mt-3">{f.label}</dt>
+                <dd className="text-4xl font-semibold tracking-tight sm:text-6xl">{f.value}</dd>
+              </div>
+            ))}
+          </dl>
+        </R>
+      ) : (
       <R className="tile flex flex-col gap-3 p-3">
         <div className="relative aspect-[4/3] overflow-hidden rounded-[12px] bg-white lg:aspect-auto lg:h-[34rem]">
           <MediaView key={cur.src} m={cur} />
@@ -100,6 +112,7 @@ function ProjectTile({ p, i }: { p: Project; i: number }) {
         </div>
         {cur.caption && <p className="px-1 pb-1 text-xs text-mute">{cur.caption}</p>}
       </R>
+      )}
 
       <R className="tile flex flex-col p-6 sm:p-8" style={{ '--d': '120ms' }}>
         <div className="flex items-start justify-between gap-4">
@@ -120,10 +133,12 @@ function ProjectTile({ p, i }: { p: Project; i: number }) {
         <p className="mt-5 leading-relaxed">{p.summary}</p>
 
         <div className="mt-7 space-y-6 text-sm leading-relaxed">
-          <div>
-            <p className="label mb-2">Problem</p>
-            <p>{p.problem}</p>
-          </div>
+          {p.problem && (
+            <div>
+              <p className="label mb-2">Problem</p>
+              <p>{p.problem}</p>
+            </div>
+          )}
           <div>
             <p className="label mb-2">What I did</p>
             <ul className="space-y-2">
@@ -238,7 +253,8 @@ export function About() {
               <Arrow />
             </div>
             <p className="mt-6 text-6xl font-semibold tracking-tight">2nd</p>
-            <p className="text-sm opacity-70">worldwide of 5,000+ teams</p>
+            <p className="text-sm opacity-70">in the world in driver skills</p>
+            <p className="text-sm opacity-70">#7 of 6,383 teams in combined skills</p>
             <h3 className="mt-5 text-lg font-semibold">{award.title}</h3>
             <p className="mt-1 text-sm opacity-70">Team captain, design lead and programmer. See the robots →</p>
           </R>

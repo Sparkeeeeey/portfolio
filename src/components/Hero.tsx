@@ -46,7 +46,7 @@ export default function Hero() {
     Object.assign(el.style, { left: `${start.left}px`, top: `${start.top}px`, width: `${w}px`, height: `${h}px` })
 
     // Keep the photo hidden until it has actually loaded AND the tab is on screen; only then fade it in
-    // and start the ~1s hold. (Otherwise a slow connection or a background tab plays the whole intro
+    // and start the ~0.5s hold. (Otherwise a slow connection or a background tab plays the whole intro
     // before anyone sees it.)
     el.style.opacity = '0'
     let fadeIn: Animation | undefined
@@ -72,12 +72,12 @@ export default function Hero() {
           { opacity: 0, transform: 'scale(0.96)' },
           { opacity: 1, transform: 'scale(1)' },
         ],
-        { duration: 900, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'both' },
+        { duration: 350, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'both' },
       )
-      t = window.setTimeout(start2, 1300)
+      t = window.setTimeout(start2, 500)
     })
 
-    // Hold the photo centered for ~1s, or start the move on the first scroll attempt
+    // Hold the photo centered for ~0.5s, or start the move on the first scroll attempt
     let move: Animation | undefined
     let started = false
     const start2 = () => {
@@ -93,7 +93,7 @@ export default function Hero() {
           { left: `${start.left}px`, top: `${start.top}px`, width: `${start.width}px`, height: `${start.height}px` },
           { left: `${r.left}px`, top: `${r.top}px`, width: `${r.width}px`, height: `${r.height}px` },
         ],
-        { duration: 1200, easing: EASE, fill: 'forwards' },
+        { duration: 700, easing: EASE, fill: 'forwards' },
       )
       move.onfinish = () => {
         setPhase('done')
@@ -178,8 +178,8 @@ export default function Hero() {
           </div>
           <div className="relative min-h-[260px] flex-1 overflow-hidden rounded-[12px]">
             <img
-              src={asset(featured.cover.src)}
-              alt={featured.cover.alt}
+              src={asset(featured.cover!.src)}
+              alt={featured.cover!.alt}
               className="absolute inset-0 h-full w-full object-cover transition-transform duration-700 group-hover:scale-[1.03]"
             />
           </div>

@@ -27,11 +27,13 @@ export type Project = {
   date: string
   team: string
   summary: string
-  problem: string
+  problem?: string
   did: string[]
   result?: string
   skills: string[]
-  cover: Media
+  cover?: Media
+  /** Shown in the media panel when there is no cover photo yet */
+  facts?: { value: string; label: string }[]
   gallery: Media[]
   logos?: { src: string; alt: string }[]
 }
@@ -49,9 +51,10 @@ export const projects: Project[] = [
     did: [
       'Modeled the full rig in SolidWorks, adjustable across multiple axes so it can be set up for different products, then took it through design review with the lead engineer.',
       'Fabricated it with CNC machining, laser cutting and shop tools.',
-      'Wired all electronics and pneumatics and integrated a load cell to measure force during testing.',
+      'Wired all electronics and pneumatics: an 80 mm bore cylinder on a 100 psi supply (about 780 lbf theoretical push force) driving through a load cell that measures force during testing.',
       'Documented every circuit in TinyCAD wiring diagrams so other engineers can maintain and modify the rig.',
     ],
+    result: 'Used for product testing at Rifton, and still in service there today.',
     skills: ['SolidWorks', 'Design review', 'CNC machining', 'Laser cutting', 'Pneumatics', 'Control wiring', 'Load cell', 'TinyCAD'],
     cover: { src: '/img/rig-hero.webp', alt: 'Completed pneumatic testing rig installed in its frame', caption: 'The finished rig, wired and installed.' },
     gallery: [
@@ -59,6 +62,26 @@ export const projects: Project[] = [
       { src: '/img/rig-start.webp', alt: 'Early assembly of the rig', caption: 'Early assembly.' },
       { src: '/img/rig-frame.webp', alt: 'Rig mounted in its frame', caption: 'Mounted in the frame.' },
       { src: '/img/rig-wiring.webp', alt: 'TinyCAD pneumatic wiring diagram', caption: 'Pneumatic wiring diagram in TinyCAD.' },
+    ],
+  },
+  {
+    id: 'barn',
+    title: 'Timber Frame Barn',
+    context: 'Farm build',
+    date: '2023',
+    team: 'Crew of about 10',
+    summary: 'A timber frame barn, about 100 by 40 feet, with a hand-cut frame made from lumber the crew harvested.',
+    did: [
+      'Helped set the rebar for the concrete footings, piers and slab.',
+      'Cut and fitted many of the frame’s joints by hand with chisels and hand drills, including pegged scarf and post-and-beam joints.',
+      'Worked across most of the build with a crew of around 10; roofing, electrical and plumbing were done by others.',
+    ],
+    skills: ['Timber framing', 'Joinery', 'Rebar', 'Concrete prep', 'Hand tools', 'Crew work'],
+    cover: { src: '/img/barn-exterior.webp', alt: 'Finished timber frame barn with dark board-and-batten siding', caption: 'The finished barn.' },
+    gallery: [
+      { src: '/img/barn-scarf.webp', alt: 'Wedged and pegged scarf joint in a timber beam, with a diagonal brace', caption: 'Wedged and pegged scarf joint joining two beam timbers, with a diagonal brace below.' },
+      { src: '/img/barn-post.webp', alt: 'Pegged post-and-beam joint', caption: 'Pegged post-and-beam joint.' },
+      { src: '/img/barn-aisle.webp', alt: 'Inside the finished barn, with timber posts and horse stalls', caption: 'Inside the barn.' },
     ],
   },
   {
@@ -124,9 +147,9 @@ export const projects: Project[] = [
       'Led the team as captain and design lead, taking each robot from concept and CAD through build, testing and iteration.',
       'Programmed the robot in C++, including the autonomous skills routines.',
       'Won Tournament Champion and Robot Skills Challenge Champion at the 2024 Southern New York State Championship.',
-      'Finished #7 of 6,383 teams in the 2023–24 final world skills standings and competed at the VEX World Championship.',
+      'Ranked 2nd in the world in driver skills and #7 of 6,383 teams in combined skills in the final 2023–24 standings, and competed at the VEX World Championship.',
     ],
-    result: '2024 Southern New York State Champions and VEX World Championship competitors.',
+    result: '2024 Southern New York State Champions, 2nd in the world in driver skills, #7 in combined skills.',
     skills: ['Mechanical design', 'CAD', 'C++', 'Autonomous programming', 'Prototyping', 'Leadership'],
     cover: {
       src: '/img/vex-worlds-match.mp4',
@@ -211,8 +234,8 @@ export const extras = {
   },
   award: {
     logo: '/img/logos/vex.png',
-    title: 'VEX Robotics: New York State Champions',
-    detail: 'Team captain, design lead and programmer. 2nd worldwide out of 5,000+ teams.',
+    title: 'VEX Robotics: Southern New York State Champions',
+    detail: 'Team captain, design lead and programmer. 2nd worldwide in driver skills, #7 of 6,383 teams in combined skills.',
     year: '2024',
   },
   skills: [

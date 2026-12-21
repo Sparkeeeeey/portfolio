@@ -71,8 +71,8 @@ body {
    (not the tile itself), so the glass stays live during the fade. */
 .enter { transform: translateY(18px); box-shadow: none; }
 .enter > * { opacity: 0; }
-.tiles-in .enter { animation: rise 0.9s cubic-bezier(0.22, 1, 0.36, 1) forwards; animation-delay: var(--d, 0ms); }
-.tiles-in .enter > * { animation: fade 0.9s ease forwards; animation-delay: var(--d, 0ms); }
+.tiles-in .enter { animation: rise 0.5s cubic-bezier(0.22, 1, 0.36, 1) forwards; animation-delay: calc(var(--d, 0ms) * 0.5); }
+.tiles-in .enter > * { animation: fade 0.5s ease forwards; animation-delay: calc(var(--d, 0ms) * 0.5); }
 @keyframes rise { to { transform: none; box-shadow: 0 1px 1px rgba(0, 0, 0, 0.04), 0 12px 32px -14px rgba(0, 0, 0, 0.22); } }
 @keyframes fade { to { opacity: 1; } }
 
