@@ -32,15 +32,20 @@ export type Project = {
   result?: string
   skills: string[]
   cover?: Media
-  /** Shown in the media panel when there is no cover photo yet */
-  facts?: { value: string; label: string }[]
   gallery: Media[]
+  /** The one picture used on the home page */
+  thumb: Media
+  /** One line under the title on the home page */
+  blurb: string
+  status?: string
   logos?: { src: string; alt: string }[]
 }
 
 export const projects: Project[] = [
   {
     id: 'testing-rig',
+    thumb: { src: '/img/rig-hero.webp', alt: 'Completed pneumatic testing rig' },
+    blurb: 'Pneumatic rig that ran 1 million test cycles in two weeks',
     title: 'Product Testing Rig',
     context: 'Rifton Equipment · Mechanical Design Intern',
     date: 'May – Aug 2026',
@@ -66,7 +71,24 @@ export const projects: Project[] = [
     ],
   },
   {
+    id: 'actuators',
+    thumb: { src: '/img/act-hero.webp', alt: 'CAD models of the planetary, cycloidal and capstan actuators' },
+    blurb: 'Three robot joints built around one motor, to find the best gearbox',
+    status: 'In progress',
+    title: 'Actuators',
+    context: 'Robot joint design and comparison',
+    date: 'Dec 2026 – present',
+    team: 'Solo project',
+    summary:
+      'Three robot joints that share one motor, one controller and one base: planetary, cycloidal and capstan. Only the gearbox changes, so the tests will show which one works best in a 3D-printed robot arm.',
+    did: [],
+    skills: ['Onshape', 'Gear design', 'Tolerancing', 'Bearing fits', 'Design for 3D printing', 'Brushless motors'],
+    gallery: [],
+  },
+  {
     id: 'barn',
+    thumb: { src: '/img/barn-exterior.webp', alt: 'Finished timber frame barn' },
+    blurb: '100 by 40 foot barn with a hand-cut frame',
     title: 'Timber Frame Barn',
     context: 'Farm build',
     date: '2018 – 2023',
@@ -87,6 +109,8 @@ export const projects: Project[] = [
   },
   {
     id: 'door-closer',
+    thumb: { src: '/img/door-final.webp', alt: 'Installed door closer' },
+    blurb: 'Pneumatic closer that shuts and locks a door by itself',
     title: 'Self-Closing Door',
     context: 'Access-control mechanism',
     date: 'Jun – Aug 2026',
@@ -111,6 +135,8 @@ export const projects: Project[] = [
   },
   {
     id: 'air-motor',
+    thumb: { src: '/img/motor-quarter.webp', alt: 'Assembled pneumatic motor' },
+    blurb: 'Two-stroke motor machined on a mill and lathe',
     title: 'Air-Powered Motor',
     context: 'Machining project',
     date: '',
@@ -133,6 +159,8 @@ export const projects: Project[] = [
   },
   {
     id: 'vex',
+    thumb: { src: '/img/vex-worlds-robot.webp', alt: 'Team 78792E competition robot' },
+    blurb: 'State champions, 2nd in the world in driver skills',
     logos: [
       { src: '/img/logos/vex.png', alt: 'VEX Robotics' },
       { src: '/img/logos/mount-academy.png', alt: 'The Mount Academy' },

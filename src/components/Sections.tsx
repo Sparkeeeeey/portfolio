@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
-import { asset } from '../asset'
+import { asset, projectUrl } from '../asset'
 import type { Media, Project } from '../data'
 import { experience, extras, person, projects } from '../data'
 import Arrow from './Arrow'
 import Logo from './Logo'
 import { useReveal } from './useReveal'
 
-function R({ as: Tag = 'div', className = '', children, ...rest }: { as?: 'div' | 'article' | 'a'; className?: string; children: React.ReactNode } & Record<string, unknown>) {
+export function R({ as: Tag = 'div', className = '', children, ...rest }: { as?: 'div' | 'article' | 'a'; className?: string; children: React.ReactNode } & Record<string, unknown>) {
   const ref = useReveal<HTMLDivElement>()
   const T = Tag as 'div'
   return (
@@ -108,25 +108,13 @@ function useAutoAdvance(all: Media[], sel: number, setSel: (n: number) => void) 
   }
 }
 
-function ProjectTile({ p, i }: { p: Project; i: number }) {
+export function ProjectTile({ p }: { p: Project }) {
   const all = p.cover ? [p.cover, ...p.gallery] : p.gallery
   const [sel, setSel] = useState(0)
-  const cur: Media | undefined = all[sel]
+  const cur: Media = all[sel]
   const auto = useAutoAdvance(all, sel, setSel)
   return (
-    <article id={p.id} className="grid scroll-mt-4 grid-cols-1 gap-3 lg:grid-cols-[1.35fr_1fr]">
-      {!cur ? (
-        <R className="tile flex flex-col p-6 sm:p-8">
-          <dl className="flex flex-1 flex-col divide-y divide-line">
-            {p.facts?.map((f) => (
-              <div key={f.label} className="flex flex-1 flex-col justify-center py-6">
-                <dt className="label order-last mt-3">{f.label}</dt>
-                <dd className="text-4xl font-semibold tracking-tight sm:text-6xl">{f.value}</dd>
-              </div>
-            ))}
-          </dl>
-        </R>
-      ) : (
+    <article className="grid grid-cols-1 gap-3 lg:grid-cols-[1.35fr_1fr]">
       <R className="tile flex flex-col gap-3 p-3">
         <div
           ref={auto.ref}
@@ -163,16 +151,15 @@ function ProjectTile({ p, i }: { p: Project; i: number }) {
         </div>
         {cur.caption && <p className="px-1 pb-1 text-xs text-mute">{cur.caption}</p>}
       </R>
-      )}
 
       <R className="tile flex flex-col p-6 sm:p-8" style={{ '--d': '120ms' }}>
         <div className="flex items-start justify-between gap-4">
           <p className="label">
-            {String(i + 1).padStart(2, '0')} · {p.team}
+            {p.team}
             {p.date ? ` · ${p.date}` : ''}
           </p>
         </div>
-        <h3 className="mt-4 text-3xl font-semibold leading-tight tracking-tight sm:text-4xl">{p.title}</h3>
+        <h1 className="mt-4 text-3xl font-semibold leading-tight tracking-tight sm:text-4xl">{p.title}</h1>
         <p className="mt-1 text-sm text-mute">{p.context}</p>
         {p.logos && (
           <div className="mt-4 flex items-center gap-2">
@@ -221,13 +208,28 @@ function ProjectTile({ p, i }: { p: Project; i: number }) {
   )
 }
 
+/** Home page: one picture per project. Each opens the project's own page. */
 export function Projects() {
   return (
     <section id="projects" className="mx-auto flex max-w-[1600px] scroll-mt-4 flex-col gap-3 px-3 pt-16 sm:px-4 sm:pt-24">
-      <SectionTitle n="01" title="Projects" note={`${projects.length} builds · click thumbnails to browse`} />
-      {projects.map((p, i) => (
-        <ProjectTile key={p.id} p={p} i={i} />
-      ))}
+      <SectionTitle n="01" title="Projects" />
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        {projects.map((p, i) => (
+          <R as="a" key={p.id} href={projectUrl(p.id)} className="tile tile-hover group flex flex-col p-3" style={{ '--d': `${(i % 3) * 80}ms` }}>
+            <div className="relative aspect-[4/3] overflow-hidden rounded-[12px] bg-white lg:aspect-auto lg:h-[min(25vh,19rem)]">
+              <img src={asset(p.thumb.src)} alt={p.thumb.alt} loading="lazy" className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-[1.03]" />
+              {p.status && <span className="absolute left-3 top-3 rounded-full bg-ink px-3 py-1 text-xs font-medium text-paper">{p.status}</span>}
+            </div>
+            <div className="flex flex-1 items-start justify-between gap-4 px-2 pb-1 pt-4">
+              <div>
+                <h3 className="text-xl font-semibold tracking-tight">{p.title}</h3>
+                <p className="mt-1 text-sm leading-snug text-mute">{p.blurb}</p>
+              </div>
+              <Arrow className="shrink-0" />
+            </div>
+          </R>
+        ))}
+      </div>
     </section>
   )
 }
@@ -295,7 +297,7 @@ export function About() {
               )}
             </div>
           </R>
-          <R as="a" href="#vex" className="tile tile-vex group flex-1 p-6 sm:p-8">
+          <R as="a" href={projectUrl('vex')} className="tile tile-vex group flex-1 p-6 sm:p-8">
             <div className="flex items-start justify-between gap-4">
               <div className="flex items-center gap-3">
                 <Logo src={award.logo} name="VEX Robotics" dark className="h-10 w-10" />

@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { asset } from '../asset'
+import { asset, projectUrl } from '../asset'
 import { person, projects } from '../data'
 import Arrow from './Arrow'
 
@@ -8,10 +8,10 @@ const EASE = 'cubic-bezier(0.76, 0, 0.24, 1)'
 
 type Phase = 'intro' | 'done'
 
-export default function Hero() {
+export default function Hero({ skipIntro = false }: { skipIntro?: boolean }) {
   const slot = useRef<HTMLDivElement>(null)
   const flyer = useRef<HTMLImageElement>(null)
-  const [phase, setPhase] = useState<Phase>('intro')
+  const [phase, setPhase] = useState<Phase>(skipIntro ? 'done' : 'intro')
   const [tilesIn, setTilesIn] = useState(false)
   const startRef = useRef<() => void>(() => {})
 
@@ -168,7 +168,7 @@ export default function Hero() {
 
         {/* Featured project (spans both rows) */}
         <a
-          href="#projects"
+          href={projectUrl(featured.id)}
           className="tile tile-hover enter group order-3 flex flex-col p-3 lg:order-none lg:col-start-3 lg:row-[1/13]"
           style={d(240)}
         >
