@@ -75,7 +75,7 @@ export const actuators: Actuator[] = [
       ['Planet bearings', 'Six 623ZZ'],
       ['Travel', 'Unlimited'],
       ['Printed parts', '19, PETG'],
-      ['Status', 'CAD done, printing first'],
+      ['Status', 'Parts ordered, test gears next'],
     ],
     strength: 'Simple parts that are easy to print, check and replace',
     tradeoff: 'Gear teeth need some play, so the output has a little slop',
@@ -203,14 +203,15 @@ export const performance: { label: string; values: [string, string, string] }[] 
 
 export const costs: [string, string][] = [
   ['5010 motor', '$20.91'],
-  ['XDrive Mini controller', '$45.37'],
-  ['Bearings', '$11.43'],
-  ['Screws and heat-set inserts', '$13.55'],
+  ['XDrive Mini controller', '$40.37'],
+  ['Bearings', '$11.46'],
+  ['Screws and heat-set inserts', '$13.77'],
   ['Shipping', '$3.47'],
+  ['Sales tax', '$7.98'],
   ['PETG filament (estimate)', '$20.00'],
-  ['Mounting hardware (estimate)', '$6.00'],
+  ['Wood screws (estimate)', '$6.00'],
 ]
-export const costTotal = '$120.73'
+export const costTotal = '$123.96'
 
 export const checks: { what: string; result: string }[] = [
   { what: 'Fit', result: 'No parts overlap in any of the three CAD models.' },

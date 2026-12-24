@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { ActuatorId } from '../actuators'
 import { actuators, checks, costs, costTotal, motorSpecs, performance, tests } from '../actuators'
+import { asset } from '../asset'
 import type { Project } from '../data'
 import ActuatorViewer from './ActuatorViewer'
 
@@ -28,10 +29,15 @@ export default function Actuators({ p }: { p: Project }) {
         <div>
           <h1 className="text-3xl font-semibold tracking-tight sm:text-5xl">{p.title}</h1>
           <p className="mt-2 text-sm text-mute">
-            {p.team}, {p.date}. CAD is finished; nothing is built or tested yet.
+            {p.team}, {p.date}. CAD is finished and the planetary's parts are ordered. Nothing is built or tested yet.
           </p>
         </div>
-        <p className="max-w-[68ch] leading-relaxed lg:justify-self-end">{p.summary}</p>
+        <div className="max-w-[68ch] lg:justify-self-end">
+          <p className="leading-relaxed">{p.summary}</p>
+          <a href={asset('docs/robot-joint-actuators.pdf')} target="_blank" rel="noreferrer" className="mt-4 inline-flex min-h-11 items-center rounded-full bg-ink px-5 text-sm font-medium text-paper hover:opacity-80">
+            Open the drawings and specs (PDF)
+          </a>
+        </div>
       </div>
 
       <div className="grid grid-cols-3 gap-3" role="group" aria-label="Choose an actuator">
@@ -114,7 +120,7 @@ export default function Actuators({ p }: { p: Project }) {
             <span>Planetary, complete</span>
             <span className="tabular-nums">{costTotal}</span>
           </p>
-          <p className="mt-3 text-sm leading-relaxed text-mute">December 2026 prices, before tax. The other two reuse the motor, controller, base and most of the screws.</p>
+          <p className="mt-3 text-sm leading-relaxed text-mute">Prices paid December 24, 2026, except the estimates. The other two reuse the motor, controller, base and most of the screws.</p>
         </section>
         <section className="tile p-6 sm:p-8">
           <h2 className="text-2xl font-semibold tracking-tight">Checked before printing</h2>
