@@ -32,6 +32,8 @@ export type Project = {
   result?: string
   skills: string[]
   cover?: Media
+  /** Shown in the featured tile at the top of the home page (first project only); falls back to cover, then thumb */
+  feature?: Media
   gallery: Media[]
   /** The one picture used on the home page */
   thumb: Media
@@ -42,6 +44,27 @@ export type Project = {
 }
 
 export const projects: Project[] = [
+  {
+    id: 'actuators',
+    thumb: { src: '/img/act-hero.webp', alt: 'CAD models of the planetary, cycloidal and capstan actuators' },
+    blurb: 'Three robot joints built around one motor, to find the best gearbox',
+    status: 'In progress',
+    title: 'Actuators',
+    context: 'Robot joint design and comparison',
+    date: 'Dec 2026 – present',
+    team: 'Solo project',
+    summary:
+      'Three robot joints that share one motor, one controller and one base: planetary, cycloidal and capstan. Only the gearbox changes, so the tests will show which one works best in a 3D-printed robot arm.',
+    feature: {
+      src: '/img/act-featured.mp4',
+      alt: 'Animation of the planetary actuator: the parts slide together, the gears turn, and it comes apart again',
+      video: true,
+      poster: '/img/act-featured.webp',
+    },
+    did: [],
+    skills: ['Onshape', 'Gear design', 'Tolerancing', 'Bearing fits', 'Design for 3D printing', 'Brushless motors'],
+    gallery: [],
+  },
   {
     id: 'testing-rig',
     thumb: { src: '/img/rig-hero.webp', alt: 'Completed pneumatic testing rig' },
@@ -69,21 +92,6 @@ export const projects: Project[] = [
       { src: '/img/rig-frame.webp', alt: 'Rig mounted in its frame', caption: 'Mounted in the frame.' },
       { src: '/img/rig-wiring.webp', alt: 'TinyCAD pneumatic wiring diagram', caption: 'Pneumatic wiring diagram in TinyCAD.' },
     ],
-  },
-  {
-    id: 'actuators',
-    thumb: { src: '/img/act-hero.webp', alt: 'CAD models of the planetary, cycloidal and capstan actuators' },
-    blurb: 'Three robot joints built around one motor, to find the best gearbox',
-    status: 'In progress',
-    title: 'Actuators',
-    context: 'Robot joint design and comparison',
-    date: 'Dec 2026 – present',
-    team: 'Solo project',
-    summary:
-      'Three robot joints that share one motor, one controller and one base: planetary, cycloidal and capstan. Only the gearbox changes, so the tests will show which one works best in a 3D-printed robot arm.',
-    did: [],
-    skills: ['Onshape', 'Gear design', 'Tolerancing', 'Bearing fits', 'Design for 3D printing', 'Brushless motors'],
-    gallery: [],
   },
   {
     id: 'barn',

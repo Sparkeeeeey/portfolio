@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { asset, projectUrl } from '../asset'
 import { person, projects } from '../data'
 import Arrow from './Arrow'
+import FeaturedMedia from './FeaturedMedia'
 
 const featured = projects[0]
 const EASE = 'cubic-bezier(0.76, 0, 0.24, 1)'
@@ -176,13 +177,7 @@ export default function Hero({ skipIntro = false }: { skipIntro?: boolean }) {
             <p className="label">Featured project · {featured.date}</p>
             <h2 className="mt-2 text-2xl font-semibold tracking-tight sm:text-3xl">{featured.title}</h2>
           </div>
-          <div className="relative min-h-[260px] flex-1 overflow-hidden rounded-[12px]">
-            <img
-              src={asset(featured.cover!.src)}
-              alt={featured.cover!.alt}
-              className="absolute inset-0 h-full w-full object-cover transition-transform duration-700 group-hover:scale-[1.03]"
-            />
-          </div>
+          <FeaturedMedia media={featured.feature ?? featured.cover ?? featured.thumb} />
           <p className="max-w-sm px-3 pb-2 pt-4 text-sm leading-relaxed text-mute">{featured.summary}</p>
           <Arrow className="absolute right-6 top-6" />
         </a>
