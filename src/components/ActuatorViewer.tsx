@@ -56,7 +56,11 @@ export default function ActuatorViewer({ a }: { a: Actuator }) {
     let gone = false
     s.init().then(
       () => !gone && setState('ready'),
-      () => !gone && setState('failed'),
+      () => {
+        if (gone) return
+        s.dispose() // so the canvas does not block swipes over the still picture
+        setState('failed')
+      },
     )
     return () => {
       gone = true
@@ -84,9 +88,9 @@ export default function ActuatorViewer({ a }: { a: Actuator }) {
           </button>
         ))}
       </div>
-      <div ref={host} className="viewer relative aspect-[4/5] w-full overflow-hidden rounded-[12px] sm:aspect-[16/9] lg:aspect-auto lg:h-[min(54vh,620px)] lg:min-h-[400px]" role="img" aria-label={`3D exploded view of the ${a.name.toLowerCase()} actuator`}>
+      <div ref={host} className="viewer relative aspect-[4/5] max-h-[60svh] w-full overflow-hidden rounded-[12px] sm:aspect-[16/9] lg:aspect-auto lg:max-h-none lg:h-[min(54vh,620px)] lg:min-h-[400px]" role="img" aria-label={`3D exploded view of the ${a.name.toLowerCase()} actuator`}>
         {state !== 'ready' && (
-          <div className="absolute inset-0 flex items-center justify-center">
+          <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
             {state === 'failed' ? (
               <img src={asset(`img/act-${a.id}.webp`)} alt={`Exploded view of the ${a.name.toLowerCase()} actuator`} className="h-full w-full object-contain" />
             ) : (

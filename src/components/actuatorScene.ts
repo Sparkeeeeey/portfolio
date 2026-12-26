@@ -138,7 +138,9 @@ export class ActuatorScene {
     this.controls.enableZoom = false
     this.controls.enablePan = false
     this.controls.enableDamping = true
-    cv.style.touchAction = 'pan-y' // keep the page scrollable on phones
+    this.controls.touches.TWO = null // two fingers do nothing (otherwise the model jumps)
+    cv.style.touchAction = 'none' // a finger on the model turns it and never scrolls the page
+    cv.addEventListener('touchmove', this.holdPage, { passive: false })
     cv.addEventListener('pointermove', this.hover)
     cv.addEventListener('pointerdown', this.hover)
     cv.addEventListener('pointerleave', () => cb.onHover(null))
@@ -393,6 +395,11 @@ export class ActuatorScene {
     this.controls.update()
   }
 
+  /** Older iOS versions still move the page unless the touch itself is cancelled. */
+  private holdPage = (ev: TouchEvent) => {
+    if (ev.cancelable) ev.preventDefault()
+  }
+
   private hover = (ev: PointerEvent) => {
     const now = performance.now()
     if ((ev.type === 'pointermove' && now - this.lastHover < 60) || ev.buttons > 0 && ev.type === 'pointermove') return
@@ -494,6 +501,7 @@ export class ActuatorScene {
   }
 
   dispose() {
+    if (this.disposed) return
     this.disposed = true
     cancelAnimationFrame(this.raf)
     this.ro.disconnect()
@@ -503,6 +511,7 @@ export class ActuatorScene {
       if (o instanceof Mesh || o instanceof LineSegments) o.geometry.dispose()
     })
     this.renderer.dispose()
+    this.renderer.domElement.removeEventListener('touchmove', this.holdPage)
     this.renderer.domElement.remove()
   }
 }

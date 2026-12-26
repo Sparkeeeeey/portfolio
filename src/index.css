@@ -90,12 +90,12 @@ body {
 }
 
 /* Exploded view */
-.viewer { background: linear-gradient(180deg, #fbfaf7, #e9e7e0); }
+.viewer { background: linear-gradient(180deg, #fbfaf7, #e9e7e0); -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
 .callout { position: absolute; left: 0; top: 0; width: 0; will-change: transform; }
 .callout span { position: absolute; left: 0; transform: translateX(-50%); width: max-content; max-width: 8.5rem; text-align: center; font-size: 12px; font-weight: 600; line-height: 1.2; color: #141414; }
 .callout-up span { bottom: 4px; }
 .callout-down span { top: calc(var(--h, 40px) + 4px); }
 .callout::after { content: ''; position: absolute; left: 0; top: 0; width: 1px; height: var(--h, 40px); background: rgba(20, 20, 20, 0.45); }
-.explode-range { accent-color: #141414; height: 2.75rem; cursor: pointer; }
+.explode-range { accent-color: #141414; height: 2.75rem; cursor: pointer; touch-action: none; }
 [hidden] { display: none !important; }
 :where(a, button, input):focus-visible { outline: 2px solid #2d63e8; outline-offset: 3px; }
