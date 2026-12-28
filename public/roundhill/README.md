@@ -8,4 +8,4 @@ Uses three.js and PeerJS (both MIT, in `lib/`).
 
 After changing any file, run `python3 stamp.py` here before pushing. It gives the build a new version so players update by themselves.
 
-Recorded sounds live in `sounds/` and are listed in `FILES` at the top of the playback part of `js/sfx.js`. Sidearm shot and reload: [Mixkit](https://mixkit.co) sound effects, Mixkit License.
+Recorded sounds live in `sounds/` and are listed in `FILES` at the top of the playback part of `js/sfx.js`. Sidearm shot and reload: [Mixkit](https://mixkit.co) sound effects, Mixkit License. Sniper shot: "one use camera clic" by emmanuel, sound 16461 (file supplied by the site owner; check its license). Club swing: cut from a clip supplied by the site owner (source and license unknown). Kill sound: "hehe boi" by jomamacreams, sound 584419 (same note).

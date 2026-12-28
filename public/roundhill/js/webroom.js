@@ -3,7 +3,11 @@
 window.G = window.G || {};
 {
 // Several doors to the same lobby: if whoever holds the first one is asleep and never answers, everyone moves to the next
-const DOORS = [0, 1, 2, 3].map(i => 'roundhill-arena-sparkeeeeey-v2-' + i), ANSWER = 6500, CONF = window.PEER_CONF || {}, me = 'u' + Array.from(crypto.getRandomValues(new Uint8Array(6)), b => b.toString(16).padStart(2, '0')).join('');
+const DOORS = [0, 1, 2, 3].map(i => 'roundhill-arena-sparkeeeeey-v2-' + i), ANSWER = 7000, PATIENT = 11000,
+  // Address lookup servers. Players on different networks can only find each other if at least one answers, and some networks
+  // block the PeerJS defaults, so several companies are listed. The last entry is PeerJS's own relay.
+  ICE = [{ urls: 'stun:stun.cloudflare.com:3478' }, { urls: 'stun:stun1.l.google.com:3478' }, { urls: 'stun:global.stun.twilio.com:3478' }, { urls: ['turn:eu-0.turn.peerjs.com:3478', 'turn:us-0.turn.peerjs.com:3478'], username: 'peerjs', credential: 'peerjsp' }],
+  CONF = Object.assign({ config: { iceServers: ICE, sdpSemantics: 'unified-plan' } }, window.PEER_CONF), me = 'u' + Array.from(crypto.getRandomValues(new Uint8Array(6)), b => b.toString(16).padStart(2, '0')).join('');
 const wait = ms => new Promise(f => setTimeout(f, ms)), now = () => performance.now();
 const others = new Map(); let mine = {}, seq = 0, view = null, up = false, hub = false, peer = null, links = new Map(), wire = null, heard = 0, round = 0, sendT = 0, fail = '';
 const lobby = {
@@ -58,13 +62,14 @@ const enter = (p, k, r) => new Promise(f => {
   const lost = () => { if (over) return; over = true; if (ok) { if (r === round) restart(); } else { p.destroy(); f(false); } };
   c.on('open', () => c.send({ t: 'hi', id: me }));
   c.on('data', m => { if (over || r !== round || !m || typeof m !== 'object') return; heard = now(); if (m.t === 'ok' && !ok) { ok = true; peer = p; door = k; wire = c; up = true; fail = ''; share(); f(true); } else if (m.t === 'p') take(m); else if (m.t === 'x') forget(m.id); });
-  c.on('close', lost); c.on('error', lost); p.on('error', lost); setTimeout(() => { if (!ok) lost(); }, ANSWER);
+  c.on('close', lost); c.on('error', lost); p.on('error', lost); setTimeout(() => { if (ok || over) return; const pc = c.peerConnection; // they did reply, the path is just slow: give it longer
+    if (pc && pc.remoteDescription && pc.iceConnectionState !== 'failed') setTimeout(() => { if (!ok) lost(); }, PATIENT - ANSWER); else lost(); }, ANSWER);
 });
 // Running the lobby from a later door: keep knocking on the earlier ones, and if one is answered, bring everybody over
 setInterval(() => {
   if (!hub || !door || !peer || peer.disconnected) return; const r = round;
-  for (let k = 0; k < door; k++) { const c = peer.connect(DOORS[k], { reliable: false, serialization: 'json' }); if (!c) continue; c.on('open', () => c.send({ t: 'ping' })); c.on('data', m => { if (m && m.t === 'pong' && r === round) restart(0); }); c.on('error', () => {}); setTimeout(() => { try { c.close(); } catch {} }, 6000); }
-}, 10000);
+  for (let k = 0; k < door; k++) { const c = peer.connect(DOORS[k], { reliable: false, serialization: 'json' }); if (!c) continue; c.on('open', () => c.send({ t: 'ping' })); c.on('data', m => { if (m && m.t === 'pong' && r === round) restart(0); }); c.on('error', () => {}); setTimeout(() => { try { c.close(); } catch {} }, 11000); }
+}, 12000);
 // A tab in the background must not hold the lobby: it lets go after a few seconds and comes back when looked at
 let hideT = 0; document.addEventListener('visibilitychange', () => {
   clearTimeout(hideT); if (document.hidden) hideT = setTimeout(() => { away = true; restart(); }, 4000); else if (away) { away = false; restart(0); }
