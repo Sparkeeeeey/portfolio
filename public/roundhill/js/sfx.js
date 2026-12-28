@@ -127,7 +127,7 @@ function render(name, g = gun) {
 }
 
 /* ---------- recorded sounds: a file listed here plays in place of the computed one. Several files = one picked at random ---------- */
-const FILES = { pistol: ['pistol.wav'], sniper: ['sniper.wav'], kill: ['kill.wav'], knife: ['huss-1.wav', 'huss-2.wav'], reloadPistol: ['reload-pistol.wav'], reloadPistolEnd: ['reload-pistol-end.wav'] }, raw = {}, rec = {};
+const FILES = { pistol: ['pistol.wav'], sniper: ['sniper.wav'], kill: ['kill.wav'], fah: ['fah.wav'], knife: ['huss-1.wav', 'huss-2.wav'], reloadPistol: ['reload-pistol.wav'], reloadPistolEnd: ['reload-pistol-end.wav'] }, raw = {}, rec = {};
 const VER = typeof document !== 'undefined' && document.currentScript ? document.currentScript.src.split('?')[1] || '' : '';
 function decode(name) { if (ctx && raw[name] && !rec[name]) { rec[name] = []; raw[name].forEach(b => ctx.decodeAudioData(b.slice(0)).then(d => rec[name].push(d), () => {})); } }
 if (typeof fetch !== 'undefined' && typeof document !== 'undefined') for (const k in FILES) Promise.all(FILES[k].map(f => fetch('sounds/' + f + '?' + VER).then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); }))).then(l => { raw[k] = l; decode(k); }, () => {}); // missing file: the computed sound stays
