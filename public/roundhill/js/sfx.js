@@ -49,12 +49,15 @@ const voice = (bus, t0, p) => ({
 });
 
 // loudness trim, so guns sit on top and bookkeeping sounds stay under them
-const LOUD = { ak: 2.6, pistol: 3, knifeHit: 2.6, headshot: 2.4, hit: 3, dash: 2, land: 2.2, step: 2.6, empty: 3, equip: 2, hurt: 2.8, reload: 1.1, kill: 1.3, win: 1.2, lose: 1.3, death: 1.8, count: 2.4, ui: 2, zoneTick: 2 };
+const LOUD = { boom: 3, throw: 1.6, bounce: 2, ak: 2.6, pistol: 3, knifeHit: 2.6, headshot: 2.4, hit: 3, dash: 2, land: 2.2, step: 2.6, empty: 3, equip: 2, hurt: 2.8, reload: 1.1, kill: 1.3, win: 1.2, lose: 1.3, death: 1.8, count: 2.4, ui: 2, zoneTick: 2 };
 // name: [length s, pitch wobble, reverb send, hearing range m, recipe]
 // Guns: a sharp crack, a deep thump, a metal ring and a short vent of air.
 const S = {
   ak: [0.8, 0.04, 0.5, 40, v => { v.n(0, 0.035, 'highpass', 3000, 1500, 0.6, 1.0); v.n(0, 0.13, 'bandpass', 760, 210, 0.8, 1.7); v.o(0, 0.24, 'sine', 128, 34, 1.5, 0.001); v.o(0, 0.07, 'square', 210, 60, 0.22, 0.001); v.tin(0.018, 0.22, 276, 0.2); v.n(0.05, 0.42, 'bandpass', 3600, 1100, 0.7, 0.26, 0.03); }],
   pistol: [0.6, 0.04, 0.35, 40, v => { v.n(0, 0.03, 'highpass', 4000, 2300, 0.6, 0.9); v.n(0, 0.08, 'bandpass', 1350, 480, 1, 1.4); v.o(0, 0.14, 'sine', 215, 58, 1.1, 0.001); v.tin(0.012, 0.18, 523, 0.17); v.n(0.04, 0.22, 'bandpass', 4800, 2100, 0.8, 0.2, 0.02); }],
+  throw: [0.3, 0.06, 0, 25, v => { v.n(0, 0.2, 'bandpass', 600, 1900, 1.4, 0.4, 0.04); v.click(0, 2100, 0.3); }],
+  bounce: [0.2, 0.1, 0.1, 28, v => { v.o(0, 0.07, 'triangle', 320, 140, 0.6); v.click(0, 1500, 0.4); }],
+  boom: [1.5, 0.05, 0.6, 60, v => { v.n(0, 0.05, 'highpass', 1800, 900, 0.5, 1.0); v.n(0, 0.5, 'lowpass', 1500, 90, 0.6, 1.7, 0.002); v.o(0, 0.55, 'sine', 95, 26, 1.7, 0.002); v.n(0.08, 1.1, 'lowpass', 420, 70, 0.4, 0.6, 0.05); }],
   knife: [0.25, 0.08, 0, 30, v => { v.n(0, 0.19, 'bandpass', 900, 3400, 2.2, 0.55, 0.05); v.o(0.03, 0.14, 'sine', 2300, 2600, 0.03, 0.03); }],
   knifeHit: [0.4, 0.06, 0.15, 35, v => { v.n(0, 0.07, 'bandpass', 2400, 700, 1, 1.1); v.tin(0, 0.3, 620, 0.35); v.o(0, 0.09, 'triangle', 240, 80, 0.7); }],
   reload: [1.0, 0.02, 0, 30, v => { v.click(0.12, 1500, 0.5); v.n(0.16, 0.12, 'bandpass', 1300, 700, 1.5, 0.18, 0.03); v.click(0.72, 1000, 0.6); v.o(0.72, 0.06, 'triangle', 230, 110, 0.35); v.click(0.77, 2100, 0.35); }],

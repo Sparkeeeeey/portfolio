@@ -79,6 +79,8 @@ G.P = { topOf, R, STEP, GRAV, H, EYE, hitBox, floorAt, move, ray, los, rayBody }
 G.W = {
   ak: { name: 'AK', auto: true, gap: 0.103, mag: 15, reserve: 60, reload: 2.4, equip: 0.9, run: 4.6, head: 80, body: 26, legs: 20, spread: 0.22 * deg, bloom: 0.17 * deg, maxBloom: 1.5 * deg, moveSpread: 5 * deg, kick: 0.62 * deg, adsZoom: 1.3, reset: 0.38 },
   pistol: { name: 'Sidearm', auto: false, gap: 0.148, mag: 15, reserve: 45, reload: 1.7, equip: 0.6, run: 4.95, head: 60, body: 22, legs: 17, spread: 0.32 * deg, bloom: 0.5 * deg, maxBloom: 2.2 * deg, moveSpread: 2 * deg, kick: 0.8 * deg, adsZoom: 1.2, reset: 0.3 },
+  // thrown, not held: one at a time, back after cd seconds. Not enough to finish a full-health player alone
+  nade: { name: 'Grenade', cd: 10, fuse: 1.6, speed: 15, radius: 5, dmg: 125 },
   knife: { name: 'Knife', melee: true, gap: 0.5, altGap: 1.0, run: 5.75, equip: 0.35, dmg: 50, alt: 80, range: 2.1 },
 };
 }
