@@ -269,7 +269,7 @@ function nadeTick(dt) {
 }
 
 /* ---------- grenades lying around: whoever runs the match places them, touching one picks it up ---------- */
-const PICKS = 8, EVERY = 6, SPARE = 2; let pickT = 3, pickId = 1; const taken = new Set();
+const PICKS = 5, EVERY = 6, SPARE = 2; let pickT = 3, pickId = 1; const taken = new Set();
 const pickM = [...Array(PICKS)].map(() => { const m = new THREE.Mesh(new THREE.SphereGeometry(.19, 14, 10), new THREE.MeshBasicMaterial({ color: '#b6e33c' })), r = new THREE.Mesh(new THREE.RingGeometry(.34, .46, 24), new THREE.MeshBasicMaterial({ color: '#b6e33c', transparent: true, opacity: .75, depthWrite: false })); r.rotation.x = -Math.PI / 2; const g = new THREE.Group(); m.position.y = .5; r.position.y = .03; g.add(m, r); g.visible = false; scene.add(g); return g; });
 function placePick() { // a random open spot on the ground, away from people and other grenades
   for (let k = 0; k < 40; k++) {
