@@ -8,7 +8,7 @@ const COLORS = ['#d8452e', '#2f7fd6', '#f0a81e', '#8a4fd0', '#e8468f', '#18b3c4'
 // Colours are relative to whoever is looking: you and your team are blue, every enemy is red
 const BLUE = '#2f7fd6', RED = '#d8452e', sideC = t => !me || t === me.team ? BLUE : RED;
 const RULES = { ffa: { name: 'Free for all', time: 300 }, koth: { name: 'King of the Hill', time: 300, move: 45 } };
-const CAP = 12, HP = 100, SH = 50, DASH_CD = 9, DASHES = 2, REST = 8, REGEN = 3, BOTS = { ffa: 4, koth: 8 }, // 4 bots in free for all, 4 on each team in King of the Hill
+const CAP = 12, HP = 100, SH = 50, DASH_CD = 9, DASHES = 2, REST = 8, REGEN = 3, BOTS = { ffa: 9, koth: 8 }, FULL = 10, // free for all: bots fill the match up to 10 players, each person takes a bot's place. King of the Hill: 4 bots a team
   MOST = 14, SKILL = { off: 0, easy: .2, normal: .48, hard: .8 }, HOP_STEP = .8, HOP_MAX = 7.2, SUPER = 12.9, SQUASH = .15, LEAP_CD = 3, TEAM = 20.4;
 
 /* ---------- settings ---------- */
@@ -94,7 +94,7 @@ function setBots(v, tell = true) {
 function useBots(v) { if (match.bl === v) return; match.bl = v; for (const e of ents.values()) if (e.bot && e.brain) e.brain.skill = SKILL[v]; botNews(); }
 function botNews() { say('', match.bl === 'off' ? 'Bots turned off' : 'Bots set to ' + match.bl, 2.2); }
 function hostTick(dt) {
-  const R = RULES[match.mode], hs = humans(), bots = [...ents.values()].filter(e => e.bot), want = match.bl === 'off' ? 0 : Math.min(BOTS[match.mode], Math.max(0, MOST - hs.length) & (match.mode === 'koth' ? ~1 : ~0));
+  const R = RULES[match.mode], hs = humans(), bots = [...ents.values()].filter(e => e.bot), want = match.bl === 'off' ? 0 : Math.min(BOTS[match.mode], Math.max(0, (match.mode === 'ffa' ? FULL : MOST) - hs.length) & (match.mode === 'koth' ? ~1 : ~0));
   const nb = [0, 0]; for (const b of bots) nb[b.team]++; const more = nb[0] > nb[1] ? 0 : 1; // bots are split evenly, people even themselves out in sync()
   if (bots.length > want) drop(bots.filter(b => match.mode !== 'koth' || b.team === more).sort((a, b) => a.kills - b.kills)[0]);
   else if (bots.length < want) {
