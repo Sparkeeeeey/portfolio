@@ -8,7 +8,7 @@ const COLORS = ['#d8452e', '#2f7fd6', '#f0a81e', '#8a4fd0', '#e8468f', '#18b3c4'
 const BLUE = '#2f7fd6', RED = '#d8452e', sideC = t => !me || t === me.team ? BLUE : RED;
 const RULES = { ffa: { name: 'Free for all', time: 300 }, koth: { name: 'King of the Hill', time: 300, move: 45 } };
 const CAP = 12, HP = 100, SH = 50, DASH_CD = 9, DASHES = 2, REST = 8, REGEN = 3, BOTS = { ffa: 4, koth: 8 }, // 4 bots in free for all, 4 on each team in King of the Hill
-  MOST = 14, SKILL = { off: 0, easy: .2, normal: .48, hard: .8 }, HOP_STEP = .8, HOP_MAX = 7.2, SUPER = 15.6, SQUASH = .15;
+  MOST = 14, SKILL = { off: 0, easy: .2, normal: .48, hard: .8 }, HOP_STEP = .8, HOP_MAX = 7.2, SUPER = 15.6, SQUASH = .15, LEAP_CD = 3;
 
 /* ---------- settings ---------- */
 const set = { name: '', sens: 0.45, fov: 103, vol: 0.7, gfx: 'low', bots: 'normal', gun: 'ak', bang: 4, mode: 'ffa', xType: 'cross', xColor: '#7dffb2', xSize: 7, xThick: 2, xGap: 3, xAlpha: 1, xOut: 'on', xMove: 'on', binds: {} };
@@ -44,7 +44,7 @@ addEventListener('resize', size);
 const ents = new Map(); let me = null, T = 0, playing = false, noises = [];
 function mk(id, o = {}) {
   const e = { id, name: '?', color: 0, team: 0, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, yaw: 0, pitch: 0, crouch: false, ground: true, alive: false, hp: HP, shield: SH, main: 'ak', weapon: 'ak', last: 'pistol', mag: {}, kills: 0, deaths: 0, life: 0,
-    fireT: 0, equipT: 0, relT: 0, reloading: false, shots: 0, bloom: 0, shotAt: -9, rp: 0, ry: 0, dashN: DASHES, dashCd: 0, nadeCd: 0, dashT: 0, dx: 0, dz: 0, dashReady: true, streak: 0, hurtAt: -9, safeT: 0, deadAt: -9, stepD: 0, ads: 0, trig: false, snaps: [], mine: false, ...o };
+    fireT: 0, equipT: 0, relT: 0, reloading: false, shots: 0, bloom: 0, shotAt: -9, rp: 0, ry: 0, dashN: DASHES, dashCd: 0, nadeCd: 0, leapCd: 0, dashT: 0, dx: 0, dz: 0, dashReady: true, streak: 0, hurtAt: -9, safeT: 0, deadAt: -9, stepD: 0, ads: 0, trig: false, snaps: [], mine: false, ...o };
   ents.set(id, e); return e;
 }
 function drop(e) { if (e.bar) { scene.remove(e.bar); e.bar = null; } if (e.model) { scene.remove(e.model.group); e.model.dispose(); e.model = null; } ents.delete(e.id); }
@@ -59,7 +59,7 @@ function spawn(e) {
     if (match.mode === 'koth') { const z = MAP.zones[match.z]; sc -= Math.hypot(z.x - s.x, z.z - s.z) * .12; }
     if (sc > bs) { bs = sc; best = s; }
   }
-  Object.assign(e, { x: best.x, y: best.y, z: best.z, yaw: best.yaw, pitch: 0, vx: 0, vy: 0, vz: 0, hp: HP, shield: SH, alive: true, ground: true, crouch: false, leap: false, flatT: 0, reloading: false, relT: 0, cook: false, spare: 0, dashT: 0, dashN: DASHES, dashCd: 0, dashReady: true, streak: 0, rp: 0, ry: 0, bloom: 0, shots: 0, safeT: 1.5, weapon: e.main, last: 'pistol', equipT: .4, fireT: 0, ads: 0, life: e.life + 1 });
+  Object.assign(e, { x: best.x, y: best.y, z: best.z, yaw: best.yaw, pitch: 0, vx: 0, vy: 0, vz: 0, hp: HP, shield: SH, alive: true, ground: true, crouch: false, leap: false, flatT: 0, leapCd: 0, reloading: false, relT: 0, cook: false, spare: 0, dashT: 0, dashN: DASHES, dashCd: 0, dashReady: true, streak: 0, rp: 0, ry: 0, bloom: 0, shots: 0, safeT: 1.5, weapon: e.main, last: 'pistol', equipT: .4, fireT: 0, ads: 0, life: e.life + 1 });
   for (const w of AMMO) e.mag[w] = W[w].mag; // spare ammo never runs out, only the magazine does
   if (e.model) e.model.reset();
   if (e === me) { look.yaw = e.yaw; look.pitch = 0; vm.set(e.main); Sfx.play('respawn', null, .6); $('dead').hidden = true; }
@@ -251,10 +251,10 @@ const leapFx = e => { fx.steam({ x: e.x, y: e.y + .15, z: e.z }, true); const p 
 function step(e, i, dt) {
   if (!e.alive) { if (T - e.deadAt > 2.6 && match.ph === 'play') spawn(e); return; }
   e.yaw = i.yaw; e.pitch = clamp(i.pitch, -1.5, 1.5); const w = W[e.weapon]; let stop = match.ph !== 'play';
-  for (const k of ['fireT', 'equipT', 'dashCd', 'nadeCd', 'safeT']) e[k] = Math.max(0, e[k] - dt);
+  for (const k of ['fireT', 'equipT', 'dashCd', 'nadeCd', 'safeT', 'leapCd']) e[k] = Math.max(0, e[k] - dt);
   if (e.dashN < DASHES && e.dashCd <= 0) { e.dashN++; e.dashCd = e.dashN < DASHES ? DASH_CD : 0; }
   if (i.weapon) swap(e, i.weapon);
-  if ((i.crouch || e.crouch && e.ground && e.jumpT > 0 && e.flatT < SQUASH) && !e.leap) e.crouch = true; else if (e.crouch && !P.hitBox(e.x, e.y, e.z, 1.8)) e.crouch = false;
+  if ((i.crouch || e.crouch && e.ground && e.jumpT > 0 && e.flatT < SQUASH && !e.leapCd) && !e.leap) e.crouch = true; else if (e.crouch && !P.hitBox(e.x, e.y, e.z, 1.8)) e.crouch = false;
   e.eye = lerp(e.eye || 1.32, P.EYE(e.crouch), 1 - Math.exp(-dt * 14));
   e.ads = clamp(e.ads + (i.ads && !w.melee && !e.reloading && !e.equipT ? 1 : -1) * dt / (w.adsTime || .16), 0, 1);
   // movement
@@ -272,10 +272,10 @@ function step(e, i, dt) {
     const top = w.run * (e.crouch ? .5 : i.walk ? .52 : 1) * lerp(1, w.adsRun || .76, e.ads), tx = wx * top, tz = wz * top, ax = tx - e.vx, az = tz - e.vz, al = Math.hypot(ax, az), back = tx * e.vx + tz * e.vz < 0;
     // Bunny hopping: a jump pressed up to 0.12 s early still counts, holding jump repeats it, and a hop on landing skips ground grip.
     // Flat on the ground for a moment, then jump: a super jump, high enough to clear every building. Tapping jump too early waits for it.
-    e.flatT = e.crouch && e.ground ? (e.flatT || 0) + dt : 0; const winding = e.crouch && e.ground && e.flatT < SQUASH;
+    e.flatT = e.crouch && e.ground ? (e.flatT || 0) + dt : 0; const winding = e.crouch && e.ground && e.flatT < SQUASH && !e.leapCd;
     e.jumpT = i.jump ? .12 : winding ? e.jumpT || 0 : Math.max(0, (e.jumpT || 0) - dt);
-    if (e.jumpT > 0 && e.ground && !stop && e.crouch && !winding) {
-      e.vy = SUPER; e.ground = false; e.jumpT = e.flatT = 0; e.leap = true; if (!P.hitBox(e.x, e.y, e.z, 1.8)) e.crouch = false; leapFx(e);
+    if (e.jumpT > 0 && e.ground && !stop && e.crouch && !winding && !e.leapCd) {
+      e.leapCd = LEAP_CD; e.vy = SUPER; e.ground = false; e.jumpT = e.flatT = 0; e.leap = true; if (!P.hitBox(e.x, e.y, e.z, 1.8)) e.crouch = false; leapFx(e);
     } else if (e.jumpT > 0 && e.ground && !stop && !winding) { e.vy = 6.9; e.ground = false; e.jumpT = 0; Sfx.play('jump', e === me ? null : e, .5); }
     if (e.leap && !e.ground) { // full steering in the air during a super jump, building up to top speed: enough to cross a roof
       if (l > .05) { const n = Math.hypot(wx, wz), dx = wx / n * HOP_MAX - e.vx, dz = wz / n * HOP_MAX - e.vz, q = Math.hypot(dx, dz), k = q > 0 ? Math.min(1, 16 * dt / q) : 0; e.vx += dx * k; e.vz += dz * k; }
@@ -331,7 +331,7 @@ function dec(e, a, t = now(), peer = '') {
   e.life = n[11]; if (!al && e.alive) { e.alive = false; e.deadAt = T; }
   const pv = e.snaps[e.snaps.length - 1]; if (pv && t <= pv.t) t = pv.t + .001; e.from = peer;
   e.snaps.push({ t, x: clamp(n[0], -99, 99), y: clamp(n[1], -20, 40), z: clamp(n[2], -99, 99), yaw: n[3], pitch: clamp(n[4], -1.5, 1.5) }); if (e.snaps.length > 24) e.snaps.shift();
-  const flat = e.crouch && e.ground; e.crouch = !!(n[5] & 1); e.ground = !!(n[5] & 2); if (flat && !e.crouch && !e.ground && al) leapFx(e); e.reloading = !!(n[5] & 4);
+  const flat = e.crouch && e.ground; e.crouch = !!(n[5] & 1); e.ground = !!(n[5] & 2); if (flat && !e.crouch && !e.ground && al && T - (e.leapAt || -9) > LEAP_CD - .3) { e.leapAt = T; leapFx(e); } e.reloading = !!(n[5] & 4);
   if (n[5] & 8 && !e.wasDash) { fx.dash({ x: e.x, y: e.y + .9, z: e.z }, { x: 0, y: 0, z: 0 }); Sfx.play('dash', e); } e.wasDash = !!(n[5] & 8); e.dashT = e.wasDash ? .1 : 0;
   e.weapon = WN[n[6]] || 'ak'; e.hp = clamp(n[7], 0, HP); e.shield = clamp(n[8], 0, SH); e.kills = n[9] | 0; e.deaths = n[10] | 0; e.team = n[12] ? 1 : 0; e.safeT = n[5] & 32 ? 1 : 0;
 }
@@ -489,7 +489,7 @@ function hud(dt) {
   txt('mag', w.melee ? '' : me.mag[me.weapon]); txt('res', w.melee ? '' : '\u221e'); txt('wname', me.reloading ? 'Reloading' : w.name); $('ammo').classList.toggle('low', !w.melee && me.mag[me.weapon] <= w.mag * .35);
   if (slotOn !== me.weapon) { slotOn = me.weapon; document.querySelectorAll('#slots b').forEach((b, i) => b.classList.toggle('on', [me.main, 'pistol', 'knife'][i] === me.weapon)); }
   $('dash').className = 'n' + me.dashN; $('dashf').style.transform = `scaleY(${me.dashN === DASHES ? 1 : (1 - me.dashCd / DASH_CD).toFixed(2)})`; txt('dasht', me.dashN ? dashKey : Math.ceil(me.dashCd));
-  $('nade').className = me.nadeCd > 0 && !me.spare ? '' : 'on'; { const c = me.spare + (me.nadeCd <= 0 ? 1 : 0); txt('naden', c > 1 ? 'x' + c : ''); } $('nadef').style.transform = `scaleY(${(1 - me.nadeCd / W.nade.cd).toFixed(2)})`; { const c = !!me.cook && me.alive; if ($('charge').hidden === c) $('charge').hidden = !c; if (c) $('chargef').style.transform = `scaleX(${me.power.toFixed(2)})`; } txt('nadet', me.nadeCd > 0 && !me.spare ? Math.ceil(me.nadeCd) : nadeKey);
+  $('nade').className = me.nadeCd > 0 && !me.spare ? '' : 'on'; { const c = me.spare + (me.nadeCd <= 0 ? 1 : 0); txt('naden', c > 1 ? 'x' + c : ''); } $('nadef').style.transform = `scaleY(${(1 - me.nadeCd / W.nade.cd).toFixed(2)})`; { const c = !!me.cook && me.alive; if ($('charge').hidden === c) $('charge').hidden = !c; if (c) $('chargef').style.transform = `scaleX(${me.power.toFixed(2)})`; } $('leapb').className = me.leapCd > 0 ? '' : 'on'; $('leapf').style.transform = `scaleX(${(1 - me.leapCd / LEAP_CD).toFixed(2)})`; txt('leapt', me.leapCd > 0 ? 'Super jump ' + Math.ceil(me.leapCd) : 'Super jump'); txt('nadet', me.nadeCd > 0 && !me.spare ? Math.ceil(me.nadeCd) : nadeKey);
   const t = Math.max(0, match.left | 0); txt('clock', match.ph === 'end' ? '0:00' : (t / 60 | 0) + ':' + String(t % 60).padStart(2, '0'));
   if (match.mode === 'ffa') { const l = [...ents.values()].filter(e => e !== me).sort((a, b) => b.kills - a.kills)[0]; txt('sa', me.kills); txt('sb', l ? l.kills : 0); txt('la', 'You'); txt('lb', l ? l.name : ''); $('sa').style.background = css(me); $('sb').style.background = l ? css(l) : '#555'; txt('sub', 'Most kills'); }
   else { const m = me.team, s = match.sc; txt('sa', s[m] | 0); txt('sb', s[1 - m] | 0); txt('la', 'Your team'); txt('lb', 'Enemies'); $('sa').style.background = BLUE; $('sb').style.background = RED; txt('sub', match.own === 2 ? 'Contested' : match.own < 0 ? 'Ring is open' : (match.own === m ? 'Your team holds it' : 'Enemies hold it')); }
@@ -579,7 +579,7 @@ let wait = null, dashKey = 'E', nadeKey = 'G';
 function drawBinds() {
   $('binds').replaceChildren(...Object.keys(ACTS).map(a => { const d = document.createElement('div'), l = document.createElement('span'), b = document.createElement('button'); l.textContent = ACTS[a][0]; b.type = 'button'; b.id = 'bind-' + a; b.textContent = wait === a ? 'Press a key' : keyName(set.binds[a]); b.className = wait === a ? 'wait' : ''; b.setAttribute('aria-label', ACTS[a][0] + ': ' + keyName(set.binds[a])); b.onclick = () => { if (performance.now() - boundAt < 250) return; wait = a; drawBinds(); }; d.append(l, b); return d; }));
   const n = a => keyName(set.binds[a]); dashKey = n('dash').slice(0, 5); nadeKey = n('nade').slice(0, 5); $('dasht').style.fontSize = dashKey.length > 2 ? '16px' : ''; labels();
-  $('keys').replaceChildren(...[[['fwd', 'left', 'back', 'right'].map(n).join(' '), 'Move'], [n('fire') + ', ' + n('ads'), 'Shoot, aim'], [n('dash'), 'Dash'], [n('nade'), 'Grenade, hold to throw far'], [n('store'), 'Store: pick your gun'], [WN.map(n).join(' ') + ', ' + n('last'), 'Weapons'], [n('jump') + ', ' + n('crouch'), 'Jump, go flat'], [n('crouch') + ' then ' + n('jump'), 'Super jump over buildings'], [n('walk'), 'Walk quietly'], [n('reload'), 'Reload'], [n('scores'), 'Scores']].flatMap(([k, v]) => { const t = document.createElement('dt'), d = document.createElement('dd'); t.textContent = k; d.textContent = v; return [t, d]; }));
+  $('keys').replaceChildren(...[[['fwd', 'left', 'back', 'right'].map(n).join(' '), 'Move'], [n('fire') + ', ' + n('ads'), 'Shoot, aim'], [n('dash'), 'Dash'], [n('nade'), 'Grenade, hold to throw far'], [n('store'), 'Store: pick your gun'], [WN.map(n).join(' ') + ', ' + n('last'), 'Weapons'], [n('jump') + ', ' + n('crouch'), 'Jump, go flat'], [n('crouch') + ' then ' + n('jump'), 'Super jump over buildings, every 3 seconds'], [n('walk'), 'Walk quietly'], [n('reload'), 'Reload'], [n('scores'), 'Scores']].flatMap(([k, v]) => { const t = document.createElement('dt'), d = document.createElement('dd'); t.textContent = k; d.textContent = v; return [t, d]; }));
 }
 let boundAt = -999; function assign(c) { const a = wait, old = set.binds[a]; for (const o of actsOf(c)) if (o !== a) set.binds[o] = old; set.binds[a] = c; wait = null; boundAt = performance.now(); save(); drawBinds(); const b = $('bind-' + a); b && b.focus({ preventScroll: true }); }
 addEventListener('keydown', e => { if (!wait) { if (e.code === 'Escape' && !$('settings').hidden) openS(false); return; } e.preventDefault(); e.stopImmediatePropagation(); if (e.code === 'Escape') { wait = null; drawBinds(); } else assign(e.code); }, true);
