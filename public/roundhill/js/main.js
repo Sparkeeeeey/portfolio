@@ -155,7 +155,7 @@ function shoot(e, w) {
     if (h) { hit = h; end = h.t; break; }
     if (!wall) { end = 90; break; }
     end = from + wall.t; fx.impact(at(o, d, end), wall.n);
-    if (wall.box.pen && wall.exit - wall.t < .5 && i < 2) { skip = wall.box; from += wall.exit + .01; oo = at(o, d, from); mul *= .6; } else break;
+    if ((w.pierce ? wall.box.mat !== 'ground' && wall.exit - wall.t < w.pierce : wall.box.pen && wall.exit - wall.t < .5) && i < 2) { skip = wall.box; from += wall.exit + .01; oo = at(o, d, from); if (w.pierce) fx.impact(oo, d); else mul *= .6; } else break;
   }
   const b = at(o, d, end);
   if (hit) strike(e, hit.v, Math.round(w[hit.part] * mul * (e.weapon === 'pistol' && end > 25 ? .85 : 1)), hit.part, e.weapon, b);
