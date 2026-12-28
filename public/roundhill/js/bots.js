@@ -129,7 +129,7 @@ function newBrain(skill = 0.5) {
 }
 function wake(B, me, t) {
   stop(B);
-  Object.assign(B, { fresh: false, yaw: me.yaw, pitch: me.pitch || 0, tgt: null, seen: new Map(), senseAt: t + rnd() * 0.1, last: null, hp: me.hp + (me.shield || 0), noiseT: t, lookUntil: 0,
+  Object.assign(B, { fresh: false, yaw: me.yaw, pitch: me.pitch || 0, tgt: null, seen: new Map(), senseAt: t + rnd() * 0.1, last: null, hp: me.hp + (me.shield || 0) + (me.boost || 0), noiseT: t, lookUntil: 0,
     ex: 0, ey: 0, tx: 0, tz: 0, onFor: 0, burst: 0, pauseUntil: 0, shots: 0, shotAt: -9, mag: null, side: rnd() < 0.5 ? 1 : -1, phase: 'stop', phaseUntil: 0, push: 0, glance: 0, glanceAt: 0, scan: null, alertUntil: 0, quietAt: 0, checkAt: 0, look: null, crouchUntil: 0, headAim: false,
     goalAt: 0, hold: 0, zoneKey: '', want: 'ak', askAt: -9, askW: null, reloadAt: -9, coverUntil: 0, stuckT: t, stuckX: me.x, stuckZ: me.z, stuckN: 0, jink: 0, runKnife: false, clickAt: 0, dryAt: 0, dashAt: t + between(0.5, 2.5), hopAt: t + between(1, 4) });
 }
@@ -204,7 +204,7 @@ function think(B, me, W, dt) {
   if (foe) B.last = { x: foe.x, y: foe.y, z: foe.z, t, id: foe.id };
 
   // Ears, and pain
-  const hp = me.hp + (me.shield || 0), hurt = hp < B.hp - 1; B.hp = hp;
+  const hp = me.hp + (me.shield || 0) + (me.boost || 0), hurt = hp < B.hp - 1; B.hp = hp;
   let loud = null; for (const n of W.noises || []) if (n.id !== me.id && n.t > (hurt ? t - 0.6 : B.noiseT) && n.t <= t && Math.hypot(n.x - me.x, n.z - me.z) < 17 && (!loud || n.t > loud.t)) loud = n;
   if (loud && !foe) {
     if (!hurt) B.noiseT = loud.t;

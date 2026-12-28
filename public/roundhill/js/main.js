@@ -56,7 +56,7 @@ addEventListener('resize', size);
 /* ---------- entities ---------- */
 const ents = new Map(); let me = null, T = 0, playing = false, noises = [];
 function mk(id, o = {}) {
-  const e = { id, name: '?', color: 0, team: 0, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, yaw: 0, pitch: 0, crouch: false, ground: true, alive: false, hp: HP, shield: SH, main: 'ak', weapon: 'ak', last: 'pistol', mag: {}, kills: 0, deaths: 0, life: 0,
+  const e = { id, name: '?', color: 0, team: 0, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, yaw: 0, pitch: 0, crouch: false, ground: true, alive: false, hp: HP, shield: SH, boost: 0, main: 'ak', weapon: 'ak', last: 'pistol', mag: {}, kills: 0, deaths: 0, life: 0,
     fireT: 0, equipT: 0, relT: 0, reloading: false, shots: 0, bloom: 0, shotAt: -9, rp: 0, ry: 0, dashN: DASHES, dashCd: 0, nadeCd: 0, leapCd: 0, dashT: 0, dx: 0, dz: 0, dashReady: true, streak: 0, hurtAt: -9, safeT: 0, deadAt: -9, stepD: 0, ads: 0, trig: false, snaps: [], mine: false, ...o };
   ents.set(id, e); return e;
 }
@@ -72,7 +72,7 @@ function spawn(e) {
     if (match.mode === 'koth') { const z = MAP.zones[match.z]; sc -= Math.hypot(z.x - s.x, z.z - s.z) * .12; }
     if (sc > bs) { bs = sc; best = s; }
   }
-  Object.assign(e, { x: best.x, y: best.y, z: best.z, yaw: best.yaw, pitch: 0, vx: 0, vy: 0, vz: 0, hp: HP, shield: SH, alive: true, ground: true, crouch: false, leap: false, flatT: 0, leapCd: 0, reloading: false, relT: 0, cook: false, spare: 0, dashT: 0, dashN: DASHES, dashCd: 0, dashReady: true, streak: 0, rp: 0, ry: 0, bloom: 0, shots: 0, safeT: 1.5, weapon: e.main, last: 'pistol', equipT: .4, fireT: 0, ads: 0, life: e.life + 1 });
+  Object.assign(e, { x: best.x, y: best.y, z: best.z, yaw: best.yaw, pitch: 0, vx: 0, vy: 0, vz: 0, hp: HP, shield: SH, alive: true, ground: true, crouch: false, leap: false, flatT: 0, leapCd: 0, reloading: false, relT: 0, cook: false, spare: 0, dashT: 0, dashN: DASHES, dashCd: 0, dashReady: true, streak: 0, rp: 0, ry: 0, bloom: 0, shots: 0, safeT: 1.5, weapon: e.main, last: 'pistol', equipT: .4, fireT: 0, ads: 0, life: e.life + 1, boost: 0 });
   for (const w of AMMO) e.mag[w] = W[w].mag; // spare ammo never runs out, only the magazine does
   if (e.model) e.model.reset();
   if (e === me) { look.yaw = e.yaw; look.pitch = 0; vm.set(e.main); Sfx.play('respawn', null, .6); $('dead').hidden = true; }
@@ -126,6 +126,7 @@ function endScreen() {
 /* ---------- combat ---------- */
 function damage(v, dmg, by, part, w) {
   if (!v.alive || match.ph !== 'play' || v.safeT > 0) return;
+  const x = Math.min(v.boost || 0, dmg); v.boost = (v.boost || 0) - x; dmg -= x; // bonus shield goes first and never comes back by itself
   const s = Math.min(v.shield, dmg); v.shield -= s; v.hp -= dmg - s; v.hurtAt = T;
   const a = ents.get(by);
   if (v === me) { Sfx.play('hurt', null); if (a) hurtFrom(a); }
@@ -135,10 +136,13 @@ function damage(v, dmg, by, part, w) {
 const TITLES = [[2, 'Double Trouble'], [3, 'On a Roll'], [5, 'Wrecking Ball'], [7, 'Rampage'], [10, 'Unstoppable'], [15, 'Woodyville Legend']];
 const titleOf = n => { let t = ''; for (const [k, name] of TITLES) if (n >= k) t = name; return t; };
 function feedLine(parts, mine) { const li = document.createElement('li'); for (const [t, c, k] of parts) { const s = document.createElement('span'); s.textContent = t; if (c) s.style.color = c; if (k) s.className = k; li.append(s); } if (mine) li.className = 'me'; feed.append(li); while (feed.children.length > 5) feed.firstChild.remove(); setTimeout(() => li.remove(), 6000); }
+// Streak rewards: 5 in a row gives a 100 point bonus shield, 10 doubles your damage until you die, then every 5 more fill the shield again
+const BOOST = 100, POWER = 10, power = e => (e.run | 0) >= POWER, gift = n => n === POWER ? 'Double damage until you die' : n >= 5 && n % 5 === 0 ? 'Bonus shield: +100 health' : '';
 function streaks(v, a) {
   const was = v.run | 0; v.run = 0; if (!a || a === v) return; a.run = (a.run | 0) + 1; const n = a.run, hit = TITLES.find(t => t[0] === n) || (n > 15 && n % 5 === 0);
   if (was >= 3) feedLine([[a.name, css(a)], ['ended ' + titleOf(was), '', 'w'], [v.name, css(v)]], a === me || v === me);
-  if (!hit) return; const t = titleOf(n); if (a === me) { say(t, n + ' kills in a row', 2.4); Sfx.play('zoneMine', null, .8); } if (n >= 3) feedLine([[a.name, css(a)], [t + ', ' + n + ' in a row', '', 'st']], a === me);
+  const won = gift(n); if (won && n !== POWER && a.mine && a.alive) a.boost = BOOST;
+  if (!hit) return; const t = titleOf(n); if (a === me) { say(t, n + ' kills in a row' + (won ? '. ' + won : ''), won ? 3.6 : 2.4); Sfx.play('zoneMine', null, .8); } if (n >= 3) feedLine([[a.name, css(a)], [t + ', ' + n + ' in a row' + (won ? n === POWER ? ', double damage' : ', +100 shield' : ''), '', 'st']], a === me);
 }
 function onKill(vid, by, w, part) {
   const v = ents.get(vid), a = ents.get(by); if (!v) return;
@@ -148,11 +152,11 @@ function onKill(vid, by, w, part) {
   fx.steam({ x: v.x, y: v.y + 1.2, z: v.z }, true); Sfx.play(v === me ? 'fah' : 'death', v === me ? null : v);
   if (a && a !== v && a.mine) { a.kills++; a.streak++; if (a.streak % 2 === 0 && a.dashN < DASHES && ++a.dashN === DASHES) a.dashCd = 0; }
   if (a === me && v !== me) { Sfx.play('kill', null); marker('kill'); say('', (part === 'head' ? 'Headshot: ' : 'Eliminated: ') + v.name, 1.6); }
-  if (v === me) { tip('dtip'); deathCam(); $('dead').hidden = false; $('killer').textContent = a && a !== me ? a.name : 'yourself'; $('killw').textContent = a ? `${W[w] ? W[w].name : ''}${part === 'head' ? ', headshot' : ''}, ${Math.max(0, Math.ceil(a.hp + a.shield))} health left` : ''; keys.ads = false; }
+  if (v === me) { tip('dtip'); deathCam(); $('dead').hidden = false; $('killer').textContent = a && a !== me ? a.name : 'yourself'; $('killw').textContent = a ? `${W[w] ? W[w].name : ''}${part === 'head' ? ', headshot' : ''}, ${Math.max(0, Math.ceil(a.hp + a.shield + (a.boost || 0)))} health left` : ''; keys.ads = false; }
   feedLine([[a ? a.name : '?', a && css(a)], [(W[w] ? W[w].name : '') + (part === 'head' ? ' headshot' : ''), '', 'w'], [v.name, css(v)]], a === me || v === me); if (!tut) streaks(v, a);
 }
 function strike(a, v, dmg, part, w, p) {
-  if (match.ph !== 'play') return;
+  if (match.ph !== 'play') return; if (power(a)) dmg *= 2;
   fx.hit(p, part === 'head');
   if (a === me) { marker(part === 'head' ? 'head' : 'hit'); Sfx.play(part === 'head' ? 'headshot' : 'hit', null); }
   if (v.mine) damage(v, dmg, a.id, part, w); else pushH(['h', v.id, a.id, dmg, part, w, v.life]);
@@ -280,12 +284,12 @@ function pickTick(dt) {
 }
 
 /* ---------- health bars over everyone you can see ---------- */
-const BAR = .86, plane = new THREE.PlaneGeometry(1, 1).translate(.5, 0, 0), flat = (c, o) => new THREE.MeshBasicMaterial({ color: c, fog: false, transparent: true, opacity: o, depthWrite: false }), barMat = [flat('#0b0f11', .85), flat(RED, 1), flat('#eef3f5', 1)], barBlue = flat(BLUE, 1);
+const BAR = .86, plane = new THREE.PlaneGeometry(1, 1).translate(.5, 0, 0), flat = (c, o) => new THREE.MeshBasicMaterial({ color: c, fog: false, transparent: true, opacity: o, depthWrite: false }), barMat = [flat('#0b0f11', .85), flat(RED, 1), flat('#eef3f5', 1), flat('#ffc928', 1)], barBlue = flat(BLUE, 1);
 function barOf(e) { const g = new THREE.Group(); e.bars = barMat.map((m, i) => { const q = new THREE.Mesh(plane, m); q.renderOrder = 20 + i; q.position.z = i * .002; g.add(q); return q; }); e.bars[0].scale.set(BAR + .05, .14, 1); e.bars[0].position.x = -BAR / 2 - .025; g.visible = false; scene.add(g); e.bar = g; }
 // Name over the bar, with the streak title above it, redrawn only when either changes
 const tagPlane = new THREE.PlaneGeometry(1, 1);
 function tagOf(e) {
-  const title = e.run >= 3 ? titleOf(e.run) : '', key = e.name + '|' + title; if (e.tagK === key) return; e.tagK = key;
+  const title = e.run >= 3 ? titleOf(e.run) + (power(e) ? ' x2' : '') : '', key = e.name + '|' + title; if (e.tagK === key) return; e.tagK = key;
   if (!e.tag) { const c = document.createElement('canvas'); c.width = 384; c.height = 116; const t = new THREE.CanvasTexture(c); t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; t.encoding = THREE.sRGBEncoding; e.tag = new THREE.Mesh(tagPlane, new THREE.MeshBasicMaterial({ map: t, transparent: true, fog: false, depthWrite: false })); e.tag.scale.set(1.76, .532, 1); e.tag.position.set(0, .351, 0); e.tag.renderOrder = 23; e.tag.cv = c; e.bar.add(e.tag); }
   const g = e.tag.cv.getContext('2d'); g.clearRect(0, 0, 384, 116); g.font = '800 46px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round'; g.lineWidth = 10; g.strokeStyle = 'rgba(10,14,16,.9)'; g.strokeText(e.name, 192, 82, 364); g.fillStyle = '#fff'; g.fillText(e.name, 192, 82, 364); if (title) { g.font = '800 33px system-ui, sans-serif'; g.strokeText(title, 192, 27, 364); g.fillStyle = '#ffd84d'; g.fillText(title, 192, 27, 364); } e.tag.material.map.needsUpdate = true;
 }
@@ -297,7 +301,7 @@ function barTick() {
     if ((barN + i++) % 6 === 0 || e.seeL !== e.life) { e.seeL = e.life; e.see = !foe(me, e) || P.sees(eye, { x: e.x, y: e.y + P.SHAPE(e.crouch).hy, z: e.z }) || P.sees(eye, { x: e.x, y: e.y + P.SHAPE(e.crouch).mid, z: e.z }); }
     e.bar.visible = e.alive && e.see && me.alive; if (!e.bar.visible) continue; tagOf(e); e.bars[1].material = css(e) === BLUE ? barBlue : barMat[1];
     e.bar.position.set(e.x, (e.showY === undefined ? e.y : e.showY) + top, e.z); e.bar.quaternion.copy(cam.quaternion); const d = Math.hypot(e.x - eye.x, e.z - eye.z); e.bar.scale.setScalar(clamp(d / 14, 1, 2) * cam.fov / 70 + .0001);
-    const h = Math.max(.0001, e.hp / (HP + SH) * BAR), s = Math.max(.0001, e.shield / (HP + SH) * BAR); e.bars[1].scale.set(h, .09, 1); e.bars[1].position.x = -BAR / 2; e.bars[2].scale.set(s, .09, 1); e.bars[2].position.x = -BAR / 2 + h; e.bars[2].visible = e.shield > 0;
+    const full = Math.max(HP + SH, e.hp + e.shield + (e.boost || 0)), h = Math.max(.0001, e.hp / full * BAR), s = Math.max(.0001, e.shield / full * BAR), x = Math.max(.0001, (e.boost || 0) / full * BAR); e.bars[3].scale.set(x, .09, 1); e.bars[3].position.x = -BAR / 2 + h + s; e.bars[3].visible = e.boost > 0; e.bars[1].scale.set(h, .09, 1); e.bars[1].position.x = -BAR / 2; e.bars[2].scale.set(s, .09, 1); e.bars[2].position.x = -BAR / 2 + h; e.bars[2].visible = e.shield > 0;
   }
 }
 
@@ -385,7 +389,7 @@ function apart(e, dt) {
 function feet(e, dt) { const v = Math.hypot(e.vx, e.vz); if (e.alive && e.ground && v > 3.6 && v < 12) { e.stepD += v * dt; if (e.stepD > 2.2) { e.stepD = 0; Sfx.play('step', e === me ? null : e, e === me ? .35 : .9); noises.push({ x: e.x, z: e.z, t: T, id: e.id }); } } }
 
 /* ---------- sync ---------- */
-const enc = e => [r2(e.x), r2(e.y), r2(e.z), r3(wrap(e.yaw)), r3(e.pitch), (e.crouch ? 1 : 0) | (e.ground ? 2 : 0) | (e.reloading ? 4 : 0) | (e.dashT > 0 ? 8 : 0) | (e.alive ? 16 : 0) | (e.safeT > 0 ? 32 : 0), WN.indexOf(e.weapon), Math.ceil(e.hp), Math.ceil(e.shield), e.kills, e.deaths, e.life, e.team];
+const enc = e => [r2(e.x), r2(e.y), r2(e.z), r3(wrap(e.yaw)), r3(e.pitch), (e.crouch ? 1 : 0) | (e.ground ? 2 : 0) | (e.reloading ? 4 : 0) | (e.dashT > 0 ? 8 : 0) | (e.alive ? 16 : 0) | (e.safeT > 0 ? 32 : 0), WN.indexOf(e.weapon), Math.ceil(e.hp), Math.ceil(e.shield), e.kills, e.deaths, e.life, e.team, Math.ceil(e.boost || 0)];
 // Updates arrive unevenly. Each one says when it was sent, so movement is replayed at the pace it really happened,
 // late enough (100 to 400 ms) that the usual unevenness of that player's connection is hidden.
 const clocks = new Map();
@@ -401,7 +405,7 @@ function dec(e, a, t = now(), peer = '') {
   e.snaps.push({ t, x: clamp(n[0], -99, 99), y: clamp(n[1], -20, 40), z: clamp(n[2], -99, 99), yaw: n[3], pitch: clamp(n[4], -1.5, 1.5) }); if (e.snaps.length > 24) e.snaps.shift();
   const flat = e.crouch && e.ground; e.crouch = !!(n[5] & 1); e.ground = !!(n[5] & 2); if (flat && !e.crouch && !e.ground && al && T - (e.leapAt || -9) > LEAP_CD - .3) { e.leapAt = T; leapFx(e); } e.reloading = !!(n[5] & 4);
   if (n[5] & 8 && !e.wasDash) { fx.dash({ x: e.x, y: e.y + .9, z: e.z }, { x: 0, y: 0, z: 0 }); Sfx.play('dash', e); } e.wasDash = !!(n[5] & 8); e.dashT = e.wasDash ? .1 : 0;
-  e.weapon = WN[n[6]] || 'ak'; e.hp = clamp(n[7], 0, HP); e.shield = clamp(n[8], 0, SH); e.kills = n[9] | 0; e.deaths = n[10] | 0; e.team = n[12] ? 1 : 0; e.safeT = n[5] & 32 ? 1 : 0;
+  e.weapon = WN[n[6]] || 'ak'; e.hp = clamp(n[7], 0, HP); e.shield = clamp(n[8], 0, SH); e.boost = clamp(n[13] || 0, 0, BOOST); e.kills = n[9] | 0; e.deaths = n[10] | 0; e.team = n[12] ? 1 : 0; e.safeT = n[5] & 32 ? 1 : 0;
 }
 function glide(e, dt) { // show others slightly in the past, between two known positions
   const c = clocks.get(e.from), want = clamp(.06 + (c ? c.rough : .04) * 1.15, .1, .4); e.back = e.back === undefined ? want : e.back + clamp(want - e.back, -dt * .08, dt * .3);
@@ -416,7 +420,7 @@ function hear(peer, p) {
   if (!s) { seen.set(peer, { n: top }); return; }
   for (const v of S) if (Array.isArray(v) && v[0] > s.n) { const e = ents.get(v[1]), wn = WN[v[2]]; if (!e || e.mine || !wn) continue; if (wn === 'knife') { e.model && e.model.melee(); Sfx.play('knife', e); } else shotFx(e, wn, { x: num(v[3]), y: num(v[4]), z: num(v[5]) }); }
   for (const v of H) if (Array.isArray(v) && v[0] > s.n) {
-    if (v[1] === 'h') { const e = ents.get(v[2]); if (e && e.mine && e.life === v[7] && ents.has(v[3])) damage(e, clamp(num(v[4]), 0, 160), v[3], String(v[5]), String(v[6])); }
+    if (v[1] === 'h') { const e = ents.get(v[2]); if (e && e.mine && e.life === v[7] && ents.has(v[3])) damage(e, clamp(num(v[4]), 0, 400), v[3], String(v[5]), String(v[6])); }
     else if (v[1] === 'b') { if (host && v[2] in SKILL) useBots(v[2]); }
     else if (v[1] === 't') taken.add(v[2]);
     else if (v[1] === 'u') { const e = ents.get(v[2]); if (e && e.mine && e.alive && e.crouch) fling(e, TEAM); }
@@ -567,7 +571,7 @@ function minimap() {
 }
 const proj = new THREE.Vector3(); let scoped = false, hudN = 0, slotOn = '', vigV = '';
 function hud(dt) {
-  const w = W[me.weapon]; txt('hp', Math.ceil(me.hp)); txt('sh', Math.ceil(me.shield)); $('hpb').style.width = me.hp + '%'; $('shb').style.width = me.shield * 2 + '%';
+  const w = W[me.weapon]; txt('hp', Math.ceil(me.hp)); txt('sh', Math.ceil(me.shield)); $('hpb').style.width = me.hp + '%'; $('shb').style.width = me.shield * 2 + '%'; { const b = Math.ceil(me.boost || 0), on = b > 0; if ($('bob').hidden === on) $('bob').hidden = $('bos').hidden = !on; if (on) { $('bobf').style.width = b / BOOST * 100 + '%'; txt('bos', 'Bonus shield ' + b); } if ($('x2').hidden === power(me)) $('x2').hidden = !power(me); }
   { const on = me.alive && me.reloading; if ($('relo').hidden === on) $('relo').hidden = !on; if (on) $('relo').style.setProperty('--q', ((1 - me.relT / w.reload) * 100).toFixed(0) + '%'); }
   txt('mag', w.melee ? '' : me.mag[me.weapon]); txt('res', w.melee ? '' : '\u221e'); txt('wname', me.reloading ? 'Reloading' : w.name); $('ammo').classList.toggle('low', !w.melee && me.mag[me.weapon] <= w.mag * .35);
   if (slotOn !== me.weapon) { slotOn = me.weapon; document.querySelectorAll('#slots b').forEach((b, i) => b.classList.toggle('on', [me.main, 'pistol', 'knife'][i] === me.weapon)); }
@@ -683,7 +687,7 @@ function startTut() {
 function tutTick(dt) { tut.tick(dt); if (!tut || !$('tutend').hidden) return; match.own = tut.ring ? tut.own : -1; tut.gateTick(dt, (id, k) => course.gate(id, k)); course.follow(me.z); }
 function endTut() { tut.stop(); tut = null; course.show(false); MAP = G.MAP = PARK; match.id = 0; match.own = -1; $('tutend').hidden = true; if (wasGun) { set.gun = wasGun; save(); } }
 /* ---------- tips: on the menu, when you are out, and on the pause screen ---------- */
-const TIPS = ['Stop moving before you shoot. Running makes you miss.', 'The club takes one hit from behind and two from the front.', 'Hold {nade} to load a grenade. The longer you hold, the further it flies.', 'Go flat with {crouch}, then press {jump} for a super jump. It takes you up one floor.', 'Stand on a flat teammate, go flat too, then jump. You both fly almost twice as high.', 'You carry two dashes. Save one to get away.', 'Dash works in the air. Jump first to cross big gaps.', 'The sniper shoots through crates and thin walls.', 'The shotgun drops anyone in one shot, but only right up close.', 'Up close the AK needs two headshots. Far away it needs three.', 'Going flat behind low cover hides you completely.', 'A grenade leaves smoke for 5 seconds. Use it to cross open ground.', 'Green balls on the ground are spare grenades.', 'Hold {jump} to keep hopping. You stay fast and get harder to hit.', 'Hold {walk} to walk quietly. Running can be heard.', 'Stay out of trouble for 8 seconds and you start healing.', 'Three kills in a row puts a title over your head. Everyone can see it.', 'Press {store} to switch between the AK, sniper and shotgun.', 'Press {reload} behind cover. Do not wait for an empty gun.', 'The roofs are solid. Fight from on top or hide underneath.'];
+const TIPS = ['Stop moving before you shoot. Running makes you miss.', 'The club takes one hit from behind and two from the front.', 'Hold {nade} to load a grenade. The longer you hold, the further it flies.', 'Go flat with {crouch}, then press {jump} for a super jump. It takes you up one floor.', 'Stand on a flat teammate, go flat too, then jump. You both fly almost twice as high.', 'You carry two dashes. Save one to get away.', 'Dash works in the air. Jump first to cross big gaps.', 'The sniper shoots through crates and thin walls.', 'The shotgun drops anyone in one shot, but only right up close.', 'Up close the AK needs two headshots. Far away it needs three.', 'Going flat behind low cover hides you completely.', 'A grenade leaves smoke for 5 seconds. Use it to cross open ground.', 'Green balls on the ground are spare grenades.', 'Hold {jump} to keep hopping. You stay fast and get harder to hit.', 'Hold {walk} to walk quietly. Running can be heard.', 'Stay out of trouble for 8 seconds and you start healing.', 'Three kills in a row puts a title over your head. Everyone can see it.', 'Five kills in a row gives you a 100 point bonus shield. It does not grow back.', 'Ten kills in a row doubles your damage until you die.', 'A gold bar over a head means a bonus shield. x2 means double damage.', 'Press {store} to switch between the AK, sniper and shotgun.', 'Press {reload} behind cover. Do not wait for an empty gun.', 'The roofs are solid. Fight from on top or hide underneath.'];
 let tipN = Math.floor(rnd() * TIPS.length); const tip = id => { tipN = (tipN + 7) % TIPS.length; chips($(id), 'Tip: ' + TIPS[tipN]); };
 tip('mtip'); setInterval(() => { if (!playing && !document.hidden) tip('mtip'); }, 8000);
 const PARK = G.MAP, newHere = () => { $('tutnew').hidden = !!set.tut; };
@@ -738,5 +742,5 @@ Bots.nav(); size(); menuCam(0); { // draw everything once now, so nothing has to
   const hid = []; scene.traverse(o => { if (!o.visible) { hid.push(o); o.visible = true; } }); renderer.shadowMap.needsUpdate = true; renderer.render(scene, cam); hid.forEach(o => o.visible = false); }
 $('load').remove(); requestAnimationFrame(frame);
 for (const w of WN) Art.picture(renderer, w); // draw every gun once now, so nobody joining causes a hitch
-G.dbg = { hit: v => strike(me, v, 999, 'body', 'ak', { x: v.x, y: v.y + 1, z: v.z }), hurtMe: () => damage(me, 999, me.id, 'body', 'nade'), ents, match, tick, step, start, set, look, keys, edge, cam, renderer, scene, get me() { return me; }, get host() { return host; }, lockOn() { locked = true; pause(false); }, input };
+G.dbg = { hit: v => strike(me, v, 999, 'body', 'ak', { x: v.x, y: v.y + 1, z: v.z }), hurt: (e, n) => damage(e, n, 'x', 'body', 'ak'), hurtMe: () => damage(me, 999, me.id, 'body', 'nade'), ents, match, tick, step, start, set, look, keys, edge, cam, renderer, scene, get me() { return me; }, get host() { return host; }, lockOn() { locked = true; pause(false); }, input };
 }
