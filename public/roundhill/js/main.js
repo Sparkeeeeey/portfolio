@@ -158,6 +158,8 @@ function shoot(e, w) {
     if ((w.pierce ? wall.box.mat !== 'ground' && wall.exit - wall.t < w.pierce : wall.box.pen && wall.exit - wall.t < 2.2) && i < 2) { skip = wall.box; from += wall.exit + .01; oo = at(o, d, from); if (w.pierce) fx.impact(oo, d); else mul *= .6; } else break;
   }
   const b = at(o, d, end);
+  if (hit && e.bot && hit.part === 'head') { // a bot gets one headshot per life of the person it is shooting, the rest count as body hits
+    const k = e.heads || (e.heads = {}); if (k[hit.v.id] === hit.v.life) hit.part = 'body'; else k[hit.v.id] = hit.v.life; }
   if (hit) strike(e, hit.v, Math.round(w[hit.part] * mul * G.falloff(w, end) * (e.weapon === 'pistol' && end > 25 ? .85 : 1)), hit.part, e.weapon, b);
   shotFx(e, e.weapon, b); pushS([e.id, WN.indexOf(e.weapon), r2(b.x), r2(b.y), r2(b.z)]);
   // recoil: climbs, then sways; the view carries it, so shots stay on the crosshair
