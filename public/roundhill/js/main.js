@@ -155,7 +155,7 @@ function shoot(e, w) {
     if (h) { hit = h; end = h.t; break; }
     if (!wall) { end = 90; break; }
     end = from + wall.t; fx.impact(at(o, d, end), wall.n);
-    if ((w.pierce ? wall.box.mat !== 'ground' && wall.exit - wall.t < w.pierce : wall.box.pen && wall.exit - wall.t < .5) && i < 2) { skip = wall.box; from += wall.exit + .01; oo = at(o, d, from); if (w.pierce) fx.impact(oo, d); else mul *= .6; } else break;
+    if ((w.pierce ? wall.box.mat !== 'ground' && wall.exit - wall.t < w.pierce : wall.box.pen && wall.exit - wall.t < 2.2) && i < 2) { skip = wall.box; from += wall.exit + .01; oo = at(o, d, from); if (w.pierce) fx.impact(oo, d); else mul *= .6; } else break;
   }
   const b = at(o, d, end);
   if (hit) strike(e, hit.v, Math.round(w[hit.part] * mul * (e.weapon === 'pistol' && end > 25 ? .85 : 1)), hit.part, e.weapon, b);
@@ -253,7 +253,7 @@ function step(e, i, dt) {
   if (i.weapon) swap(e, i.weapon);
   if (i.crouch) e.crouch = true; else if (e.crouch && !P.hitBox(e.x, e.y, e.z, 1.8)) e.crouch = false;
   e.eye = lerp(e.eye || 1.32, P.EYE(e.crouch), 1 - Math.exp(-dt * 14));
-  e.ads = clamp(e.ads + (i.ads && !w.melee && !e.reloading && !e.equipT ? 1 : -1) * dt / .16, 0, 1);
+  e.ads = clamp(e.ads + (i.ads && !w.melee && !e.reloading && !e.equipT ? 1 : -1) * dt / (w.adsTime || .16), 0, 1);
   // movement
   let f = stop ? 0 : i.f || 0, s = stop ? 0 : i.s || 0; const l = Math.hypot(f, s); if (l > 1) { f /= l; s /= l; }
   const sy = Math.sin(e.yaw), cy = Math.cos(e.yaw), wx = -sy * f + cy * s, wz = -cy * f - sy * s;
@@ -515,7 +515,7 @@ function tick(dt) {
   camY = me.alive ? (Math.abs(me.y - camY) > 1.2 ? me.y : lerp(camY, me.y, 1 - Math.exp(-dt * 34))) : camY; const sp = Math.hypot(me.vx, me.vz); if (me.ground && me.alive) bob += sp * dt * 1.5;
   cam.position.set(me.x, camY + (me.alive ? me.eye || 1.32 : .5) + Math.sin(bob * 2) * .006 * Math.min(1, sp / 5), me.z);
   cam.rotation.set(clamp(look.pitch + me.rp, -1.55, 1.55), look.yaw + me.ry, me.alive ? 0 : .5);
-  const fv = baseFov(), f2 = 2 * Math.atan(Math.tan(fv * Math.PI / 360) / lerp(1, W[me.weapon].adsZoom || 1, me.ads)) * 180 / Math.PI + (me.dashT > 0 ? 7 : 0), nf = lerp(cam.fov, f2, 1 - Math.exp(-dt * 24)); if (Math.abs(nf - cam.fov) > .01) { cam.fov = nf; cam.updateProjectionMatrix(); }
+  const fv = baseFov(), f2 = 2 * Math.atan(Math.tan(fv * Math.PI / 360) / lerp(1, W[me.weapon].adsZoom || 1, me.ads)) * 180 / Math.PI + (me.dashT > 0 ? 7 : 0), nf = lerp(cam.fov, f2, 1 - Math.exp(-dt * (W[me.weapon].scope ? 48 : 24))); if (Math.abs(nf - cam.fov) > .01) { cam.fov = nf; cam.updateProjectionMatrix(); }
   barTick(); vm.group.visible = me.alive && !(W[me.weapon].scope && me.ads > .85); vm.update(dt, { speed: sp, ground: me.ground, ads: me.ads, swayX: sway[0], swayY: sway[1] }); sway = [0, 0]; Sfx.listener(cam.position.x, cam.position.y, cam.position.z, look.yaw);
   if (zone) { ring.visible = true; ring.position.set(zone.x, zone.y, zone.z); ring.scale.set(zone.r, 1, zone.r); const c = match.own === 0 || match.own === 1 ? sideC(match.own) : match.own === 2 ? '#ffdf5a' : '#ffffff'; ring.children.forEach(m => m.material.color.set(c)); if (match.z !== lastZ) { if (lastZ >= 0) { say('Hill moved', zone.name, 2.5); Sfx.play('count', null); } lastZ = match.z; } if (match.own !== lastOwn) { if (match.own === me.team) Sfx.play('zoneMine', null, .7); lastOwn = match.own; } if ((zTick += dt) > 1) { zTick = 0; if (match.own === 0 || match.own === 1) Sfx.play('zoneTick', null, .25); } } else ring.visible = false;
   endScreen(); hud(dt);
