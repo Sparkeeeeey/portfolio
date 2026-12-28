@@ -26,6 +26,10 @@ class Take {
   hit(at, f, dec, amp, parts) {
     const s = at * SR | 0; for (const [m, a, k] of parts) { const w = f * m * this.p * rr(.985, 1.015) / SR * TAU, L = Math.min(this.n - s, dec * k * 6 * SR | 0), h = rr(0, .4); for (let i = 0; i < L; i++) this.d[s + i] += Math.sin(w * i + h) * a * amp * Math.min(1, i / 20) * Math.exp(-i / SR / (dec * k)); } return this;
   }
+  // tuned ring: exact pitch, two voices a hair apart so it shimmers. parts: [harmonic, loudness, decay multiplier]
+  sing(at, f, dec, amp, parts) {
+    const s = at * SR | 0; for (const [m, a, k] of parts) for (const de of [.9985, 1.0015]) { const w = f * m * de / SR * TAU, L = Math.min(this.n - s, dec * k * 6 * SR | 0); for (let i = 0; i < L; i++) this.d[s + i] += Math.sin(w * i) * a * amp * .5 * Math.min(1, i / 150) * Math.exp(-i / SR / (dec * k)); } return this;
+  }
   // one short pressure spike, the front edge of a shot
   crack(at, ms, amp) { const s = at * SR | 0, L = ms / 1000 * SR | 0; for (let i = 0; i < L && s + i < this.n; i++) this.d[s + i] += Math.sin(i / L * TAU) * (1 - i / L) * amp; return this; }
   drive(k) { const m = Math.tanh(k); for (let i = 0; i < this.n; i++) this.d[i] = Math.tanh(this.d[i] * k) / m; return this; }
@@ -40,21 +44,23 @@ const METAL = [[1, 1, 1], [1.83, .7, .7], [2.76, .5, .5], [4.12, .35, .35]], WOO
 const clack = (t, at, f, amp) => t.hiss(at, .005, 'bp', f * 1.5, f, 2.2, amp * 1.4).hit(at, f, .011, amp * .5, METAL);
 
 /* ---------- five heavy gun characters. z = size: k pitch, d length, a weight. The same five shape the AK, the sidearm and the sniper ---------- */
-const SIZE = { ak: { k: 1, d: 1, a: 1 }, pistol: { k: 1.4, d: .62, a: .8 }, sniper: { k: .76, d: 1.7, a: 1.25 } };
+// Piledriver's riff, in semitones above D: a spray steps through it, a pause starts it over
+const RIFF = [0, 7, 3, 10, 5, 12], CHORD = [[1, 1, 1], [1.5, .5, .8], [2, .6, .75], [3, .32, .55], [4, .2, .4], [6, .1, .3]];
+const SIZE = { ak: { k: 1, d: 1, a: 1, note: 587.33, ring: .15 }, pistol: { k: 1.4, d: .62, a: .8, note: 880, ring: .11 }, sniper: { k: .76, d: 1.7, a: 1.25, note: 293.66, ring: .5 } };
 const GUNS = [
   ['Cannon', 'deep and round, long boom', (t, z) => { t.crack(0, 1.6 / z.k, 2).hiss(0, .016 * z.d, 'hp', 1900, 1300, .8, 1.3).thump(0, .1 * z.d, 330 * z.k, 88 * z.k, 2.6 * z.a, .03 * z.d).thump(0, .06 * z.d, 520 * z.k, 170 * z.k, 1.6, .02).hiss(0, .075 * z.d, 'lp', 1500 * z.k, 260 * z.k, .9, 6).drive(3.2).yard(1.5, 1.2); }],
   ['Sledge', 'hard metal slam, short', (t, z) => { t.crack(0, .9 / z.k, 2.4).hiss(0, .02 * z.d, 'bp', 1900 * z.k, 800 * z.k, .9, 5).thump(0, .055 * z.d, 420 * z.k, 125 * z.k, 2.6 * z.a, .016).hit(0, 233 * z.k, .05 * z.d, 1.1, METAL).hit(.002, 610 * z.k, .028 * z.d, .6, METAL).drive(3.6).hit(.052 * z.d, 415 * z.k, .03, .28, METAL).yard(.6, .8); }],
   ['Thunder', 'sharp crack, rolling rumble', (t, z) => { t.crack(0, .7 / z.k, 3).hiss(0, .012 * z.d, 'hp', 2700, 1700, .8, 2.4).hiss(0, .05 * z.d, 'bp', 1000 * z.k, 300 * z.k, .8, 6).thump(0, .08 * z.d, 290 * z.k, 95 * z.k, 2.2 * z.a, .022).drive(3); for (let i = 0; i < 7; i++) t.hiss((.05 + i * .052 * rr(.8, 1.2)) * z.d, .05 * z.d, 'lp', 760 * z.k, 230 * z.k, .9, .95 * Math.pow(.72, i), .012); t.yard(1.7, 1.45); }],
   ['Breacher', 'wide, rough blast', (t, z) => { t.crack(0, 1.3 / z.k, 2).hiss(0, .055 * z.d, 'bp', 1500 * z.k, 420 * z.k, .7, 7).hiss(0, .09 * z.d, 'lp', 900 * z.k, 210 * z.k, .8, 7).hiss(0, .03 * z.d, 'hp', 1500, 900, .8, 1.5).thump(0, .07 * z.d, 250 * z.k, 100 * z.k, 1.9 * z.a, .02).drive(4.6).yard(1.1); }],
-  ['Piledriver', 'punch, then a second thud', (t, z) => { t.crack(0, 1.1 / z.k, 2.2).hiss(0, .028 * z.d, 'bp', 1500 * z.k, 500 * z.k, .9, 5.5).thump(0, .04 * z.d, 440 * z.k, 140 * z.k, 2.6 * z.a, .014); t.thump(.046 * z.d, .085 * z.d, 260 * z.k, 82 * z.k, 2.5 * z.a, .024).hiss(.046 * z.d, .035 * z.d, 'lp', 1100 * z.k, 300 * z.k, .9, 4.5).drive(3.4).yard(1, 1.05); }],
+  ['Piledriver', 'punch, second thud, ringing notes', (t, z, i) => { t.crack(0, 1.1 / z.k, 2.2).hiss(0, .028 * z.d, 'bp', 1500 * z.k, 500 * z.k, .9, 5.5).thump(0, .04 * z.d, 440 * z.k, 140 * z.k, 2.6 * z.a, .014); t.thump(.046 * z.d, .085 * z.d, 260 * z.k, 82 * z.k, 2.5 * z.a, .024).hiss(.046 * z.d, .035 * z.d, 'lp', 1100 * z.k, 300 * z.k, .9, 4.5).drive(3.4); const f = z.note * Math.pow(2, RIFF[i % RIFF.length] / 12); t.sing(.006, f, z.ring, .85, CHORD).sing(.05 * z.d, f * 2, z.ring * .8, .2, CHORD).yard(1.1, 1.1); }, true],
 ];
-let gun = 0; const shot = kind => (t, g) => GUNS[g][2](t, SIZE[kind]);
+let gun = 0; const shot = kind => (t, g, i) => GUNS[g][2](t, SIZE[kind], i);
 
 /* name: [length, takes, level, hearing range, recipe] */
 const S = {
   // guns: same family, three clear voices
-  ak: [1.1, 4, 1.15, 45, shot('ak')],
-  sniper: [2, 3, 1.3, 75, shot('sniper'), t => { clack(t, .33, 1250, .3); t.hiss(.35, .03, 'bp', 1600, 900, 1.6, .16, .015); clack(t, .5, 1700, .34); }],
+  ak: [1.2, 6, 1.15, 45, shot('ak')],
+  sniper: [2.6, 3, 1.3, 75, shot('sniper'), t => { clack(t, .33, 1250, .3); t.hiss(.35, .03, 'bp', 1600, 900, 1.6, .16, .015); clack(t, .5, 1700, .34); }],
   pistol: [.75, 4, .95, 40, shot('pistol')],
   // club
   knife: [.35, 4, .3, 22, t => { t.hiss(0, .05, 'bp', 420, 1500, 1.6, 1, .06).hiss(.02, .035, 'bp', 900, 2300, 1.4, .3, .05); }],
@@ -76,7 +82,7 @@ const S = {
   // feedback: short and dry, headshots clearly higher
   hit: [.1, 3, .5, 30, t => { t.hit(0, 1050, .012, .7, WOOD).hiss(0, .004, 'bp', 2600, 1900, 1.4, 1); }],
   headshot: [.45, 3, .62, 30, t => { t.hiss(0, .004, 'hp', 3200, 2600, .8, .8).hit(0, 1480, .075, .7, GLASSY).hit(.002, 2220, .05, .3, GLASSY).thump(0, .025, 240, 120, .5, .01); }],
-  kill: [.7, 2, .6, 30, t => { t.thump(0, .06, 230, 95, 1, .025).hit(0, 392, .09, .5, MALLET).hit(.085, 587, .16, .6, MALLET).yard(.3); }],
+  kill: [.7, 2, .6, 30, t => { t.thump(0, .06, 230, 95, 1, .025).sing(0, 440, .1, .45, CHORD).sing(.085, 587.33, .2, .5, CHORD).yard(.3); }],
   hurt: [.3, 4, .6, 30, t => { t.thump(0, .045, 290, 115, 1.3, .02).hiss(0, .02, 'bp', 1300, 500, .8, 4).drive(2); }],
   death: [.8, 3, .65, 34, t => { t.thump(0, .07, 260, 90, 1.2, .03).hiss(0, .06, 'lp', 1500, 300, .8, 5, .003).drive(1.6).thump(.2, .035, 190, 100, .6, .015).hiss(.2, .025, 'lp', 1000, 400, .8, 1.8).yard(.4); }],
   respawn: [.9, 1, .32, 20, t => { t.hiss(0, .12, 'bp', 350, 1100, 1, .4, .16).hit(.1, 330, .2, .5, MALLET).hit(.2, 494, .28, .6, MALLET); }],
@@ -100,7 +106,7 @@ function finish(t) {
 const bank = {}, last = {}, keyOf = (name, g) => SIZE[name] ? name + (g === undefined ? gun : g) : name;
 function render(name, g = gun) {
   const key = keyOf(name, g); if (bank[key]) return bank[key]; const [len, takes, , , make, after] = S[name];
-  return bank[key] = Array.from({ length: takes }, () => { const t = new Take(len); make(t, g); if (after) { const b = new Take(len); after(b); (t.lr || [t.d]).forEach(c => { for (let i = 0; i < c.length; i++) c[i] += b.d[i]; }); } return finish(t); });
+  return bank[key] = Array.from({ length: takes }, (_, i) => { const t = new Take(len); make(t, g, i); if (after) { const b = new Take(len); after(b); (t.lr || [t.d]).forEach(c => { for (let i = 0; i < c.length; i++) c[i] += b.d[i]; }); } return finish(t); });
 }
 
 /* ---------- playback ---------- */
@@ -113,8 +119,10 @@ function init(custom) {
   master = ctx.createGain(); master.gain.value = vol; const c = ctx.createDynamicsCompressor(); c.threshold.value = -10; c.knee.value = 8; c.ratio.value = 4; c.attack.value = .003; c.release.value = .14;
   out = ctx.createGain(); out.connect(c); c.connect(master); master.connect(ctx.destination); if (!custom && ctx.state === 'suspended') ctx.resume();
 }
-function take(name) {
+const run = {}; // where each shooter's riff has got to
+function take(name, who = '') {
   const key = keyOf(name), l = bufs[key] || (bufs[key] = render(name).map(ch => { const b = ctx.createBuffer(ch.length, ch[0].length, SR); ch.forEach((d, i) => b.getChannelData(i).set(d)); return b; }));
+  if (SIZE[name] && GUNS[gun][3]) { const r = run[name + who] || (run[name + who] = { i: -1, t: -9 }), t = ctx.currentTime; r.i = t - r.t > .55 && name !== 'sniper' ? 0 : r.i + 1; r.t = t; return l[r.i % l.length]; }
   let i = Math.random() * l.length | 0; if (l.length > 1 && i === last[name]) i = (i + 1) % l.length; last[name] = i; return l[i];
 }
 function play(name, pos, gain = 1) {
@@ -125,7 +133,7 @@ function play(name, pos, gain = 1) {
   }
   if (g < .004 || live > 32) return;
   try {
-    const n = ctx.createBufferSource(), v = ctx.createGain(); n.buffer = take(name); n.playbackRate.value = S[name][1] > 1 ? .975 + Math.random() * .05 : 1; v.gain.value = g; n.connect(v); let end = v;
+    const n = ctx.createBufferSource(), v = ctx.createGain(); n.buffer = take(name, pos ? pos.id || 'x' : ''); n.playbackRate.value = S[name][1] > 1 && !(SIZE[name] && GUNS[gun][3]) ? .975 + Math.random() * .05 : 1; v.gain.value = g; n.connect(v); let end = v;
     if (cut) { const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.Q.value = .5; f.frequency.value = cut; end.connect(f); end = f; if (ctx.createStereoPanner) { const p = ctx.createStereoPanner(); p.pan.value = pan; end.connect(p); end = p; } }
     end.connect(out); live++; n.onended = () => { live = Math.max(0, live - 1); end.disconnect(); }; n.start();
   } catch { /* audio must never stop the game */ }
