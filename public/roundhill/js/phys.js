@@ -79,7 +79,11 @@ function rayBody(o, d, e) {
 const deg = Math.PI / 180;
 G.dirOf = (yaw, pitch) => ({ x: -Math.sin(yaw) * Math.cos(pitch), y: Math.sin(pitch), z: -Math.cos(yaw) * Math.cos(pitch) });
 G.falloff = (w, d) => { const r = w.range; if (!Array.isArray(r)) return 1; if (d <= r[0][0]) return r[0][1]; for (let i = 1; i < r.length; i++) if (d <= r[i][0]) return r[i - 1][1] + (r[i][1] - r[i - 1][1]) * (d - r[i - 1][0]) / (r[i][0] - r[i - 1][0]); return r[r.length - 1][1]; };
-G.P = { topOf, R, STEP, GRAV, H, EYE, SHAPE, hitBox, floorAt, move, ray, los, rayBody };
+// Smoke clouds in the air right now: nobody sees through them, people or bots
+G.smokes = [];
+const smoky = (a, b) => { for (const s of G.smokes) { const dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z, l = dx * dx + dy * dy + dz * dz || 1, k = Math.max(0, Math.min(1, ((s.x - a.x) * dx + (s.y - a.y) * dy + (s.z - a.z) * dz) / l)); if (Math.hypot(a.x + dx * k - s.x, a.y + dy * k - s.y, a.z + dz * k - s.z) < s.r) return true; } return false; };
+const sees = (a, b) => !smoky(a, b) && los(a, b);
+G.P = { sees, topOf, R, STEP, GRAV, H, EYE, SHAPE, hitBox, floorAt, move, ray, los, rayBody };
 G.W = {
   ak: { name: 'AK', auto: true, gap: 0.2, mag: 15, reserve: 60, reload: 2.4, equip: 0.9, run: 4.6, head: 56, body: 22, legs: 15, range: [[10, 1.4], [18, 1], [32, 0.92]], spread: 0.22 * deg, bloom: 0.17 * deg, maxBloom: 1.5 * deg, moveSpread: 5 * deg, kick: 0.62 * deg, adsZoom: 1.3, reset: 0.38 },
   pistol: { name: 'Sidearm', auto: false, gap: 0.26, mag: 15, reserve: 45, reload: 1.7, equip: 0.6, run: 4.95, head: 38, body: 17, legs: 13, spread: 0.32 * deg, bloom: 0.5 * deg, maxBloom: 2.2 * deg, moveSpread: 2 * deg, kick: 0.8 * deg, adsZoom: 1.2, reset: 0.45 },
@@ -89,6 +93,7 @@ G.W = {
   shotgun: { name: 'Shotgun', auto: false, pellets: 9, gap: 0.5, mag: 2, reserve: 20, reload: 1.9, equip: 0.8, run: 4.8, head: 24, body: 20, legs: 15, range: [[1.8, 1], [3.2, 0.55], [6, 0.24], [10, 0.05]], spread: 3.6 * deg, bloom: 0, maxBloom: 0, moveSpread: 0.6 * deg, kick: 2.6 * deg, adsZoom: 1.12, reset: 0.5 },
   // thrown, not held: one at a time, back after cd seconds. Not enough to finish a full-health player alone
   nade: { name: 'Grenade', cd: 10, fuse: 1.6, near: 7, far: 25, charge: 1.1, radius: 5, dmg: 125 },
+  smoke: { name: 'Smoke bomb', cd: 12, fuse: 1.1, near: 6, far: 22, charge: 1.1, radius: 2.7, last: 5 },
   knife: { name: 'Club', melee: true, gap: 0.6, altGap: 1.05, run: 5.9, equip: 0.35, dmg: 75, alt: 110, range: 2.3 },
 };
 }

@@ -68,10 +68,30 @@ crate(-18.1, -8, 1.5); crate(-18, -6.7, 1.05); crate(18.1, 7, 1.5); crate(18, 8.
 box(-16.2, -4.9, -15.4, -2.1, 0, 2.7, 'concrete'); box(15.4, 2.2, 16.2, 5, 0, 2.7, 'concrete');
 rock(-15.2, .6, 1.3, 1, 1.1); hedge(14.4, -2, 15.3, .4, 1.1);
 
+// Upper level. Decks 3.4 to 4.3 m up make ceilings over the lanes below and join the roofs, every step between them is walkable
+const slabAt = (x0, z0, x1, z1, y0, y1) => box(x0, z0, x1, z1, y0, y1, 'concrete', { plain: 1 }), post = (x, z, y0, y1, r = .18) => slabAt(x - r, z - r, x + r, z + r, y0, y1);
+// skybridge from the pavilion roof across the middle to the roof over South Rise, low rails to lie flat behind
+slabAt(-1.1, -5.1, 1.1, 7, 3.75, 4); slabAt(-1.1, -4.4, -.98, 6.3, 4, 4.42); slabAt(.98, -4.4, 1.1, 6.3, 4, 4.42); post(-.9, 1.1, 0, 3.75); post(.9, 1.1, 0, 3.75);
+// roof over South Rise, and walkways to the buildings either side
+slabAt(-5, 7, 6, 11, 4, 4.25); for (const x of [-4.8, 5.8]) for (const z of [7.15, 10.85]) post(x, z, 2.05, 4); post(-4.8, 9, 1.2, 4); post(5.8, 9, 1.2, 4);
+slabAt(-7.5, 8.1, -5, 9.9, 3.8, 4.05); slabAt(6, 8.1, 8.4, 9.9, 3.6, 3.85);
+// pavilion roof to the buildings either side
+slabAt(-8.4, -9.4, -6.5, -7.6, 3.2, 3.45); slabAt(4.5, -9.4, 6.6, -7.6, 3.4, 3.65);
+// covered passages in the west and east gaps
+slabAt(-17, -6, -12.4, -1.4, 3.4, 3.65); post(-16.8, -1.6, 0, 3.4); slabAt(12.4, 1.4, 17, 6.5, 3.4, 3.65); post(16.8, 1.6, 0, 3.4);
+// rooms on top of the two concrete buildings: waist-high walls with a gap each side, a ceiling, open to the walkways
+const loft = (x0, z0, x1, z1, y, open) => {
+  slabAt(x0 - .25, z0 - .25, x1 + .25, z1 + .25, y + 2.3, y + 2.5); for (const x of [x0 + .15, x1 - .15]) for (const z of [z0 + .15, z1 - .15]) post(x, z, y, y + 2.3, .15);
+  const m = (x0 + x1) / 2; for (const z of [z0, z1 - .2]) { slabAt(x0 + .3, z, m - .8, z + .2, y, y + .95); slabAt(m + .8, z, x1 - .3, z + .2, y, y + .95); }
+  const w = open < 0 ? x1 - .2 : x0; slabAt(w, z0 + .3, w + .2, z1 - .3, y, y + 2.3);
+};
+loft(9, -10.6, 15.6, -6.4, 3.8, -1); loft(-15.6, 6.9, -9.4, 11.1, 3.8, 1);
+// two steps up to the roofs for anyone without a super jump ready
+box(-13.5, -12.3, -12.2, -11, 1.2, 2.4, 'crate', { pen: true }); box(11.9, 11.5, 13.2, 12.8, 1.2, 2.4, 'crate', { pen: true });
+
 // Trees people can walk under: solid trunk, crown well above reach
 const tree = (x, z, s, y = 0) => { trees.push([x, y, z, s]); const r = .2 * s; if (y < 3) box(x - r, z - r, x + r, z + r, y, y + 4.6 * s, 'trunk', { tall: 1 }); };
 tree(-16.2, 5.3, 1.05); tree(10.9, 5.2, 1.1); tree(16.2, -5, 1); tree(-10.8, -4.9, 1.05); tree(-15.4, -17.2, 1.1); tree(-15.6, 17, 1.1); tree(20.9, 14.6, 1.05); tree(9.3, -16.8, 1);
-tree(1.3, 9.05, .95, 2.1);
 tree(-14.6, -8.3, .85, 3.3); tree(-10.6, -8.9, .75, 3.3); tree(11, 9.2, .85, 3.3); tree(14.9, 8.7, .75, 3.3);
 
 const sp = (x, z, fx, fz, y = 0) => ({ x, y, z, yaw: Math.atan2(-(fx - x), -(fz - z)) });

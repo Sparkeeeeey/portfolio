@@ -144,7 +144,7 @@ function sense(B, me, W, t) {
     if (!e.alive) { if (k) B.seen.delete(e.id); continue; }
     const dx = e.x - me.x, dz = e.z - me.z, d = Math.hypot(dx, dz), off = Math.abs(wrap(yawTo(dx, dz) - B.yaw));
     let vis = d < 60 && (off < 58 * D || d < 1.6 || (k && k.vis && off < 90 * D)), body = false;
-    if (vis) { body = G.P.los(eye, { x: e.x, y: chest(e), z: e.z }); vis = body || G.P.los(eye, { x: e.x, y: head(e), z: e.z }); }
+    if (vis) { body = G.P.sees(eye, { x: e.x, y: chest(e), z: e.z }); vis = body || G.P.sees(eye, { x: e.x, y: head(e), z: e.z }); }
     if (!vis) { if (k) k.vis = false; continue; }
     if (!k) B.seen.set(e.id, k = { vis: false, at: -9, ready: 0 });
     // Reaction: slower out at the edge of view and far away, quick when we just lost sight of them

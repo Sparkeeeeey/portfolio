@@ -90,16 +90,16 @@ const parts = {
     return { main: m, mag, bolt };
   },
   shotgun() {
-    const m = new Build(), mag = new Build(), bolt = new Build(), s = SIGHT.shotgun;
+    const m = new Build(), mag = new Build(), mag2 = new Build(), bolt = new Build(), brl = new Build(), s = SIGHT.shotgun;
     m.box(0.052, 0.072, 0.16, C.steel, 0, 0.036, -0.03);            // action
     m.box(0.042, 0.075, 0.27, C.wood, 0, 0.004, 0.18, 0.16);        // stock
-    for (const x of [-0.0145, 0.0145]) m.box(0.026, 0.03, 0.46, C.dark, x, 0.052, -0.34); // two barrels
-    m.box(0.05, 0.034, 0.2, C.wood, 0, 0.02, -0.24);                // fore-end
+    for (const x of [-0.0145, 0.0145]) brl.box(0.026, 0.03, 0.46, C.dark, x, 0.052, -0.34); // two barrels
+    brl.box(0.05, 0.034, 0.2, C.wood, 0, 0.02, -0.24);              // fore-end
     m.box(0.032, 0.09, 0.042, C.wood, 0, -0.035, 0.05, -0.3);       // grip
-    m.box(0.008, s - 0.067, 0.01, C.edge, 0, (s + 0.067) / 2, -0.55); // bead
-    for (const x of [-0.0145, 0.0145]) mag.box(0.018, 0.018, 0.05, C.grip, x, 0.05, -0.09); // shells
+    brl.box(0.008, s - 0.067, 0.01, C.edge, 0, (s + 0.067) / 2, -0.55); // bead
+    for (const [b, x] of [[mag, -0.0145], [mag2, 0.0145]]) { b.box(0.021, 0.021, 0.05, 0xc23a2a, x, 0.052, -0.135); b.box(0.023, 0.023, 0.012, 0xd8b04a, x, 0.052, -0.106); } // shells
     bolt.box(0.014, 0.012, 0.045, C.edge, 0, 0.078, 0.02);
-    return { main: m, mag, bolt };
+    return { main: m, mag, mag2, bolt, brl };
   },
   pistol() {
     const m = new Build(), mag = new Build(), bolt = new Build(), s = SIGHT.pistol;
@@ -166,7 +166,7 @@ function makeCharacter(color) {
       const br = Math.sin(t * 1.8) * 0.006 * (1 - cr), wd = lerp(1, 0.62 / BR, cr), q = lerp(1, 0.28 / HR, cr), sag = drop * (1 - cr); // flat: P.SHAPE in phys.js
       body.scale.set(wd, lerp(1, 0.3 / BH, cr), wd); body.position.y = lerp(BY, 0.15, cr) - sag * 0.03; head.scale.set(q, lerp(1, 0.5, cr), q); head.position.y = lerp(HY, 0.3, cr) + br - sag * 0.08;
       const mv = mel ? Math.sin(mel * PI) : 0;
-      arms.rotation.set(pitch * 0.95 - lean.x + kick * 0.06 - rel * 0.45 - mv * 0.35, mel ? Math.sin(mel * PI) * 0.7 : 0, rel * 0.3 - lean.z); arms.position.set(0.2 * cr, lerp(PIV, 0.3, cr) + br * 1.5 - sag * 0.06, kick * 0.06 - mv * 0.3);
+      arms.rotation.set(pitch * 0.95 - lean.x + kick * 0.06 - rel * (0.6 + Math.sin(t * 9) * 0.12) - mv * 0.35, mel ? Math.sin(mel * PI) * 0.7 : 0, rel * 0.55 - lean.z); arms.position.set(0.2 * cr, lerp(PIV, 0.3, cr) + br * 1.5 - sag * 0.06, kick * 0.06 - mv * 0.3);
     },
     muzzle(o) { const p = TIP[cur], h = hold[cur]; guns[cur].updateWorldMatrix(true, false); tmp.set(h[0] + p[0] * GS, h[1] + p[1] * GS, h[2] + p[2] * GS).applyMatrix4(guns[cur].matrixWorld); o.x = tmp.x; o.y = tmp.y; o.z = tmp.z; return o; },
     dispose() { if (group.parent) group.parent.remove(group); },   // geometry and material are shared
@@ -203,14 +203,15 @@ function makeViewmodel(camera) {
     o.tip = new T.Object3D(); o.tip.position.set(...TIP[w]); o.g.add(o.tip);
     if (w !== 'knife') { o.star = new T.Mesh(new T.PlaneGeometry(2, 2), starMat); o.star.position.set(TIP[w][0], TIP[w][1], TIP[w][2] - 0.02); o.star.renderOrder = 9002; o.star.frustumCulled = false; o.star.visible = false; o.g.add(o.star); }
   }
-  let cur = null, eq = 1, eqT = 0.5, rt = -1, rd = 1, kz = 0, kr = 0, side = 0, flash = 0, slide = 0, sl = -1, alt = false, da = 0, ph = 0, sx = 0, sy = 0, air = 0, dip = 0, wasG = true, run = 0;
+  let cur = null, eq = 1, eqT = 0.5, rt = -1, rd = 1, kz = 0, kr = 0, side = 0, flash = 0, slide = 0, sl = -1, alt = false, da = 0, ph = 0, sx = 0, sy = 0, air = 0, dip = 0, wasG = true, run = 0, cyc = 9;
+  const HY0 = 0.02, HZ0 = -0.11; // where the shotgun folds
   const tmp = V(0, 0, 0);
   return {
     group,
-    set(w) { if (!O[w]) return; rt = -1; if (w === cur) return; if (cur) O[cur].g.visible = false; cur = w; O[w].g.visible = true; eq = 0; eqT = Math.max(0.2, (G.W && G.W[w] ? G.W[w].equip : 0.6) * 0.75); sl = -1; kz = kr = side = flash = slide = 0; if (O[w].star) O[w].star.visible = false; },
+    set(w) { if (!O[w]) return; rt = -1; if (w === cur) return; if (cur) O[cur].g.visible = false; cur = w; O[w].g.visible = true; eq = 0; eqT = Math.max(0.2, (G.W && G.W[w] ? G.W[w].equip : 0.6) * 0.75); sl = -1; cyc = 9; kz = kr = side = flash = slide = 0; if (O[w].star) O[w].star.visible = false; },
     fire(a) {
       if (!cur) return; rt = -1; if (cur === 'knife') { sl = 0; alt = !!a; return; }
-      kz = Math.min(1.4, kz + 1); kr = Math.min(1.4, kr + 1); side = (Math.random() - 0.5) * 2; slide = 1; flash = 0.045;
+      kz = Math.min(1.4, kz + 1); kr = Math.min(1.4, kr + 1); side = (Math.random() - 0.5) * 2; slide = 1; flash = 0.045; cyc = 0;
       const s = O[cur].star; s.rotation.z = Math.random() * 6; s.scale.setScalar((cur === 'shotgun' ? 0.17 : cur === 'ak' ? 0.1 : 0.075) * (0.8 + Math.random() * 0.45));
     },
     reload(sec) { if (cur && cur !== 'knife') { rt = 0; rd = sec || 2; } },
@@ -232,15 +233,31 @@ function makeViewmodel(camera) {
       // draw
       py -= (1 - up) * 0.3; rx -= (1 - up) * 0.9; rz += (1 - up) * 0.4;
       if (o.star) { o.star.visible = flash > 0; o.bolt.position.z = slide * (cur === 'ak' ? 0.075 : 0.034); } flash -= dt;
-      // reload: tilt, mag out, mag in, rack
+      // reload: every gun has its own. q runs from 0 to 1 over the reload time
+      const parts0 = () => { for (const k of ['mag', 'mag2', 'brl']) if (o[k]) { o[k].position.set(0, 0, 0); o[k].rotation.set(0, 0, 0); o[k].visible = true; } };
       if (rt >= 0) {
-        rt += dt / rd; const q = Math.min(1, rt), k = span(q, 0, 0.14) * (1 - span(q, 0.86, 1)), dn = span(q, 0.16, 0.34) * (1 - span(q, 0.4, 0.58)), ak = cur !== 'pistol', rack = span(q, 0.7, 0.77) * (1 - span(q, 0.78, 0.82));
-        px -= k * 0.05; py += k * (ak ? 0.055 : 0.035); rx += k * 0.24 - rack * 0.06; rz -= k * (ak ? 0.38 : 0.3); ry += k * 0.16;
-        o.mag.position.set(-dn * 0.05, -dn * 0.34, dn * 0.1); o.mag.rotation.x = dn * 0.5; o.mag.visible = !(q > 0.33 && q < 0.4);
-        if (rack) o.bolt.position.z = rack * (ak ? 0.075 : 0.034);
+        rt += dt / rd; const q = Math.min(1, rt), inn = span(q, 0, 0.1), k = inn * (1 - span(q, 0.9, 1)), bump = (a, w) => Math.sin(clamp((q - a) / w, 0, 1) * PI);
+        parts0();
+        if (cur === 'shotgun') { // breaks open, spent shells jump out, two new ones go in, snaps shut
+          const open = span(q, 0.03, 0.12) * (1 - span(q, 0.88, 0.97)), th = -open * 0.75, c = Math.cos(th), n = Math.sin(th), fold = m => { m.rotation.x = th; m.position.set(0, HY0 - (HY0 * c - HZ0 * n), HZ0 - (HY0 * n + HZ0 * c)); };
+          fold(o.brl); px -= k * 0.1; py += k * 0.07; pz -= k * 0.02; rx += k * 0.34 + bump(0.94, 0.06) * 0.12; rz -= k * 0.3; ry += k * 0.22; py -= bump(0.36, 0.07) * 0.012 + bump(0.57, 0.07) * 0.012;
+          [[o.mag, 0.36, -1], [o.mag2, 0.57, 1]].forEach(([m, at, d]) => {
+            fold(m); if (q < 0.12) return;
+            if (q < 0.3) { const u = (q - 0.12) / 0.18; m.position.x += d * u * 0.1; m.position.y += u * 0.34 - u * u * 0.42; m.position.z += u * 0.26; m.rotation.x += u * 7; return; }
+            const u = 1 - span(q, at - 0.13, at); m.visible = u < 0.995; m.position.x += u * 0.12; m.position.y -= u * 0.05; m.position.z += u * 0.2;
+          });
+        } else {
+          const pistol = cur === 'pistol', out = clamp((q - 0.14) / 0.2, 0, 1), up = 1 - span(q, 0.4, 0.6), rack = pistol ? span(q, 0, 0.05) * (1 - span(q, 0.76, 0.8)) : span(q, 0.7, 0.78) * (1 - span(q, 0.82, 0.86));
+          px -= k * (pistol ? 0.03 : 0.1); py += k * (pistol ? 0.06 : 0.11); pz -= k * 0.02; rx += k * 0.36; rz -= k * (pistol ? 0.45 : 0.55); ry += k * 0.24;
+          py += bump(0.57, 0.1) * 0.022; rx += bump(0.57, 0.1) * 0.07; rz += bump(0.1, 0.1) * 0.1; if (!pistol) { px += bump(0.69, 0.17) * 0.02; pz += bump(0.69, 0.17) * 0.035; rx -= bump(0.69, 0.17) * 0.06; } else pz += bump(0.76, 0.08) * 0.02;
+          if (q < 0.4) { o.mag.position.set(-out * 0.03, -out * 0.12 - out * out * 0.5, out * 0.05); o.mag.rotation.set(out * 0.9, 0, out * 0.5); o.mag.visible = out < 1; } // the old one drops away
+          else { o.mag.position.set(-up * 0.08, -up * 0.36, up * 0.1); o.mag.rotation.set(up * 0.5, 0, -up * 0.3); }
+          o.bolt.position.z = rack * (pistol ? 0.05 : cur === 'sniper' ? 0.1 : 0.085);
+        }
         if (rt >= 1) rt = -1;
       }
-      if (rt < 0 && o.mag) { o.mag.position.set(0, 0, 0); o.mag.rotation.x = 0; o.mag.visible = true; }
+      if (rt < 0 && o.mag) parts0();
+      if (cur === 'sniper' && rt < 0 && cyc < 0.75) { cyc += dt; const b = span(cyc, 0.3, 0.42) * (1 - span(cyc, 0.5, 0.64)), m = 1 - ads; o.bolt.position.z = b * 0.1; rz -= b * 0.16 * m; rx += b * 0.05 * m; px -= b * 0.015 * m; } // works the bolt after every shot
       // knife swings
       if (sl >= 0) {
         sl += dt / (alt ? 0.62 : 0.36); const q = Math.min(1, sl), w = span(q, 0, 0.2) * (1 - span(q, 0.2, 0.42)), c = span(q, 0.18, 0.5) * (1 - span(q, 0.6, 1));
@@ -268,7 +285,7 @@ function makeFx(scene) {
     o.vy -= 13 * dt; o.x += o.vx * dt; o.y += o.vy * dt; o.z += o.vz * dt; const q = o.t / o.life;
     d.rotation.set(o.rx * o.t * 3, o.ry * o.t * 3, 0); d.scale.set(o.size, o.size * 0.5, o.size * 1.3).multiplyScalar(Math.max(0.001, 1 - q * q));
   });
-  const glow = pool(new T.BoxGeometry(1, 1, 1), new T.MeshBasicMaterial({ transparent: true, opacity: 0.5, depthWrite: false }), 90, o => {
+  const glow = pool(new T.BoxGeometry(1, 1, 1), new T.MeshBasicMaterial({ transparent: true, opacity: 0.8, depthWrite: false, fog: false }), 140, o => {
     const q = o.t / o.life, head = Math.min(o.len, o.seg + o.len * 1.25 * q), tail = Math.max(0, head - o.seg * (1 - q * 0.4)), m = (head + tail) / 2, w = o.w * (1 - q * 0.7);
     o.px = o.x + o.dx * m; o.py = o.y + o.dy * m; o.pz = o.z + o.dz * m; d.quaternion.copy(o.q); d.scale.set(w, w, Math.max(0.01, head - tail));
   });
@@ -282,7 +299,12 @@ function makeFx(scene) {
   let low = false;
   return {
     quality(v) { low = v; }, // Low keeps tracers, muzzle flashes and hit sparks only
-    tracer(p, q) { line(p, q, 0.011, clamp(Math.hypot(q.x - p.x, q.y - p.y, q.z - p.z) / 190, 0.05, 0.15), 0xf4efe2, 4); },
+    // A bright streak that flies to where the bullet went: coloured outside, white core. heavy = the sniper's lasting line, thin = one shotgun pellet
+    tracer(p, q, tint = 0xffc94d, kind = '') {
+      const l = Math.hypot(q.x - p.x, q.y - p.y, q.z - p.z), life = clamp(l / 110, 0.07, 0.24);
+      if (kind === 'heavy') { line(p, q, 0.05, 0.55, tint, l); line(p, q, 0.018, 0.4, 0xffffff, l); return; }
+      const w = kind === 'thin' ? 0.017 : 0.032; line(p, q, w, life, tint, kind === 'thin' ? 3 : 7); line(p, q, w * 0.4, life, 0xffffff, kind === 'thin' ? 2 : 5);
+    },
     impact(p, n) {
       if (low) return;
       n = n || { x: 0, y: 1, z: 0 }; a.set(n.x, n.y, n.z); if (a.lengthSq() < 0.1) a.set(0, 1, 0); a.normalize(); const nx = a.x, ny = a.y, nz = a.z, q = new T.Quaternion().setFromUnitVectors(Z, a);
