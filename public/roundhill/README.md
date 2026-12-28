@@ -5,3 +5,5 @@ A small browser arena shooter. Everyone who opens the page and presses Play join
 Static files only: turn on GitHub Pages for the branch and open the page. Players connect browser to browser through [PeerJS](https://peerjs.com), so players in a match can see each other's IP address.
 
 Uses three.js and PeerJS (both MIT, in `lib/`).
+
+After changing any file, run `python3 stamp.py` here before pushing. It gives the build a new version so players update by themselves.
