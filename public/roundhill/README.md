@@ -2,7 +2,7 @@
 
 A small browser arena shooter. Everyone who opens the page and presses Play joins the same lobby. Bots join in (four per team, or four in free for all), and anyone can change or switch them off.
 
-Crouching makes you flat as a pancake, and jumping from there is a super jump that clears every building (once every 3 seconds). Matches last 5 minutes. Smoke bombs (F) block sight for 5 seconds, for people and bots alike. Crosshairs can be shared as a code in Settings.
+Crouching makes you flat as a pancake, and jumping from there is a super jump that clears every building (once every 3 seconds). Two players flat on top of each other launch together, almost twice as high. Matches last 5 minutes. Grenades explode and leave smoke that blocks sight for 5 seconds, for people and bots alike. Crosshairs can be shared as a code in Settings.
 
 Static files only: turn on GitHub Pages for the branch and open the page. Everyone meets in one channel on the free public relay [itty.ws](https://ittysockets.com), and browsers that can reach each other also connect directly (WebRTC). Names and game moves pass through that relay, and players can see each other's IP address. If itty.ws is down, nobody new can join.
 

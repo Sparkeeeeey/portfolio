@@ -103,7 +103,8 @@ G.W = {
   shotgun: { name: 'Shotgun', auto: false, pellets: 9, gap: 0.5, mag: 2, reserve: 20, reload: 1.9, equip: 0.8, run: 4.8, head: 24, body: 20, legs: 15, range: [[1.8, 1], [3.2, 0.55], [6, 0.24], [10, 0.05]], spread: 3.6 * deg, bloom: 0, maxBloom: 0, moveSpread: 0.6 * deg, kick: 2.6 * deg, adsZoom: 1.12, reset: 0.5 },
   // thrown, not held: one at a time, back after cd seconds. Not enough to finish a full-health player alone
   nade: { name: 'Grenade', cd: 10, fuse: 1.6, near: 7, far: 25, charge: 1.1, radius: 5, dmg: 125 },
-  smoke: { name: 'Smoke bomb', cd: 12, fuse: 1.1, near: 6, far: 22, charge: 1.1, radius: 2.7, last: 5 },
+  // the cloud every grenade leaves behind
+  smoke: { radius: 2.7, last: 5 },
   knife: { name: 'Club', melee: true, gap: 0.6, altGap: 1.05, run: 5.9, equip: 0.35, dmg: 75, alt: 110, range: 2.3 },
 };
 }

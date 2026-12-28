@@ -18,7 +18,7 @@ box(8.4, 6.5, 17, 11.5, 0, 3.4, 'stone', { bed: 1 });
 // Things that bend each lane
 box(-13, -18, -10.2, -13.9, 0, 3.4, 'rock'); box(10.5, -14.3, 13, -11, 0, 3.4, 'concrete');
 box(-12.6, 11.5, -10, 14.9, 0, 3.4, 'concrete'); box(9.2, 14.4, 11.8, 18, 0, 3.4, 'rock');
-box(-22, 2.4, -19.5, 4.8, 0, 3.2, 'rock'); box(19.5, -4.8, 22, -2.4, 0, 3.2, 'rock');
+box(-22, 2.4, -19.5, 5, 0, 3.2, 'rock'); box(19.5, -5, 22, -2.4, 0, 3.2, 'rock');
 const hedge = (x0, z0, x1, z1, h) => box(x0, z0, x1, z1, 0, h, 'hedge', h < 2 ? { pen: true } : 0);
 hedge(-22, -11, -19.9, -10, 2.6); hedge(-22, 12.6, -19.9, 13.6, 2.6);
 hedge(19.9, -13.8, 22, -12.8, 2.6); hedge(19.9, 10, 22, 11, 2.6); hedge(16.3, 16.6, 17.2, 18, 2.6);
@@ -31,7 +31,7 @@ box(12.4, -6, 13.2, 1.4, 0, 3.4, 'concrete'); box(12.4, 4.2, 13.2, 6.5, 0, 3.4, 
 for (const [z0, z1, list] of [[-11.4, -11.05, [[-6, -4.8, 3.2], [-2.8, .4, 3.2], [.4, 2.6, 1], [2.6, 4, 3.2]]], [-5.95, -5.6, [[-6, -4.6, 3.2], [-4.6, -2.2, 1], [-2.2, 1, 3.2], [3, 4, 3.2]]]])
   for (const [a, b, h] of list) box(a, z0, b, z1, 0, h, 'concrete', { plain: 1 });
 box(-6, -11.05, -5.65, -5.95, 0, 3.2, 'concrete', { plain: 1 }); box(3.65, -11.05, 4, -5.95, 0, 3.2, 'concrete', { plain: 1 });
-box(-6.5, -11.9, 4.5, -5.1, 3.2, 3.55, 'concrete', { plain: 1, roof: 1 });
+box(-6.5, -11.9, 4.5, -5.1, 3.2, 3.55, 'wood', { plain: 1, roof: 1 });
 box(-1.8, -9.9, .7, -9.1, 0, 1, 'timber', { pen: true });
 
 // Raised ground. Solid all the way down: nothing to walk under, only ramps up and down.
@@ -44,8 +44,8 @@ ramp(8.4, 11.5, 10.9, 14.4, 1.2, 'x+'); rise(10.9, 11.5, 13.6, 14.4, 1.2); ramp(
 ramp(-22, 5, -17, 7, .95, 'z+', 'turf'); rise(-22, 7, -17, 9.8, .95, 'turf'); ramp(-22, 9.8, -17, 12, .95, 'z-', 'turf');
 ramp(17, -12, 22, -9.8, .95, 'z+', 'turf'); rise(17, -9.8, 22, -7, .95, 'turf'); ramp(17, -7, 22, -5, .95, 'z-', 'turf');
 // Two banks look over the middle, two ramps each
-rise(-12.4, 3.4, -9.6, 6.5, 1.1, 'turf'); ramp(-9.6, 3.9, -7.4, 6.5, 1.1, 'x-'); ramp(-12.2, 1.1, -10, 3.4, 1.1, 'z+');
-rise(9.6, -6, 12.4, -2.9, 1.1, 'turf'); ramp(7.4, -6, 9.6, -3.9, 1.1, 'x+'); ramp(10, -2.9, 12.2, -.6, 1.1, 'z-');
+rise(-12.4, 3.4, -9.6, 6.5, 1.1, 'turf'); ramp(-9.6, 3.9, -7.4, 6.5, 1.1, 'x-'); ramp(-12.4, 1.1, -10, 3.4, 1.1, 'z+');
+rise(9.6, -6, 12.4, -2.9, 1.1, 'turf'); ramp(7.4, -6, 9.6, -3.9, 1.1, 'x+'); ramp(10, -2.9, 12.4, -.6, 1.1, 'z-');
 // South Rise: 1.2 m up, a ramp front and back, low parapets
 box(-5, 7, 6, 11, 0, 1.2, 'stone', { rise: 1 });
 ramp(-3.2, 4.6, -.6, 7, 1.2, 'z+'); ramp(1.8, 11, 4.4, 13.4, 1.2, 'z-');
@@ -60,25 +60,28 @@ rock(0, -2.3, 2.5, 2.3, 2.1);
 crate(-7.6, 1.6, 1.4); crate(-6.4, 1.95, 1); crate(-7.55, 1.55, .85, 1.4);
 hedge(5.2, 2.7, 7.6, 3.6, 1.1); box(5.4, -2.4, 8, -1.8, 0, 1.05, 'stone');
 box(-3.6, -17.2, -3, -13.6, 0, 2.7, 'concrete');
-crate(5.4, -14.9, 1.5); crate(5.3, -16.25, 1.05); crate(5.45, -14.88, 1.25, 1.5);
+crate(5.4, -14.9, 1.5); crate(5.3, -16.175, 1.05); crate(5.45, -14.88, 1.25, 1.5);
 rock(16.3, -13.4, 1.5, 1.1, 1.1); crate(-18.4, -14, 1.4);
 box(-3.4, 14.2, -2.8, 17, 0, 2.7, 'concrete'); slab(1, 14.6);
 box(4.4, 15.5, 6.8, 16.1, 0, 1, 'stone'); rock(-7.2, 16.6, 1.5, 1.1, 1.05); crate(18.4, 15.6, 1.4);
-crate(-18.1, -8, 1.5); crate(-18, -6.7, 1.05); crate(18.1, 7, 1.5); crate(18, 8.3, 1.05);
+crate(-18.1, -8, 1.5); crate(-18, -6.725, 1.05); crate(18.1, 7, 1.5); crate(18, 8.275, 1.05);
 box(-16.2, -4.9, -15.4, -2.1, 0, 2.7, 'concrete'); box(15.4, 2.2, 16.2, 5, 0, 2.7, 'concrete');
 rock(-15.2, .6, 1.3, 1, 1.1); hedge(14.4, -2, 15.3, .4, 1.1);
 
 // Upper level. Decks 3.4 to 4.3 m up make ceilings over the lanes below and join the roofs, every step between them is walkable
-const slabAt = (x0, z0, x1, z1, y0, y1) => box(x0, z0, x1, z1, y0, y1, 'concrete', { plain: 1 }), post = (x, z, y0, y1, r = .18) => slabAt(x - r, z - r, x + r, z + r, y0, y1);
-// skybridge from the pavilion roof across the middle to the roof over South Rise, low rails to lie flat behind
-slabAt(-1.1, -5.1, 1.1, 7, 3.75, 4); slabAt(-1.1, -4.4, -.98, 6.3, 4, 4.85); slabAt(.98, -4.4, 1.1, 6.3, 4, 4.85); post(-.9, 1.1, 0, 3.75); post(.9, 1.1, 0, 3.75);
+const slabAt = (x0, z0, x1, z1, y0, y1, mat = 'wood') => box(x0, z0, x1, z1, y0, y1, mat, { plain: 1 }), post = (x, z, y0, y1, r = .18) => slabAt(x - r, z - r, x + r, z + r, y0, y1);
+// a sloped wooden walkway between two heights, so there is never a step at either end
+const bridge = (x0, z0, x1, z1, lo, hi, dir) => { slabAt(x0, z0, x1, z1, lo - .22, lo); box(x0, z0, x1, z1, lo, hi, 'wood', { ramp: dir, top: 'wood', side: 'wood' }); };
+// skybridge from the pavilion roof across the middle to the roof over South Rise, rails to lie flat behind
+bridge(-1.1, -5.1, 1.1, 7, 3.55, 4.25, 'z+'); for (const x of [-1.1, .98]) for (const [a, b, t] of [[-4.4, -.8, 4.62], [-.8, 2.8, 4.83], [2.8, 6.3, 5.04]]) slabAt(x, a, x + .12, b, 3.5, t);
+post(-.9, 1.1, 0, 3.33); post(.9, 1.1, 0, 3.33);
 // roof over South Rise, and walkways to the buildings either side
-slabAt(-5, 7, 6, 11, 4, 4.25); for (const x of [-4.8, 5.8]) for (const z of [7.15, 10.85]) post(x, z, 2.05, 4); post(-4.8, 9, 1.2, 4); post(5.8, 9, 1.2, 4);
-slabAt(-7.5, 8.1, -5, 9.9, 3.8, 4.05); slabAt(6, 8.1, 8.4, 9.9, 3.6, 3.85);
+slabAt(-5, 7, 6, 11, 4, 4.25); for (const x of [-4.82, 5.82]) { for (const z of [7.18, 10.82]) post(x, z, 2.05, 4); post(x, 9, 1.2, 4); }
+bridge(-7.5, 8.1, -5, 9.9, 3.8, 4.25, 'x+'); bridge(6, 8.1, 8.4, 9.9, 3.4, 4.25, 'x-');
 // pavilion roof to the buildings either side
-slabAt(-8.4, -9.4, -6.5, -7.6, 3.2, 3.45); slabAt(4.5, -9.4, 6.6, -7.6, 3.4, 3.65);
-// covered passages in the west and east gaps
-slabAt(-17, -6, -12.4, -1.4, 3.4, 3.65); post(-16.8, -1.6, 0, 3.4); slabAt(12.4, 1.4, 17, 6.5, 3.4, 3.65); post(16.8, 1.6, 0, 3.4);
+bridge(-8.4, -9.4, -6.5, -7.6, 3.4, 3.55, 'x+'); bridge(4.5, -9.4, 6.6, -7.6, 3.55, 3.8, 'x+');
+// covered passages in the west and east gaps, level with the roofs beside them
+slabAt(-17, -6, -13.24, -1.4, 3.16, 3.4); post(-16.8, -1.6, 0, 3.16); slabAt(13.24, 1.4, 17, 6.5, 3.16, 3.4); post(16.8, 1.6, 0, 3.16);
 // rooms on top of the two concrete buildings: waist-high walls with a gap each side, a ceiling, open to the walkways
 const loft = (x0, z0, x1, z1, y, open) => {
   slabAt(x0 - .25, z0 - .25, x1 + .25, z1 + .25, y + 2.3, y + 2.5); for (const x of [x0 + .15, x1 - .15]) for (const z of [z0 + .15, z1 - .15]) post(x, z, y, y + 2.3, .15);
@@ -138,13 +141,17 @@ const T = {
     for (let i = 0; i < 9000; i++) { const x = rnd() * w, y = rnd() * h, r = rr(1.2, 5) * (rnd() < .1 ? 1.5 : 1), v = rr(-26, 34), a = rnd() * 3; g.fillStyle = 'rgba(52,42,28,.42)'; g.beginPath(); g.ellipse(x + 1, y + 1.6, r, r * .75, a, 0, 7); g.fill(); g.fillStyle = `rgb(${156 + v | 0},${145 + v | 0},${122 + v | 0})`; g.beginPath(); g.ellipse(x, y, r, r * .72, a, 0, 7); g.fill(); }
     speck(g, w, h, 9000, .2);
   }),
-  concrete: () => tex(1024, 1024, (g, w, h) => { // board-marked panels with tie holes
-    g.fillStyle = '#a9a8a1'; g.fillRect(0, 0, w, h); blot(g, w, h, 90, 40, 210, .13);
-    for (let i = 0; i < 160; i++) { const x = rnd() * w, y = rnd() * h, l = rr(80, 320), q = g.createLinearGradient(0, y, 0, y + l); q.addColorStop(0, `rgba(62,62,54,${rnd() * .12})`); q.addColorStop(1, 'rgba(62,62,54,0)'); g.fillStyle = q; g.fillRect(x, y, rr(2, 14), l); }
-    for (let i = 0; i < 700; i++) { g.fillStyle = `rgba(55,55,50,${rr(.1, .4)})`; g.beginPath(); g.arc(rnd() * w, rnd() * h, rr(.6, 2.2), 0, 7); g.fill(); }
-    speck(g, w, h, 15000, .13);
-    for (const p of [0, w / 2]) { g.fillStyle = 'rgba(48,48,42,.62)'; g.fillRect(p, 0, 4, h); g.fillRect(0, p, w, 4); g.fillStyle = 'rgba(255,255,250,.3)'; g.fillRect(p + 4, 0, 2, h); g.fillRect(0, p + 4, w, 2); }
-    for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { const x = 128 + i * 256, y = 128 + j * 256; g.fillStyle = 'rgba(45,45,40,.75)'; g.beginPath(); g.arc(x, y, 8, 0, 7); g.fill(); g.strokeStyle = 'rgba(255,255,250,.35)'; g.lineWidth = 2; g.beginPath(); g.arc(x, y + 1, 9, .3, 2.8); g.stroke(); }
+  concrete: () => tex(512, 512, (g, w, h) => { // brick wall, every brick a little different
+    g.fillStyle = '#b9ab96'; g.fillRect(0, 0, w, h); speck(g, w, h, 5000, .2); const rows = 12, n = 6, rh = h / rows, bw = w / n;
+    for (let y = 0; y < rows; y++) for (let i = 0; i < n; i++) { const k = rr(-20, 16), hot = rnd() < .12 ? -26 : 0, x = i * bw + (y % 2 ? bw / 2 : 0); for (const o of [0, -w]) { const X = x + o + 2.5, Y = y * rh + 2.5, W = bw - 5, H = rh - 5;
+      g.fillStyle = `rgb(${168 + k + hot | 0},${98 + k * .8 + hot * .7 | 0},${74 + k * .7 + hot * .5 | 0})`; g.fillRect(X, Y, W, H); g.fillStyle = 'rgba(255,225,200,.2)'; g.fillRect(X, Y, W, 3); g.fillRect(X, Y, 2, H); g.fillStyle = 'rgba(40,16,8,.3)'; g.fillRect(X, Y + H - 3, W, 3); g.fillRect(X + W - 2, Y, 2, H); } }
+    blot(g, w, h, 40, 20, 90, .1); speck(g, w, h, 5000, .16);
+  }),
+  wood: () => tex(512, 512, (g, w, h) => { // boards with grain, nails and staggered ends
+    const n = 7, s = h / n; for (let i = 0; i < n; i++) { const v = rr(-16, 14), cut = rnd() * w; g.fillStyle = `rgb(${166 + v | 0},${122 + v * .9 | 0},${78 + v * .7 | 0})`; g.fillRect(0, i * s, w, s);
+      for (let k = 0; k < 16; k++) { const y = i * s + rnd() * s, a = rr(.6, 2.6); g.strokeStyle = `rgba(80,48,22,${rr(.08, .3)})`; g.lineWidth = rr(.8, 2); g.beginPath(); for (let x = 0; x <= w; x += 32) g.lineTo(x, y + Math.sin(x / w * Math.PI * 2 * (1 + k % 2) + k) * a); g.stroke(); }
+      g.fillStyle = 'rgba(255,232,196,.22)'; g.fillRect(0, i * s + 4, w, 2); g.fillStyle = 'rgba(38,22,10,.85)'; g.fillRect(0, i * s, w, 4); g.fillRect(cut, i * s, 4, s); g.fillStyle = 'rgba(45,38,32,.8)'; for (const x of [cut - 12, cut + 14]) for (const y of [.3, .7]) { g.beginPath(); g.arc((x + w) % w, (i + y) * s, 3, 0, 7); g.fill(); } }
+    speck(g, w, h, 2500, .12);
   }),
   plain: () => tex(512, 512, (g, w, h) => { g.fillStyle = '#b3b1a8'; g.fillRect(0, 0, w, h); blot(g, w, h, 60, 25, 120, .07); for (let i = 0; i < 300; i++) { g.fillStyle = `rgba(55,55,50,${rr(.08, .35)})`; g.beginPath(); g.arc(rnd() * w, rnd() * h, rr(.5, 1.8), 0, 7); g.fill(); } speck(g, w, h, 5000, .14); }),
   stone: () => tex(1024, 1024, (g, w, h) => { // coursed pale limestone
@@ -209,7 +216,7 @@ function quad(m, P, uv, col, nor) { // counter-clockwise from the front
   const t = batch(m); let n = nor; if (!n) { n = cross(sub(P[1], P[0]), sub(P[2], P[0])); const l = Math.hypot(...n) || 1; n = n.map(v => v / l); }
   for (const i of [0, 1, 2, 0, 2, 3]) { t.p.push(...P[i]); t.n.push(...n); t.u.push(...uv[i]); t.c.push(...(Array.isArray(col[0]) ? col[i] : col)); }
 }
-const SCALE = { concrete: 4.4, plain: 2.4, stone: 3.4, timber: 1.2, hedge: 1.3 };
+const SCALE = { concrete: 2.4, wood: 2, plain: 2.4, stone: 3.4, timber: 1.2, hedge: 1.3 };
 function bx(m, x0, y0, z0, x1, y1, z1, col = WHITE, fit) {
   const s = 1 / (SCALE[m] || 1), lo = y0 < .1 && y1 > .5 ? col.map(v => v * .8) : col, side = [lo, lo, col, col];
   const f = (P, u0, v0, u1, v1, c) => quad(m, P, fit ? UV1 : [[u0 * s, v0 * s], [u1 * s, v0 * s], [u1 * s, v1 * s], [u0 * s, v1 * s]], c);
@@ -242,8 +249,8 @@ function skin(b) {
 // Wedge: sloped top, one tall face at the high end, two triangle sides
 function drawRamp(b) {
   const { x0, x1, z0, z1, y1 } = b, k = b.ramp, h = (x, z) => G.P.topOf(b, x, z, 0), P = (x, z) => [x, h(x, z) + .006, z], m = b.top || 'paving';
-  quad(m, [P(x0, z1), P(x1, z1), P(x1, z0), P(x0, z0)], [[x0 / 3, -z1 / 3], [x1 / 3, -z1 / 3], [x1 / 3, -z0 / 3], [x0 / 3, -z0 / 3]], m === 'turf' ? [.6, .66, .6] : [.9, .9, .9]);
-  const side = (a, c, n) => quad('stone', [[a[0], 0, a[1]], [c[0], 0, c[1]], [c[0], h(...c), c[1]], [a[0], h(...a), a[1]]], [a, c, c, a].map((q, i) => [(n[0] ? q[1] : q[0]) / 3.4, (i > 1 ? h(...q) : 0) / 3.4]), WHITE, n);
+  quad(m, [P(x0, z1), P(x1, z1), P(x1, z0), P(x0, z0)], [[x0 / 3, -z1 / 3], [x1 / 3, -z1 / 3], [x1 / 3, -z0 / 3], [x0 / 3, -z0 / 3]], m === 'turf' ? [.6, .66, .6] : WHITE);
+  const side = (a, c, n) => quad(b.side || 'stone', [[a[0], b.y0, a[1]], [c[0], b.y0, c[1]], [c[0], h(...c), c[1]], [a[0], h(...a), a[1]]], [a, c, c, a].map((q, i) => [(n[0] ? q[1] : q[0]) / 3.4, (i > 1 ? h(...q) : b.y0) / 3.4]), WHITE, n);
   side([x0, z1], [x1, z1], [0, 0, 1]); side([x1, z0], [x0, z0], [0, 0, -1]); side([x1, z1], [x1, z0], [1, 0, 0]); side([x0, z0], [x0, z1], [-1, 0, 0]);
 }
 function drawBox(b) {
@@ -254,7 +261,7 @@ function drawBox(b) {
   if (b.mat === 'crate') return bx('crate', x0, y0, z0, x1, y1, z1, pick([[1, 1, 1], [.9, .9, .92], [1, .96, .9]]), true);
   if (b.mat === 'timber') { bx('timber', x0, y0, z0, x1, y1 - .08, z1, [.85, .85, .85]); return bx('timber', x0 - .03, y1 - .08, z0 - .03, x1 + .03, y1, z1 + .03); }
   if (b.mat === 'hedge') { bx('hedge', x0, y0, z0, x1, y1, z1); return skin(b); }
-  const m = b.plain ? 'plain' : b.mat; bx(m, x0, y0, z0, x1, y1, z1);
+  const m = b.mat; bx(m, x0, y0, z0, x1, y1, z1);
   if (b.bed) { bx('plain', x0 - .05, y1 - .16, z0 - .05, x1 + .05, y1 + .004, z1 + .05, [.95, .94, .9]); quad('turf', [[x0 + .2, y1 + .012, z1 - .2], [x1 - .2, y1 + .012, z1 - .2], [x1 - .2, y1 + .012, z0 + .2], [x0 + .2, y1 + .012, z0 + .2]], [[x0 / 3, -z1 / 3], [x1 / 3, -z1 / 3], [x1 / 3, -z0 / 3], [x0 / 3, -z0 / 3]], WHITE); }
   else if (b.rise) quad(b.top || 'paving', [[x0, y1 + .004, z1], [x1, y1 + .004, z1], [x1, y1 + .004, z0], [x0, y1 + .004, z0]], [[x0 / 3, -z1 / 3], [x1 / 3, -z1 / 3], [x1 / 3, -z0 / 3], [x0 / 3, -z0 / 3]], b.top === 'turf' ? [.68, .74, .68] : WHITE);
   else if (!b.plain && y1 > 2.6) bx('plain', x0 - .04, y1 - .12, z0 - .04, x1 + .04, y1 + .004, z1 + .04, [.92, .92, .9]);
@@ -281,7 +288,7 @@ function build(scene) {
   // Lambert lights the back of a card with the flipped normal; use the front value on both sides so crowns shade as one volume
   const oneSide = m => { m.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace(/gl_FrontFacing/g, 'true'); }; return m; };
   const mats = {
-    concrete: lam(t.concrete), plain: lam(t.plain), stone: lam(t.stone), rock: lam(t.rock), timber: lam(t.timber), crate: lam(t.crate), hedge: lam(t.hedge), turf: lam(t.grass), paving: lam(t.gravel),
+    concrete: lam(t.concrete), wood: lam(t.wood), plain: lam(t.plain), stone: lam(t.stone), rock: lam(t.rock), timber: lam(t.timber), crate: lam(t.crate), hedge: lam(t.hedge), turf: lam(t.grass), paving: lam(t.gravel),
     ao: new THREE.MeshBasicMaterial({ map: t.ao, vertexColors: true, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
   };
   const root = new THREE.Group(); root.name = 'map';
@@ -335,13 +342,10 @@ function build(scene) {
   sun.position.set(SUN.x * 1.6, SUN.y * 1.6, SUN.z * 1.6); sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024); sun.shadow.bias = -.0006; sun.shadow.normalBias = .03;
   const sc = sun.shadow.camera; sc.left = -29; sc.right = 29; sc.top = 24; sc.bottom = -24; sc.near = 5; sc.far = 90; root.add(sun, sun.target, hemi);
   scene.add(root); root.traverse(o => { if (o.isMesh) { o.updateMatrix(); o.matrixAutoUpdate = false; } });
-  // Low: flat colours in place of every surface texture, and no tufts, contact shading, clouds or far trees
+  // Low: every surface keeps its texture (cheap), but the ground is plain and there are no tufts, contact shading, clouds or far trees
   const gone = root.children.filter(o => o.name === 'map-ao' || o === tufts || o === sky), far = root.children.filter(o => o.isInstancedMesh && o !== tufts && o.count === belt.length)[0];
-  const FLAT = { concrete: [.36, .37, .36], plain: [.5, .49, .45], stone: [.43, .41, .35], rock: [.25, .26, .25], timber: [.3, .19, .1], crate: [.36, .23, .11], hedge: [.06, .13, .035], turf: [.13, .22, .06], paving: [.38, .31, .21] }, maps = {};
-  for (const k in FLAT) maps[k] = mats[k].map;
   return { group: root, sun, update() {}, quality(low) {
     gone.forEach(o => o.visible = !low); far.count = low ? 34 : belt.length;
-    for (const k in FLAT) { mats[k].map = low ? null : maps[k]; if (low) mats[k].color.setRGB(...FLAT[k]); else mats[k].color.setRGB(1, 1, 1); mats[k].needsUpdate = true; }
     gm.map = t.grass; gm.defines = low ? { LOW: 1 } : {}; gm.needsUpdate = true;
   } };
 }
