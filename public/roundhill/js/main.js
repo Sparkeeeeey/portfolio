@@ -132,7 +132,7 @@ function damage(v, dmg, by, part, w) {
   if (v.hp <= 0) { v.hp = 0; pushH(['k', v.id, by, w, part]); onKill(v.id, by, w, part); }
 }
 // Kill streak titles: kills in a row without dying. Everyone counts everyone from the kills they hear about
-const TITLES = [[2, 'Double Trouble'], [3, 'On a Roll'], [5, 'Wrecking Ball'], [7, 'Rampage'], [10, 'Unstoppable'], [15, 'Roundhill Legend']];
+const TITLES = [[2, 'Double Trouble'], [3, 'On a Roll'], [5, 'Wrecking Ball'], [7, 'Rampage'], [10, 'Unstoppable'], [15, 'Woodyville Legend']];
 const titleOf = n => { let t = ''; for (const [k, name] of TITLES) if (n >= k) t = name; return t; };
 function feedLine(parts, mine) { const li = document.createElement('li'); for (const [t, c, k] of parts) { const s = document.createElement('span'); s.textContent = t; if (c) s.style.color = c; if (k) s.className = k; li.append(s); } if (mine) li.className = 'me'; feed.append(li); while (feed.children.length > 5) feed.firstChild.remove(); setTimeout(() => li.remove(), 6000); }
 function streaks(v, a) {

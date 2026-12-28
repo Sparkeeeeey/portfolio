@@ -1,5 +1,5 @@
-<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Roundhill</title>
-<meta name="description" content="Roundhill: a browser arena shooter with one online lobby. Free to play, no account.">
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Woodyville</title>
+<meta name="description" content="Woodyville: a browser arena shooter with one online lobby. Free to play, no account.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600;700&family=Saira+Condensed:wght@700;800&display=swap">
 <style>
@@ -22,7 +22,7 @@ button{cursor:pointer;font-weight:700}button:hover{background:var(--sun)}:focus-
 .keys{display:grid;grid-template-columns:auto 1fr;gap:4px 10px;margin:0;font-size:15px}.keys dt{color:var(--sun);font-weight:700}.keys dd{margin:0}#touch{display:none;color:var(--sun)}@media(pointer:coarse){#touch{display:block}}
 #load{position:fixed;right:24px;bottom:20px;font:800 22px var(--d);color:var(--ink)}
 </style>
-<main id="menu"><h1>Roundhill</h1><p id="ver"></p><p id="mtip" class="tip"></p>
+<main id="menu"><h1>Woodyville</h1><p id="ver"></p><p id="mtip" class="tip"></p>
 <form id="form"><fieldset class="modes" aria-label="Mode"><label><input type="radio" name="mode" value="ffa" id="m-ffa" checked><span><b>Free for all</b>Everyone for themselves. 5 minutes, most kills wins.</span></label><label><input type="radio" name="mode" value="koth" id="m-koth"><span><b>King of the Hill</b>Two teams. Hold the ring alone to score. Most points in 5 minutes wins.</span></label></fieldset><p>One lobby for everyone. The first player in picks the mode.</p>
 <label>Your name<input type="text" id="name" maxlength="14" autocomplete="off" spellcheck="false"></label>
 <button id="play">Play</button></form><div id="tutbox"><button id="tutb" type="button">Tutorial</button><p id="tutnew">New here? Learn every move in about 5 minutes.</p></div><p id="status">Checking for online play</p><button class="opens" type="button">Settings</button>
@@ -68,9 +68,9 @@ button{cursor:pointer;font-weight:700}button:hover{background:var(--sun)}:focus-
 <script src="lib/three.min.js"></script>
 <script>
 // Always run the newest version: ask the server which one is live and reload into it, but never in the middle of a match
-{ const BUILD = 'ced79613', el = document.getElementById('ver'), show = t => { el.textContent = 'Version ' + BUILD + t; };
+{ const BUILD = '7c9a3b01', el = document.getElementById('ver'), show = t => { el.textContent = 'Version ' + BUILD + t; };
   const check = async () => { if (document.body.classList.contains('in')) return; try { const r = await fetch('version.txt?t=' + Date.now(), { cache: 'no-store' }), v = (await r.text()).trim(); if (!r.ok || !/^[0-9a-f]{8}$/.test(v)) return; if (v === BUILD) return show(', newest'); if (new URLSearchParams(location.search).get('v') === v) return show(', a newer one is on its way'); show(', updating'); location.replace(location.pathname + '?v=' + v); } catch {} };
   show(''); check(); setInterval(check, 30000); }
 </script>
-<script src="js/phys.js?v=ced79613"></script><script src="js/map.js?v=ced79613"></script><script src="js/tutor.js?v=ced79613"></script><script src="js/art.js?v=ced79613"></script><script src="js/sfx.js?v=ced79613"></script><script src="js/bots.js?v=ced79613"></script><script src="js/webroom.js?v=ced79613"></script><script src="js/net.js?v=ced79613"></script><script src="js/main.js?v=ced79613"></script>
+<script src="js/phys.js?v=7c9a3b01"></script><script src="js/map.js?v=7c9a3b01"></script><script src="js/tutor.js?v=7c9a3b01"></script><script src="js/art.js?v=7c9a3b01"></script><script src="js/sfx.js?v=7c9a3b01"></script><script src="js/bots.js?v=7c9a3b01"></script><script src="js/webroom.js?v=7c9a3b01"></script><script src="js/net.js?v=7c9a3b01"></script><script src="js/main.js?v=7c9a3b01"></script>
 </body></html>
