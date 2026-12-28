@@ -1,4 +1,4 @@
-// Everyone has 150 (100 health + 50 shield). AK: 3 headshots or 7 body shots. Sniper: 1 headshot or 2 body shots.
+// Everyone has 150 (100 health + 50 shield). AK: 2 headshots or 5 body shots up close, 3 or 7 further out (range = [metres, damage multiplier], blended between). Sniper: 1 headshot or 2 body shots.
 // Shared rules: collision, ray casts, weapon numbers. No rendering in here.
 window.G = window.G || {};
 {
@@ -77,9 +77,10 @@ function rayBody(o, d, e) {
 }
 const deg = Math.PI / 180;
 G.dirOf = (yaw, pitch) => ({ x: -Math.sin(yaw) * Math.cos(pitch), y: Math.sin(pitch), z: -Math.cos(yaw) * Math.cos(pitch) });
+G.falloff = (w, d) => { const r = w.range; if (!Array.isArray(r)) return 1; if (d <= r[0][0]) return r[0][1]; for (let i = 1; i < r.length; i++) if (d <= r[i][0]) return r[i - 1][1] + (r[i][1] - r[i - 1][1]) * (d - r[i - 1][0]) / (r[i][0] - r[i - 1][0]); return r[r.length - 1][1]; };
 G.P = { topOf, R, STEP, GRAV, H, EYE, hitBox, floorAt, move, ray, los, rayBody };
 G.W = {
-  ak: { name: 'AK', auto: true, gap: 0.2, mag: 15, reserve: 60, reload: 2.4, equip: 0.9, run: 4.6, head: 56, body: 22, legs: 15, spread: 0.22 * deg, bloom: 0.17 * deg, maxBloom: 1.5 * deg, moveSpread: 5 * deg, kick: 0.62 * deg, adsZoom: 1.3, reset: 0.38 },
+  ak: { name: 'AK', auto: true, gap: 0.2, mag: 15, reserve: 60, reload: 2.4, equip: 0.9, run: 4.6, head: 56, body: 22, legs: 15, range: [[10, 1.4], [18, 1], [32, 0.92]], spread: 0.22 * deg, bloom: 0.17 * deg, maxBloom: 1.5 * deg, moveSpread: 5 * deg, kick: 0.62 * deg, adsZoom: 1.3, reset: 0.38 },
   pistol: { name: 'Sidearm', auto: false, gap: 0.26, mag: 15, reserve: 45, reload: 1.7, equip: 0.6, run: 4.95, head: 38, body: 17, legs: 13, spread: 0.32 * deg, bloom: 0.5 * deg, maxBloom: 2.2 * deg, moveSpread: 2 * deg, kick: 0.8 * deg, adsZoom: 1.2, reset: 0.45 },
   // bolt action: close to exact from the hip, exact through the scope. pierce = thickest wall in metres a shot passes, at full damage
   sniper: { name: 'Sniper', auto: false, scope: true, gap: 0.85, mag: 5, reserve: 15, reload: 2.8, equip: 0.9, run: 4.7, head: 160, body: 90, legs: 75, pierce: 1.6, spread: 0.35 * deg, bloom: 0, maxBloom: 0, moveSpread: 1.8 * deg, kick: 2 * deg, adsZoom: 3.4, adsRun: 0.65, adsTime: 0.08, reset: 0.5 },

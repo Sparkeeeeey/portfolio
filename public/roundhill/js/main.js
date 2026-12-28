@@ -158,7 +158,7 @@ function shoot(e, w) {
     if ((w.pierce ? wall.box.mat !== 'ground' && wall.exit - wall.t < w.pierce : wall.box.pen && wall.exit - wall.t < 2.2) && i < 2) { skip = wall.box; from += wall.exit + .01; oo = at(o, d, from); if (w.pierce) fx.impact(oo, d); else mul *= .6; } else break;
   }
   const b = at(o, d, end);
-  if (hit) strike(e, hit.v, Math.round(w[hit.part] * mul * (e.weapon === 'pistol' && end > 25 ? .85 : 1)), hit.part, e.weapon, b);
+  if (hit) strike(e, hit.v, Math.round(w[hit.part] * mul * G.falloff(w, end) * (e.weapon === 'pistol' && end > 25 ? .85 : 1)), hit.part, e.weapon, b);
   shotFx(e, e.weapon, b); pushS([e.id, WN.indexOf(e.weapon), r2(b.x), r2(b.y), r2(b.z)]);
   // recoil: climbs, then sways; the view carries it, so shots stay on the crosshair
   const n = e.shots, ak = e.weapon === 'ak', climb = ak ? (n < 2 ? .55 : n < 8 ? 1.35 : .35) : 1;
