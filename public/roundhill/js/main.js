@@ -4,6 +4,7 @@ let MAP = G.MAP, tut = null; // tut: the running tutorial, if any
 const { P, W, Art, Sfx, Net, Bots } = G, $ = id => document.getElementById(id), WN = ['ak', 'pistol', 'knife', 'sniper', 'shotgun'], MAIN = ['ak', 'sniper', 'shotgun'], AMMO = ['ak', 'sniper', 'shotgun', 'pistol'];
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v, lerp = (a, b, t) => a + (b - a) * t, rnd = Math.random, now = () => performance.now() / 1000;
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), num = (v, d = 0) => Number.isFinite(v) ? v : d, r2 = v => Math.round(v * 100) / 100, r3 = v => Math.round(v * 1000) / 1000;
+const Board = G.Board;
 const COLORS = ['#d8452e', '#2f7fd6', '#f0a81e', '#8a4fd0', '#e8468f', '#18b3c4', '#f2f2ee', '#3b3f8f'];
 // Colours are relative to whoever is looking: you and your team are blue, every enemy is red
 const BLUE = '#2f7fd6', RED = '#d8452e', sideC = t => !me || t === me.team ? BLUE : RED;
@@ -154,7 +155,9 @@ function onKill(vid, by, w, part) {
   if (a && a !== v && a.mine) { a.kills++; a.streak++; if (a.streak % 2 === 0 && a.dashN < DASHES && ++a.dashN === DASHES) a.dashCd = 0; }
   if (a === me && v !== me) { Sfx.play('kill', null); marker('kill'); say('', (part === 'head' ? 'Headshot: ' : 'Eliminated: ') + v.name, 1.6); }
   if (v === me) { tip('dtip'); deathCam(); $('dead').hidden = false; $('killer').textContent = a && a !== me ? a.name : 'yourself'; $('killw').textContent = a ? `${W[w] ? W[w].name : ''}${part === 'head' ? ', headshot' : ''}, ${Math.max(0, Math.ceil(a.hp + a.shield + (a.boost || 0)))} health left` : ''; keys.ads = false; }
-  feedLine([[a ? a.name : '?', a && css(a)], [(W[w] ? W[w].name : '') + (part === 'head' ? ' headshot' : ''), '', 'w'], [v.name, css(v)]], a === me || v === me); if (!tut) streaks(v, a);
+  if (!tut) { if (a === me && v !== me) Board.kill(!v.bot, (me.run | 0) + 1); if (v === me) Board.death(); }
+  const all = e => !tut && e && !e.bot ? [['\u2605' + (e === me ? Board.me.k : e.all | 0).toLocaleString('en-US'), '', 'all']] : []; // people show their all-time kills
+  feedLine([[a ? a.name : '?', a && css(a)], ...(a === v ? [] : all(a)), [(W[w] ? W[w].name : '') + (part === 'head' ? ' headshot' : ''), '', 'w'], [v.name, css(v)], ...all(v)], a === me || v === me); if (!tut) streaks(v, a);
 }
 function strike(a, v, dmg, part, w, p) {
   if (match.ph !== 'play') return; if (power(a)) dmg *= 2;
@@ -446,7 +449,7 @@ function sync(dt) {
   for (const p of others) {
     const q = p.presence; if (!q.a || q.idle) continue; live.add(p.peer); let e = ents.get(p.peer);
     if (!e) e = mk(p.peer, { run: clamp(num(q.r) | 0, 0, 999) });
-    e.name = String(q.n || 'Player').slice(0, 14); const c = num(q.c) | 0; e.color = Math.abs(c) % COLORS.length;
+    e.name = String(q.n || 'Player').slice(0, 14); e.all = clamp(num(q.t) | 0, 0, 999999); const c = num(q.c) | 0; e.color = Math.abs(c) % COLORS.length;
     const got = p.q ? p.q.splice(0) : []; for (const g of got) { g.t = when(p.peer, g.w, g.at); dec(e, g.a, g.t, p.peer); }
     if (p === hp && !host) { takeMatch(q.m);
       for (const b of Array.isArray(q.b) ? q.b.slice(0, 10) : []) { if (!Array.isArray(b) || !/^b\d+$/.test(b[0])) continue; live.add(b[0]); const x = ents.get(b[0]) || mk(b[0], { bot: true }); x.ni = Math.abs(b[1] | 0) % Bots.names.length; x.name = Bots.names[x.ni]; x.color = Math.abs(b[2] | 0); for (const g of got) { const y = Array.isArray(g.b) && g.b.find(v => Array.isArray(v) && v[0] === b[0]); if (y) dec(x, y.slice(3), g.t, p.peer); } } }
@@ -459,7 +462,7 @@ function sync(dt) {
     if (n[me.team] - n[1 - me.team] > 1 && others.every(p => { const e = ents.get(p.peer); return !e || e.team !== me.team || num(p.presence.j) < joinT || (num(p.presence.j) === joinT && p.peer < pid); })) { me.team = 1 - me.team; spawn(me); say('Teams evened up', 'You switched sides. Your team is still blue.', 3); }
   }
   acc += dt; if (acc > .045) { acc = 0;
-    const o = { n: set.name, r: me.run | 0, c: me.color, j: joinT, a: enc(me), s: evS.slice(), h: evH.slice(), idle: null };
+    const o = { n: set.name, r: me.run | 0, t: Board.me.k, c: me.color, j: joinT, a: enc(me), s: evS.slice(), h: evH.slice(), idle: null };
     if (host) { o.m = { id: match.id, mode: match.mode, left: r2(match.left), ph: match.ph, z: match.z, zt: r2(match.zt), sc: match.sc.map(r2), own: match.own, pk: match.pk, bl: match.bl }; o.b = [...ents.values()].filter(e => e.bot).map(e => [e.id, e.ni, e.color, ...enc(e)]); }
     Net.send(o); }
 }
@@ -557,7 +560,7 @@ function drawList() {
 function board(on) { $('board').hidden = !on; if (on) drawBoard(); }
 function drawBoard() {
   const l = [...ents.values()].sort((a, b) => (match.mode === 'koth' ? a.team - b.team : 0) || b.kills - a.kills || a.deaths - b.deaths);
-  $('rows').replaceChildren(...l.map(e => { const tr = document.createElement('tr'); if (e === me) tr.className = 'me'; for (const [v, c] of [[e.name, css(e)], [e.kills], [e.deaths]]) { const td = document.createElement('td'); td.textContent = v; if (c) { const i = document.createElement('i'); i.style.background = c; td.prepend(i); const tt = titleOf(e.run); if (tt) { const s = document.createElement('small'); s.textContent = tt; td.append(s); } } tr.append(td); } return tr; }));
+  $('rows').replaceChildren(...l.map(e => { const tr = document.createElement('tr'); if (e === me) tr.className = 'me'; for (const [v, c] of [[e.name, css(e)], [e.kills], [e.deaths], [e.bot ? '' : (e === me ? Board.me.k : e.all | 0).toLocaleString('en-US')]]) { const td = document.createElement('td'); td.textContent = v; if (c) { const i = document.createElement('i'); i.style.background = c; td.prepend(i); const tt = titleOf(e.run); if (tt) { const s = document.createElement('small'); s.textContent = tt; td.append(s); } } tr.append(td); } return tr; }));
   txt('bhead', RULES[match.mode].name + (Net.online ? ', online' : ', offline'));
 }
 const mm = $('map').getContext('2d'), mB = MAP.bounds, mS = 168 / Math.max(mB.x1 - mB.x0, mB.z1 - mB.z0), base = document.createElement('canvas'); {
@@ -654,7 +657,7 @@ let aloneOk = false;
 const lobbyMode = () => { const p = Net.peers().find(p => !p.sameTab && p.presence.m && RULES[p.presence.m.mode]); return p ? p.presence.m.mode : set.mode; };
 const WHY = { blocked: 'This browser does not support online play. Try Chrome or Edge.', full: 'The lobby is full (12 players). Try again in a minute.', failed: 'Could not reach other players. Your network may block it: try another Wi-Fi or a phone hotspot, then refresh.' };
 async function start() {
-  const b = $('play'); if (b.disabled) return; b.disabled = true; b.textContent = 'Joining'; Sfx.init(); Sfx.volume(set.vol); Sfx.warm(); Sfx.play('ui', null); document.activeElement && document.activeElement.blur(); set.name = $('name').value.trim().slice(0, 14) || 'Player'; save(); lock();
+  const b = $('play'); if (b.disabled) return; b.disabled = true; b.textContent = 'Joining'; Sfx.init(); Sfx.volume(set.vol); Sfx.warm(); Sfx.play('ui', null); document.activeElement && document.activeElement.blur(); set.name = $('name').value.trim().slice(0, 14) || 'Player'; save(); Board.name(set.name); lock();
   const on = await Net.join(CAP);
   if (!on) txt('status', WHY[Net.why] || WHY.failed);
   if (!on && !aloneOk) { aloneOk = true; b.disabled = false; b.textContent = 'Play alone'; $('status').className = 'bad'; $('status').scrollIntoView({ block: 'nearest' }); if (document.pointerLockElement) document.exitPointerLock(); free = locked = false; return; }
@@ -671,7 +674,7 @@ async function quit() { playing = false; if (tut) endTut(); fallen = null; if (g
 let course = null, coachAt = 0, wasGun = null;
 const chips = (el, text) => el.replaceChildren(...text.split(/(\{\w+\})/).filter(Boolean).map(s => { const m = s.match(/^\{(\w+)\}$/); if (!m) return document.createTextNode(s); const k = document.createElement('kbd'); k.textContent = keyName(set.binds[m[1]]); return k; }));
 function startTut() {
-  if (playing || $('play').disabled) return; Sfx.init(); Sfx.volume(set.vol); Sfx.warm(); document.activeElement && document.activeElement.blur(); set.name = $('name').value.trim().slice(0, 14) || 'Player'; save(); lock();
+  if (playing || $('play').disabled) return; Sfx.init(); Sfx.volume(set.vol); Sfx.warm(); document.activeElement && document.activeElement.blur(); set.name = $('name').value.trim().slice(0, 14) || 'Player'; save(); Board.name(set.name); lock();
   for (const e of [...ents.values()]) drop(e); seen.clear(); evS = []; evH = []; host = false; taken.clear(); Object.assign(match, { id: 1, pk: [], bl: 'off', mode: 'ffa', sc: [0, 0], ph: 'play', own: -1, z: 0, left: 999 }); lastZ = lastOwn = -1; T = 0; startT = 0;
   if (!course) { course = world3.course(G.Tutor); size(); } MAP = G.MAP = G.Tutor.MAP; course.show(true); if (hero) hero.group.visible = false;
   tut = G.Tutor.make({
@@ -727,7 +730,17 @@ addEventListener('contextmenu', e => { if (!$('settings').hidden) e.preventDefau
 addEventListener('wheel', e => { if (!wait) return; e.preventDefault(); e.stopImmediatePropagation(); assign(e.deltaY > 0 ? 'WheelDown' : 'WheelUp'); }, { capture: true, passive: false });
 $('resetb').onclick = () => { for (const a in ACTS) set.binds[a] = ACTS[a][1]; wait = null; save(); drawBinds(); };
 drawBinds(); recross();
-$('name').value = set.name; $('name').addEventListener('change', () => { set.name = $('name').value.trim() || set.name; save(); });
+$('name').value = set.name; $('name').addEventListener('change', () => { set.name = $('name').value.trim() || set.name; save(); Board.name(set.name); });
+/* ---------- all-time leaderboard and account: the numbers live in js/board.js ---------- */
+function drawTop() {
+  const l = Board.top(), my = l.indexOf(Board.me), row = (r, i) => { const tr = document.createElement('tr'); if (r === Board.me) tr.className = 'me'; for (const v of [i + 1, r.n, r.k.toLocaleString('en-US')]) { const td = document.createElement('td'); td.textContent = v; tr.append(td); } return tr; };
+  const put = (id, n) => { $(id).replaceChildren(...l.slice(0, n).map(row), ...(my >= n ? [row(l[my], my)] : [])); }; put('toprows', 10); put('allrows', 100); $('topnone').hidden = $('allnone').hidden = l.length > 0;
+  const m = Board.me; txt('ackills', m.k.toLocaleString('en-US')); txt('acreal', m.p.toLocaleString('en-US')); txt('acdeaths', m.d.toLocaleString('en-US')); txt('acbest', m.b); txt('acrank', my < 0 ? 'Not ranked yet' : `#${my + 1} of ${l.length}`); txt('acname', m.n);
+}
+Board.on(drawTop); drawTop(); Board.ready.then(() => { Board.name(set.name); drawTop(); });
+document.querySelectorAll('.topopen').forEach(b => b.onclick = () => { drawTop(); txt('acsaid', ''); $('accode').value = ''; $('ranks').hidden = false; $('ranksx').focus(); }); $('ranksx').onclick = () => { $('ranks').hidden = true; };
+$('accopy').onclick = async () => { const c = Board.code(); if (!c) return txt('acsaid', 'This browser cannot make an account code.'); let ok = false; try { await navigator.clipboard.writeText(c); ok = true; } catch {} if (!ok) { $('accode').value = c; $('accode').select(); } txt('acsaid', ok ? 'Copied. Paste it on your other computer. Keep it private: anyone with it can play as you.' : 'Select the code and copy it. Keep it private.'); };
+$('acuse').onclick = async () => { const ok = await Board.load($('accode').value); if (ok) { set.name = Board.me.n; $('name').value = set.name; save(); $('accode').value = ''; } txt('acsaid', ok ? 'Done. This browser now uses that account.' : 'That code does not work. Copy the whole thing and try again.'); };
 document.querySelectorAll('[name=mode]').forEach(r => { r.checked = r.value === set.mode; r.addEventListener('change', () => { set.mode = r.value; save(); }); });
 $('form').addEventListener('submit', e => { e.preventDefault(); start(); }); $('resume').onclick = lock; $('shop').onclick = () => store(true); $('storex').onclick = () => store(false); document.querySelectorAll('#store [data-gun]').forEach(b => b.onclick = () => buy(b.dataset.gun)); $('quit').onclick = quit;
 const sheet = $('settings'), openS = (on) => { sheet.hidden = !on; wait = null; drawBinds(); if (on) { $('sens').focus({ preventScroll: true }); recross(); } else if (document.activeElement) document.activeElement.blur(); }; document.querySelectorAll('.opens').forEach(b => b.onclick = () => openS(true)); $('closes').onclick = () => openS(false);
