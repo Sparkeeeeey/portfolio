@@ -11,7 +11,7 @@ const CAP = 12, HP = 100, SH = 50, DASH_CD = 9, DASHES = 2, REST = 8, REGEN = 3,
   MOST = 14, SKILL = { off: 0, easy: .2, normal: .48, hard: .8 }, HOP_STEP = .8, HOP_MAX = 7.2;
 
 /* ---------- settings ---------- */
-const set = { name: '', sens: 0.45, fov: 103, vol: 0.7, gfx: 'low', bots: 'normal', gun: 'ak', mode: 'ffa', xType: 'cross', xColor: '#7dffb2', xSize: 7, xThick: 2, xGap: 3, xAlpha: 1, xOut: 'on', xMove: 'on', binds: {} };
+const set = { name: '', sens: 0.45, fov: 103, vol: 0.7, gfx: 'low', bots: 'normal', gun: 'ak', bang: 0, mode: 'ffa', xType: 'cross', xColor: '#7dffb2', xSize: 7, xThick: 2, xGap: 3, xAlpha: 1, xOut: 'on', xMove: 'on', binds: {} };
 try { Object.assign(set, JSON.parse(localStorage.getItem('roundhill') || '{}')); } catch {}
 // action: [label, default key]. Mouse buttons are Mouse0-4; the wheel is WheelUp / WheelDown.
 const ACTS = { fwd: ['Forward', 'KeyW'], back: ['Back', 'KeyS'], left: ['Left', 'KeyA'], right: ['Right', 'KeyD'], jump: ['Jump', 'Space'], crouch: ['Crouch', 'KeyC'], walk: ['Walk quietly', 'ShiftLeft'], dash: ['Dash', 'KeyE'], fire: ['Shoot', 'Mouse0'], ads: ['Aim, heavy swing', 'Mouse2'], nade: ['Grenade, hold for distance', 'KeyG'], reload: ['Reload', 'KeyR'], store: ['Store', 'KeyB'], ak: ['Main gun', 'Digit1'], pistol: ['Sidearm', 'Digit2'], knife: ['Club', 'Digit3'], last: ['Last weapon', 'KeyQ'], scores: ['Scores', 'Tab'] };
@@ -533,7 +533,7 @@ let aloneOk = false;
 const lobbyMode = () => { const p = Net.peers().find(p => !p.sameTab && p.presence.m && RULES[p.presence.m.mode]); return p ? p.presence.m.mode : set.mode; };
 const WHY = { blocked: 'This browser does not support online play. Try Chrome or Edge.', full: 'The lobby is full (12 players). Try again in a minute.', failed: 'Could not reach other players. Your network may block it: try another Wi-Fi or a phone hotspot, then refresh.' };
 async function start() {
-  const b = $('play'); if (b.disabled) return; b.disabled = true; b.textContent = 'Joining'; Sfx.init(); Sfx.volume(set.vol); Sfx.play('ui', null); document.activeElement && document.activeElement.blur(); set.name = $('name').value.trim().slice(0, 14) || 'Player'; save(); lock();
+  const b = $('play'); if (b.disabled) return; b.disabled = true; b.textContent = 'Joining'; Sfx.init(); Sfx.volume(set.vol); Sfx.warm(); Sfx.play('ui', null); document.activeElement && document.activeElement.blur(); set.name = $('name').value.trim().slice(0, 14) || 'Player'; save(); lock();
   const on = await Net.join(CAP);
   if (!on) txt('status', WHY[Net.why] || WHY.failed);
   if (!on && !aloneOk) { aloneOk = true; b.disabled = false; b.textContent = 'Play alone'; $('status').className = 'bad'; $('status').scrollIntoView({ block: 'nearest' }); if (document.pointerLockElement) document.exitPointerLock(); free = locked = false; return; }
@@ -548,6 +548,11 @@ async function start() {
 async function quit() { playing = false; storeOn = false; scoped = false; $('store').hidden = $('scope').hidden = $('charge').hidden = true; nades.length = 0; nadeTick(1); match.pk = []; pickM.forEach(g => g.visible = false); for (const e of [...ents.values()]) drop(e); me = null; document.body.className = ''; for (const i of ['pause', 'dead', 'end', 'board', 'say']) $(i).hidden = true; if (document.pointerLockElement) document.exitPointerLock(); free = locked = false; feed.textContent = ''; await Net.leave(); }
 const bind = (id, k, f) => { const e = $(id); e.value = set[k]; const o = e.parentElement.querySelector('output'), show = () => { if (o) o.textContent = set[k]; }; show(); e.addEventListener('input', () => { set[k] = e.type === 'range' || e.type === 'number' ? num(+e.value, set[k]) : e.value; show(); save(); f && f(); }); };
 bind('sens', 'sens'); bind('fov', 'fov'); bind('vol', 'vol', () => Sfx.volume(set.vol)); for (const id of ['bots', 'botsp']) $(id).addEventListener('change', e => { setBots(e.target.value); showBots(); e.target.blur(); }); function showBots() { const v = playing ? match.bl : set.bots; for (const id of ['bots', 'botsp']) if (document.activeElement !== $(id)) $(id).value = v; } showBots(); setInterval(showBots, 500);
+// sounds: pick how guns sound on your side, and try every sound in the game
+{ Sfx.gun = set.bang; const hear = () => { Sfx.init(); Sfx.volume(set.vol); }, shots = $('bangs'), mark = () => [...shots.children].forEach((b, i) => { b.classList.toggle('on', i === Sfx.gun); b.setAttribute('aria-pressed', i === Sfx.gun); });
+  Sfx.guns.forEach((g, i) => { const b = document.createElement('button'), n = document.createElement('b'), p = document.createElement('span'); b.type = 'button'; n.textContent = (i + 1) + ' ' + g.name; p.textContent = g.about; b.append(n, p); b.onclick = () => { hear(); Sfx.gun = set.bang = i; save(); mark(); Sfx.warm(); [0, 200, 400].forEach(t => setTimeout(() => Sfx.play('ak', null), t)); }; shots.append(b); }); mark();
+  const TRY = { ak: 'AK', sniper: 'Sniper', pistol: 'Sidearm', knife: 'Club swing', knifeHit: 'Club hit', boom: 'Grenade', bounce: 'Grenade bounce', throw: 'Throw', step: 'Footstep', jump: 'Jump', land: 'Land', dash: 'Dash', reload: 'Reload', reloadEnd: 'Reload done', empty: 'Empty', equip: 'Switch gun', hit: 'Body hit', headshot: 'Headshot', kill: 'Kill', hurt: 'You get hit', death: 'Someone dies', respawn: 'Respawn', zoneMine: 'Ring captured', count: 'Ring moves', win: 'Win', lose: 'Lose' };
+  for (const k in TRY) { const b = document.createElement('button'); b.type = 'button'; b.textContent = TRY[k]; b.onclick = () => { hear(); Sfx.play(k, null); }; $('tries').append(b); } }
 bind('gfx', 'gfx', () => { resK = 1; size(); });
 for (const k of ['xType', 'xColor', 'xSize', 'xThick', 'xGap', 'xAlpha', 'xOut', 'xMove']) bind(k, k, recross);
 document.querySelectorAll('#swatch button').forEach(b => { b.style.background = b.dataset.c; b.onclick = () => { set.xColor = $('xColor').value = b.dataset.c; save(); recross(); }; });
