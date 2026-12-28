@@ -1,4 +1,4 @@
-// Everyone has 150 (100 health + 50 shield). AK: 2 headshots or 5 body shots up close, 3 or 7 further out (range = [metres, damage multiplier], blended between). Sniper: 1 headshot or 2 body shots. Shotgun: 1 shot within about 3.5 m, 2 within about 5.5 m. Club: 2 hits, or 1 from behind.
+// Everyone has 150 (100 health + 50 shield). AK: 2 headshots or 5 body shots up close, 3 or 7 further out (range = [metres, damage multiplier], blended between). Sniper: 1 headshot or 2 body shots. Shotgun: 1 shot within about 4.5 m, 2 within about 7 m. Club: 2 hits, or 1 from behind.
 // Shared rules: collision, ray casts, weapon numbers. No rendering in here.
 window.G = window.G || {};
 {
@@ -95,12 +95,13 @@ const smoky = (a, b) => { for (const s of G.smokes) { const dx = b.x - a.x, dy =
 const sees = (a, b) => !smoky(a, b) && los(a, b);
 G.P = { sees, topOf, R, STEP, GRAV, H, EYE, SHAPE, hitBox, floorAt, move, tuck, ray, los, rayBody };
 G.W = {
-  ak: { name: 'AK', auto: true, gap: 0.16, mag: 15, reserve: 60, reload: 2.4, equip: 0.9, run: 4.6, head: 56, body: 22, legs: 15, range: [[10, 1.4], [18, 1], [32, 0.92]], spread: 0.22 * deg, bloom: 0.17 * deg, maxBloom: 1.5 * deg, moveSpread: 5 * deg, kick: 0.62 * deg, adsZoom: 1.3, reset: 0.38 },
+  // three-round bursts: gap between rounds, rest between bursts. Hold the trigger and they keep coming
+  ak: { name: 'AK', auto: true, burst: 3, gap: 0.07, rest: 0.24, mag: 15, reserve: 60, reload: 2.4, equip: 0.9, run: 4.6, head: 56, body: 22, legs: 15, range: [[10, 1.4], [18, 1], [32, 0.92]], spread: 0.22 * deg, bloom: 0.17 * deg, maxBloom: 1.5 * deg, moveSpread: 5 * deg, kick: 0.62 * deg, adsZoom: 1.3, reset: 0.38 },
   pistol: { name: 'Sidearm', auto: false, gap: 0.26, mag: 15, reserve: 45, reload: 1.7, equip: 0.6, run: 4.95, head: 38, body: 17, legs: 13, spread: 0.32 * deg, bloom: 0.5 * deg, maxBloom: 2.2 * deg, moveSpread: 2 * deg, kick: 0.8 * deg, adsZoom: 1.2, reset: 0.45 },
   // bolt action: close to exact from the hip, exact through the scope. pierce = thickest wall in metres a shot passes, at full damage
   sniper: { name: 'Sniper', auto: false, scope: true, gap: 0.85, mag: 5, reserve: 15, reload: 2.8, equip: 0.9, run: 4.7, head: 160, body: 90, legs: 75, pierce: 1.6, spread: 0.35 * deg, bloom: 0, maxBloom: 0, moveSpread: 1.8 * deg, kick: 2 * deg, adsZoom: 3.4, adsRun: 0.65, adsTime: 0.08, reset: 0.5 },
   // double barrel: every pellet flies on its own inside the spread cone, and does next to nothing past a few metres
-  shotgun: { name: 'Shotgun', auto: false, pellets: 9, gap: 0.5, mag: 2, reserve: 20, reload: 1.9, equip: 0.8, run: 4.8, head: 24, body: 20, legs: 15, range: [[2.5, 1], [4.2, 0.62], [7.5, 0.28], [12, 0.06]], spread: 3.6 * deg, bloom: 0, maxBloom: 0, moveSpread: 0.6 * deg, kick: 2.6 * deg, adsZoom: 1.12, reset: 0.5 },
+  shotgun: { name: 'Shotgun', auto: false, pellets: 9, gap: 0.5, mag: 2, reserve: 20, reload: 1.6, equip: 0.8, run: 4.8, head: 24, body: 20, legs: 15, range: [[3.4, 1], [5.4, 0.66], [9, 0.32], [14, 0.08]], spread: 3.2 * deg, bloom: 0, maxBloom: 0, moveSpread: 0.6 * deg, kick: 2.6 * deg, adsZoom: 1.12, reset: 0.5 },
   // thrown, not held: one at a time, back after cd seconds. Not enough to finish a full-health player alone
   nade: { name: 'Grenade', cd: 10, fuse: 1.6, near: 7, far: 25, charge: 1.1, radius: 5, dmg: 125 },
   // the cloud every grenade leaves behind

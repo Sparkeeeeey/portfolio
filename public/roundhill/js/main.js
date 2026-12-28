@@ -74,7 +74,7 @@ function spawn(e) {
     if (match.mode === 'koth') { const z = MAP.zones[match.z]; sc -= Math.hypot(z.x - s.x, z.z - s.z) * .12; }
     if (sc > bs) { bs = sc; best = s; }
   }
-  Object.assign(e, { x: best.x, y: best.y, z: best.z, yaw: best.yaw, pitch: 0, vx: 0, vy: 0, vz: 0, hp: HP, shield: SH, alive: true, ground: true, crouch: false, leap: false, flatT: 0, leapCd: 0, reloading: false, relT: 0, cook: false, spare: 0, dashT: 0, dashN: DASHES, dashCd: 0, dashReady: true, streak: 0, rp: 0, ry: 0, bloom: 0, shots: 0, safeT: 1.5, weapon: e.main, last: 'pistol', equipT: .4, fireT: 0, ads: 0, life: e.life + 1, boost: 0 });
+  Object.assign(e, { x: best.x, y: best.y, z: best.z, yaw: best.yaw, pitch: 0, vx: 0, vy: 0, vz: 0, hp: HP, shield: SH, alive: true, ground: true, crouch: false, leap: false, flatT: 0, leapCd: 0, reloading: false, relT: 0, cook: false, spare: 0, dashT: 0, dashN: DASHES, dashCd: 0, dashReady: true, streak: 0, rp: 0, ry: 0, bloom: 0, shots: 0, bn: 0, safeT: 1.5, weapon: e.main, last: 'pistol', equipT: .4, fireT: 0, ads: 0, life: e.life + 1, boost: 0 });
   for (const w of AMMO) e.mag[w] = W[w].mag; // spare ammo never runs out, only the magazine does
   if (e.model) e.model.reset();
   if (e === me) { look.yaw = e.yaw; look.pitch = 0; vm.set(e.main); Sfx.play('respawn', null, .6); $('dead').hidden = true; }
@@ -83,7 +83,7 @@ function spawn(e) {
 /* ---------- match ---------- */
 const match = { id: 0, mode: 'ffa', left: 0, ph: 'play', z: 0, zt: 0, sc: [0, 0], own: -1, pk: [], bl: 'normal' };
 let evenT = 0, host = false, hostGone = 0, acc = 0, evS = [], evH = [], seq = 1, joinT = 0; const seen = new Map();
-const pushS = a => { evS.push([seq++, ...a]); if (evS.length > 10) evS.shift(); }, pushH = a => { evH.push([seq++, ...a]); if (evH.length > 14) evH.shift(); };
+const pushS = a => { evS.push([seq++, ...a]); if (evS.length > 18) evS.shift(); }, pushH = a => { evH.push([seq++, ...a]); if (evH.length > 14) evH.shift(); };
 function fresh() { Object.assign(match, { id: match.id + 1, left: RULES[match.mode].time, ph: 'play', z: 0, zt: RULES.koth.move, sc: [0, 0], own: -1 }); reset(); }
 function reset() { nades.length = 0; G.smokes.length = 0; if (host) match.pk = []; for (const e of ents.values()) { e.kills = 0; e.deaths = 0; e.run = 0; e.powT = 0; if (e.mine) spawn(e); } $('end').hidden = true; feed.textContent = ''; if (playing) say(RULES[match.mode].name, match.mode === 'ffa' ? '5 minutes. Most kills wins.' : 'Hold the ring. Most points in 5 minutes wins.', 3); }
 const leader = () => [...ents.values()].sort((a, b) => b.kills - a.kills || a.deaths - b.deaths)[0];
@@ -221,7 +221,7 @@ function stab(e, alt) {
   Sfx.play('knife', e === me ? null : e); pushS([e.id, 2, 0, 0, 0]); e.safeT = 0;
   if (r) { const back = Math.cos(wrap(r.v.yaw - e.yaw)) > .6; Sfx.play('knifeHit', r.v); strike(e, r.v, (alt ? w.alt : w.dmg) * (back ? 2 : 1), 'body', 'knife', at(o, bd, r.t)); }
 }
-function swap(e, wn) { if (!wn || wn === e.weapon || !W[wn]) return; e.last = e.weapon; e.weapon = wn; e.equipT = W[wn].equip; e.reloading = false; e.shots = 0; e.bloom = 0; e.ads = 0; if (e === me) { vm.set(wn); Sfx.play('equip', null, .6); } }
+function swap(e, wn) { if (!wn || wn === e.weapon || !W[wn]) return; e.last = e.weapon; e.weapon = wn; e.equipT = W[wn].equip; e.reloading = false; e.shots = 0; e.bn = 0; e.bloom = 0; e.ads = 0; if (e === me) { vm.set(wn); Sfx.play('equip', null, .6); } }
 
 /* ---------- grenades: every browser flies its own copy, only the thrower's copy deals damage ---------- */
 const nades = [], shells = [...Array(14)].map(() => { const m = new THREE.Mesh(new THREE.SphereGeometry(.11, 12, 8), new THREE.MeshLambertMaterial({ color: '#22282b' })); m.visible = false; scene.add(m); return m; });
@@ -365,18 +365,19 @@ function step(e, i, dt) {
   const land = P.move(e, dt); if (e.crouch && !e.on) P.tuck(e, dt); perch(e); if (e.ground) e.leap = false; if (e.dashT <= 0) apart(e, dt); if (land > 4) { if (!(e.jumpT > 0 || i.jump)) { e.vx *= .8; e.vz *= .8; } Sfx.play('land', e === me ? null : e, .7); }
   if (e.y < -12) { damage(e, 999, e.id, 'body', 'knife'); return; }
   // weapon
-  const hold = Math.min(.24, (w.gap || 0) * 1.07); // recoil only settles once you stop firing
+  const hold = Math.min(.24, (w.rest || w.gap || 0) * 1.07); // recoil only settles once you stop firing
   if (T - e.shotAt > hold) { const k = Math.exp(-dt * 9); e.rp *= k; e.ry *= k; }
   if (T - e.shotAt > hold * .85) e.bloom *= Math.exp(-dt * 8);
   if (!w.melee && T - e.shotAt > w.reset) e.shots = 0;
   if (e.reloading) { e.relT -= dt; if (e.relT <= 0) { e.mag[e.weapon] = w.mag; e.reloading = false; if (e === me) Sfx.play((RELOAD[e.weapon] || 'reload') + 'End', null); } }
   const dry = !w.melee && e.mag[e.weapon] <= 0, canRel = !w.melee && !e.reloading && !e.equipT && e.mag[e.weapon] < w.mag;
   if (canRel && (i.reload || (dry && T - e.shotAt > .15))) { e.reloading = true; e.relT = w.reload; if (e === me) vm.reload(w.reload); Sfx.play(RELOAD[e.weapon] || 'reload', e === me ? null : e, .7); }
-  const press = (i.fire || (w.melee && i.alt)) && (w.auto || !e.trig || w.melee || e.bot);
+  if (!w.burst || dry || e.reloading || e.dashT > 0 || stop || e.cook) e.bn = 0; // a burst, once started, finishes by itself
+  const press = e.bn > 0 || (i.fire || (w.melee && i.alt)) && (w.auto || !e.trig || w.melee || e.bot);
   if (press && !stop && e.fireT <= 0 && !e.equipT && !e.reloading && e.dashT <= 0 && !e.cook) {
     if (w.melee) { const alt = !!i.alt && !i.fire; stab(e, alt); e.fireT = alt ? w.altGap : w.gap; }
     else if (dry) { if (!e.trig && e === me) Sfx.play('empty', null); }
-    else { e.mag[e.weapon]--; shoot(e, w); e.fireT = w.gap * lerp(1, 1.1, e.ads); }
+    else { e.mag[e.weapon]--; shoot(e, w); if (w.burst) e.bn = (e.bn || w.burst) - 1; e.fireT = (w.burst && !e.bn ? w.rest : w.gap) * lerp(1, 1.1, e.ads); }
   }
   e.trig = !!i.fire;
   if (T - e.hurtAt > REST) { if (e.hp < HP) e.hp = Math.min(HP, e.hp + REGEN * dt); else e.shield = Math.min(SH, e.shield + REGEN * dt); }
@@ -691,7 +692,7 @@ function startTut() {
 function tutTick(dt) { tut.tick(dt); if (!tut || !$('tutend').hidden) return; match.own = tut.ring ? tut.own : -1; tut.gateTick(dt, (id, k) => course.gate(id, k)); course.follow(me.z); }
 function endTut() { tut.stop(); tut = null; course.show(false); MAP = G.MAP = PARK; match.id = 0; match.own = -1; $('tutend').hidden = true; if (wasGun) { set.gun = wasGun; save(); } }
 /* ---------- tips: on the menu, when you are out, and on the pause screen ---------- */
-const TIPS = ['Stop moving before you shoot. Running makes you miss.', 'The club takes one hit from behind and two from the front.', 'Hold {nade} to load a grenade. The longer you hold, the further it flies.', 'Go flat with {crouch}, then press {jump} for a super jump. It takes you up one floor.', 'Stand on a flat teammate, go flat too, then jump. You both fly almost twice as high.', 'You carry two dashes. Save one to get away.', 'Dash works in the air. Jump first to cross big gaps.', 'The sniper shoots through crates and thin walls.', 'The shotgun drops anyone in one shot, but only right up close.', 'Up close the AK needs two headshots. Far away it needs three.', 'Going flat behind low cover hides you completely.', 'A grenade leaves smoke for 5 seconds. Use it to cross open ground.', 'Green balls on the ground are spare grenades.', 'Hold {jump} to keep hopping. You stay fast and get harder to hit.', 'Hold {walk} to walk quietly. Running can be heard.', 'Stay out of trouble for 8 seconds and you start healing.', 'Three kills in a row puts a title over your head. Everyone can see it.', 'Five kills in a row gives you a 100 point bonus shield. It does not grow back.', 'Ten kills in a row doubles your damage for 10 seconds.', 'A gold bar over a head means a bonus shield. x2 means double damage.', 'Press {store} to switch between the AK, sniper and shotgun.', 'Press {reload} behind cover. Do not wait for an empty gun.', 'The roofs are solid. Fight from on top or hide underneath.'];
+const TIPS = ['Stop moving before you shoot. Running makes you miss.', 'The club takes one hit from behind and two from the front.', 'Hold {nade} to load a grenade. The longer you hold, the further it flies.', 'Go flat with {crouch}, then press {jump} for a super jump. It takes you up one floor.', 'Stand on a flat teammate, go flat too, then jump. You both fly almost twice as high.', 'You carry two dashes. Save one to get away.', 'Dash works in the air. Jump first to cross big gaps.', 'The sniper shoots through crates and thin walls.', 'The shotgun drops anyone in one shot, but only right up close.', 'The AK fires bursts of three. Tap for one burst, or hold to keep them coming.', 'Up close the AK needs two headshots. Far away it needs three.', 'Going flat behind low cover hides you completely.', 'A grenade leaves smoke for 5 seconds. Use it to cross open ground.', 'Green balls on the ground are spare grenades.', 'Hold {jump} to keep hopping. You stay fast and get harder to hit.', 'Hold {walk} to walk quietly. Running can be heard.', 'Stay out of trouble for 8 seconds and you start healing.', 'Three kills in a row puts a title over your head. Everyone can see it.', 'Five kills in a row gives you a 100 point bonus shield. It does not grow back.', 'Ten kills in a row doubles your damage for 10 seconds.', 'A gold bar over a head means a bonus shield. x2 means double damage.', 'Press {store} to switch between the AK, sniper and shotgun.', 'Press {reload} behind cover. Do not wait for an empty gun.', 'The roofs are solid. Fight from on top or hide underneath.'];
 let tipN = Math.floor(rnd() * TIPS.length); const tip = id => { tipN = (tipN + 7) % TIPS.length; chips($(id), 'Tip: ' + TIPS[tipN]); };
 tip('mtip'); setInterval(() => { if (!playing && !document.hidden) tip('mtip'); }, 8000);
 const PARK = G.MAP, newHere = () => { $('tutnew').hidden = !!set.tut; };
