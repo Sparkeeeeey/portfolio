@@ -4,7 +4,7 @@ let MAP = G.MAP, tut = null; // tut: the running tutorial, if any
 const { P, W, Art, Sfx, Net, Bots } = G, $ = id => document.getElementById(id), WN = ['ak', 'pistol', 'knife', 'sniper', 'shotgun'], MAIN = ['ak', 'sniper', 'shotgun'], AMMO = ['ak', 'sniper', 'shotgun', 'pistol'];
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v, lerp = (a, b, t) => a + (b - a) * t, rnd = Math.random, now = () => performance.now() / 1000;
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), num = (v, d = 0) => Number.isFinite(v) ? v : d, r2 = v => Math.round(v * 100) / 100, r3 = v => Math.round(v * 1000) / 1000;
-const Board = G.Board;
+const Board = G.Board, Skins = G.Skins;
 const COLORS = ['#d8452e', '#2f7fd6', '#f0a81e', '#8a4fd0', '#e8468f', '#18b3c4', '#f2f2ee', '#3b3f8f'];
 // Colours are relative to whoever is looking: you and your team are blue, every enemy is red
 const BLUE = '#2f7fd6', RED = '#d8452e', sideC = t => !me || t === me.team ? BLUE : RED;
@@ -122,7 +122,7 @@ function endScreen() {
   shownEnd = match.id; let win, txt;
   if (match.mode === 'ffa') { const l = leader(); win = l === me; txt = win ? 'You win' : l.name + ' wins'; }
   else { const [a, b] = match.sc, t = a > b ? 0 : 1; win = a !== b && me.team === t; txt = Math.floor(a) === Math.floor(b) ? 'Draw' : (me.team === t ? 'Your team wins' : 'Enemy team wins'); }
-  $('endh').textContent = txt; $('ends').textContent = `You: ${me.kills} kills, ${me.deaths} deaths`; $('end').hidden = false; Sfx.play(win ? 'win' : 'lose', null);
+  $('endh').textContent = txt; $('ends').textContent = `You: ${me.kills} kills, ${me.deaths} deaths`; $('end').hidden = false; Sfx.play(win ? 'win' : 'lose', null); if (win) { Skins.earn(50); $('ends').textContent += ', +50 coins'; }
 }
 
 /* ---------- combat ---------- */
@@ -153,9 +153,9 @@ function onKill(vid, by, w, part) {
   if (v.model && v !== me) { const d = a ? { x: v.x - a.x, y: 0, z: v.z - a.z } : { x: 0, y: 0, z: 1 }, l = Math.hypot(d.x, d.z) || 1; v.model.die({ x: d.x / l, y: 0, z: d.z / l }); }
   fx.steam({ x: v.x, y: v.y + 1.2, z: v.z }, true); Sfx.play(v === me ? 'fah' : 'death', v === me ? null : v);
   if (a && a !== v && a.mine) { a.kills++; a.streak++; if (a.streak % 2 === 0 && a.dashN < DASHES && ++a.dashN === DASHES) a.dashCd = 0; }
-  if (a === me && v !== me) { Sfx.play('kill', null); marker('kill'); say('', (part === 'head' ? 'Headshot: ' : 'Eliminated: ') + v.name, 1.6); }
+  if (a === me && v !== me) { Sfx.play('kill', null); marker('kill'); say('', (part === 'head' ? 'Headshot: ' : 'Eliminated: ') + v.name + (tut ? '' : `  +${v.bot ? 10 : 20} coins`), 1.6); }
   if (v === me) { tip('dtip'); deathCam(); $('dead').hidden = false; $('killer').textContent = a && a !== me ? a.name : 'yourself'; $('killw').textContent = a ? `${W[w] ? W[w].name : ''}${part === 'head' ? ', headshot' : ''}, ${Math.max(0, Math.ceil(a.hp + a.shield + (a.boost || 0)))} health left` : ''; keys.ads = false; }
-  if (!tut) { if (a === me && v !== me) Board.kill(!v.bot, (me.run | 0) + 1); if (v === me) Board.death(); }
+  if (!tut) { if (a === me && v !== me) { Board.kill(!v.bot, (me.run | 0) + 1); Skins.earn(v.bot ? 10 : 20); } if (v === me) Board.death(); }
   const all = e => !tut && e && !e.bot ? [['\u2605' + (e === me ? Board.me.k : e.all | 0).toLocaleString('en-US'), '', 'all']] : []; // people show their all-time kills
   feedLine([[a ? a.name : '?', a && css(a)], ...(a === v ? [] : all(a)), [(W[w] ? W[w].name : '') + (part === 'head' ? ' headshot' : ''), '', 'w'], [v.name, css(v)], ...all(v)], a === me || v === me); if (!tut) streaks(v, a);
 }
@@ -449,7 +449,7 @@ function sync(dt) {
   for (const p of others) {
     const q = p.presence; if (!q.a || q.idle) continue; live.add(p.peer); let e = ents.get(p.peer);
     if (!e) e = mk(p.peer, { run: clamp(num(q.r) | 0, 0, 999) });
-    e.name = String(q.n || 'Player').slice(0, 14); e.all = clamp(num(q.t) | 0, 0, 999999); const c = num(q.c) | 0; e.color = Math.abs(c) % COLORS.length;
+    e.name = String(q.n || 'Player').slice(0, 14); e.all = clamp(num(q.t) | 0, 0, 999999); e.skin = Skins.valid(q.g); const c = num(q.c) | 0; e.color = Math.abs(c) % COLORS.length;
     const got = p.q ? p.q.splice(0) : []; for (const g of got) { g.t = when(p.peer, g.w, g.at); dec(e, g.a, g.t, p.peer); }
     if (p === hp && !host) { takeMatch(q.m);
       for (const b of Array.isArray(q.b) ? q.b.slice(0, 10) : []) { if (!Array.isArray(b) || !/^b\d+$/.test(b[0])) continue; live.add(b[0]); const x = ents.get(b[0]) || mk(b[0], { bot: true }); x.ni = Math.abs(b[1] | 0) % Bots.names.length; x.name = Bots.names[x.ni]; x.color = Math.abs(b[2] | 0); for (const g of got) { const y = Array.isArray(g.b) && g.b.find(v => Array.isArray(v) && v[0] === b[0]); if (y) dec(x, y.slice(3), g.t, p.peer); } } }
@@ -462,7 +462,7 @@ function sync(dt) {
     if (n[me.team] - n[1 - me.team] > 1 && others.every(p => { const e = ents.get(p.peer); return !e || e.team !== me.team || num(p.presence.j) < joinT || (num(p.presence.j) === joinT && p.peer < pid); })) { me.team = 1 - me.team; spawn(me); say('Teams evened up', 'You switched sides. Your team is still blue.', 3); }
   }
   acc += dt; if (acc > .045) { acc = 0;
-    const o = { n: set.name, r: me.run | 0, t: Board.me.k, c: me.color, j: joinT, a: enc(me), s: evS.slice(), h: evH.slice(), idle: null };
+    const o = { n: set.name, r: me.run | 0, t: Board.me.k, g: Skins.look() || null, c: me.color, j: joinT, a: enc(me), s: evS.slice(), h: evH.slice(), idle: null };
     if (host) { o.m = { id: match.id, mode: match.mode, left: r2(match.left), ph: match.ph, z: match.z, zt: r2(match.zt), sc: match.sc.map(r2), own: match.own, pk: match.pk, bl: match.bl }; o.b = [...ents.values()].filter(e => e.bot).map(e => [e.id, e.ni, e.color, ...enc(e)]); }
     Net.send(o); }
 }
@@ -606,7 +606,7 @@ function deathCam() {
   for (const el of [1.15, .9, .65, 1.45]) for (let i = 0; i < 12; i++) { const a = look.yaw + Math.PI + i * Math.PI / 6 * (i % 2 ? 1 : -1), d = { x: -Math.sin(a) * Math.cos(el), y: Math.sin(el), z: -Math.cos(a) * Math.cos(el) }, h = P.ray(c, d, 8.5), l = (h ? h.t - .35 : 8.5), s = Math.min(l, 8) + (el === 1.15 ? .6 : 0) - i * .04; if (l > .6 && s > bs) { bs = s; best = { x: c.x + d.x * l, y: c.y + d.y * l, z: c.z + d.z * l }; } }
   best = best || { x: c.x, y: c.y + .8, z: c.z + .01 }; const m = new THREE.Matrix4().lookAt(new THREE.Vector3(best.x, best.y, best.z), new THREE.Vector3(c.x, c.y - .4, c.z), new THREE.Vector3(0, 1, 0));
   fallen = { t: 0, p0: cam.position.clone(), q0: cam.quaternion.clone(), p1: new THREE.Vector3(best.x, best.y, best.z), q1: new THREE.Quaternion().setFromRotationMatrix(m) };
-  ghost.reset(); ghost.group.visible = true; ghost.group.position.set(me.x, me.y, me.z); ghost.group.rotation.y = look.yaw; ghost.update(.001, { vx: 0, vz: 0, yaw: look.yaw, pitch: 0, crouch: me.crouch, ground: true, weapon: me.weapon }); ghost.group.updateMatrixWorld(true); ghost.die(G.dirOf(look.yaw + Math.PI, 0)); me.ads = 0;
+  ghost.reset(); ghost.group.visible = true; ghost.skin(Skins.look()); ghost.group.position.set(me.x, me.y, me.z); ghost.group.rotation.y = look.yaw; ghost.update(.001, { vx: 0, vz: 0, yaw: look.yaw, pitch: 0, crouch: me.crouch, ground: true, weapon: me.weapon }); ghost.group.updateMatrixWorld(true); ghost.die(G.dirOf(look.yaw + Math.PI, 0)); me.ads = 0;
 }
 let last = now(), startT = 0, bob = 0, camY = 0, zTick = 0, lastZ = -1, lastOwn = -1, menuA = 0, hero = null;
 function frame() {
@@ -627,7 +627,7 @@ function tick(dt) {
   for (const e of all) { if (!e.mine) glide(e, dt); feet(e, dt); if (T - e.shotAt < .1) e.loud = T; }
   for (const q of noises) if (T - q.t < .05) { const o = ents.get(q.id); if (o) o.loud = T; }
   for (const e of ents.values()) {
-    if (e === me) continue; dress(e); const g = e.model.group; g.visible = e.alive || T - e.deadAt < 1.6; if (!e.alive && !e.snaps.length && !e.life) g.visible = false;
+    if (e === me) continue; dress(e); e.model.skin(e.skin || ''); const g = e.model.group; g.visible = e.alive || T - e.deadAt < 1.6; if (!e.alive && !e.snaps.length && !e.life) g.visible = false;
     if (e.showL !== e.life) { e.showL = e.life; e.showY = e.y; e.showR = e.yaw; } const kr = 1 - Math.exp(-dt * 12); e.showR += wrap(e.yaw - e.showR) * kr; e.showY = Math.abs(e.y - e.showY) > .6 || !e.ground ? e.y : lerp(e.showY, e.y, 1 - Math.exp(-dt * 25));
     g.position.set(e.x, e.showY, e.z); g.rotation.y = e.showR; e.model.update(dt, { vx: e.vx, vz: e.vz, yaw: e.yaw, pitch: e.pitch, crouch: e.crouch, ground: e.ground, weapon: e.weapon, reload: e.reloading, dash: e.dashT > 0 });
   }
@@ -646,7 +646,7 @@ function tick(dt) {
 }
 function menuCam(dt) {
   menuA += dt * .06; const z = MAP.zones[0], yw = .5 + Math.sin(menuA) * .5; vm.group.visible = false; ring.visible = false;
-  if (!hero) { hero = Art.makeCharacter(BLUE); scene.add(hero.group); }
+  if (!hero) { hero = Art.makeCharacter(BLUE); scene.add(hero.group); } hero.skin(Skins.look());
   hero.group.visible = true; hero.group.position.set(z.x, z.y, z.z); hero.group.rotation.y = yw + Math.PI - .35; hero.update(dt, { vx: 0, vz: 0, yaw: hero.group.rotation.y, pitch: 0, crouch: false, ground: true, weapon: 'ak' });
   const wide = innerWidth > 820; cam.position.set(z.x + Math.sin(yw + Math.PI) * -3.1, z.y + 1.35, z.z + Math.cos(yw + Math.PI) * -3.1); cam.rotation.set(-.04, yw + (wide ? .38 : 0), 0); if (cam.fov !== 55) { cam.fov = 55; cam.updateProjectionMatrix(); }
 }
@@ -737,6 +737,7 @@ function drawTop() {
   const put = (id, n) => { $(id).replaceChildren(...l.slice(0, n).map(row), ...(my >= n ? [row(l[my], my)] : [])); }; put('toprows', 10); put('allrows', 100); $('topnone').hidden = $('allnone').hidden = l.length > 0;
   const m = Board.me; txt('ackills', m.k.toLocaleString('en-US')); txt('acreal', m.p.toLocaleString('en-US')); txt('acdeaths', m.d.toLocaleString('en-US')); txt('acbest', m.b); txt('acrank', my < 0 ? 'Not ranked yet' : `#${my + 1} of ${l.length}`); txt('acname', m.n);
 }
+const wearSkin = () => vm.skin(Skins.look()); Skins.on(wearSkin); if (Skins.look()) wearSkin(); Skins.ui({ draw: c => Art.picture(renderer, 'ak', 420, 130, c), sound: n => { Sfx.init(); Sfx.play(n, null, .6); } });
 Board.on(drawTop); drawTop(); Board.ready.then(() => { Board.name(set.name); drawTop(); });
 document.querySelectorAll('.topopen').forEach(b => b.onclick = () => { drawTop(); txt('acsaid', ''); $('accode').value = ''; $('ranks').hidden = false; $('ranksx').focus(); }); $('ranksx').onclick = () => { $('ranks').hidden = true; };
 $('accopy').onclick = async () => { const c = Board.code(); if (!c) return txt('acsaid', 'This browser cannot make an account code.'); let ok = false; try { await navigator.clipboard.writeText(c); ok = true; } catch {} if (!ok) { $('accode').value = c; $('accode').select(); } txt('acsaid', ok ? 'Copied. Paste it on your other computer. Keep it private: anyone with it can play as you.' : 'Select the code and copy it. Keep it private.'); };

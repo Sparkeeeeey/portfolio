@@ -117,20 +117,27 @@ const retro = {
     bolt.rod([-0.02, 0.05, 0.02], [-0.027, 0.05, 0.02], 0.012, 0.012, c.trim, false, 12); bolt.rod([-0.026, 0.05, 0.02], [-0.0285, 0.05, 0.02], 0.009, 0.009, c.lamp, false, 12); bolt.box(0.006, s - 0.066, 0.01, c.trim, 0, (s + 0.066) / 2, -0.135); return { main: m, mag, bolt };
   },
   knife(c) { // the club, wrapped and wired: brown stick with metal bands and small lamps
-    const m = new Build(); m.rod([0, 0, 0.09], [0, 0, -0.4], 0.017, 0.027, C.club, true, 12); m.rod([0, 0, 0.08], [0, 0, -0.035], 0.0205, 0.0215, c.grip, false, 12); for (let i = 0; i < 5; i++) tubeZ(m, 0, 0, 0.07 - i * 0.022, 0.062 - i * 0.022, 0.0225, 0.0225, c.dark);
+    const m = new Build(); m.rod([0, 0, 0.09], [0, 0, -0.4], 0.017, 0.027, c.club || C.club, true, 12); m.rod([0, 0, 0.08], [0, 0, -0.035], 0.0205, 0.0215, c.grip, false, 12); for (let i = 0; i < 5; i++) tubeZ(m, 0, 0, 0.07 - i * 0.022, 0.062 - i * 0.022, 0.0225, 0.0225, c.dark);
     tubeZ(m, 0, 0, 0.1, 0.08, 0.024, 0.024, c.trim); tubeZ(m, 0, 0, -0.04, -0.06, 0.026, 0.026, c.panel); tubeZ(m, 0, 0, -0.06, -0.066, 0.0265, 0.0265, c.stripe);
     for (const z of [-0.2, -0.28, -0.36]) { tubeZ(m, 0, 0, z, z - 0.028, 0.03, 0.03, c.metal); tubeZ(m, 0, 0, z - 0.009, z - 0.019, 0.0315, 0.0315, c.lamp); for (let i = 0; i < 6; i++) { const a = i * PI / 3; m.ball(0.0045, c.trim, Math.cos(a) * 0.031, Math.sin(a) * 0.031, z - 0.004, 1, 1, 1, 6); } }
     m.tube([[0.026, 0, -0.07], [0.034, 0.008, -0.13], [0.03, 0.004, -0.2]], 0.0035, c.stripe, 8); return { main: m };
   },
 };
-const partsOf = w => retro[w](LOOK);
-const vmGeo = w => memo('vm' + w, () => { const p = partsOf(w), o = {}; for (const k in p) o[k] = p[k].geo(); return o; });
+// A skin is the same gun in other colours (see js/skins.js). code '' is the default look
+function partsOf(w, code) {
+  const k = code && G.Skins && G.Skins.unpack(code); if (!k) return retro[w](LOOK);
+  const [body, panel, stripe, metal, dark, trim, grip, light] = k.c, p = retro[w]({ body, panel, stripe, metal, dark, trim, grip, lamp: lamp(light, 0.8 + k.glow / 15 * 1.4), club: body });
+  if (k.pat) { const two = new T.Color(k.two).convertSRGBToLinear(), z0 = TIP[w][2], z1 = 0.2; for (const q in p) { const { p: P, c: C } = p[q]; for (let i = 0; i < C.length; i += 3) {
+    const v = (i / 3 / 36 | 0) * 12.9898, m = k.pat === 1 ? clamp((z1 - P[i + 2]) / (z1 - z0), 0, 1) * 0.85 : (Math.abs(Math.sin(v) * 43758.5) % 1 < 0.38 ? 0.9 : 0); C[i] = lerp(C[i], two.r, m); C[i + 1] = lerp(C[i + 1], two.g, m); C[i + 2] = lerp(C[i + 2], two.b, m); } } }
+  return p;
+}
+const vmGeo = (w, code = '') => memo('vm' + w + code, () => { const p = partsOf(w, code), o = {}; for (const k in p) o[k] = p[k].geo(); return o; });
 
 // ---- character: a cylinder with a small ball for a head, weapon floating at its right side ----
 const BY = 0.59, BR = 0.36, BH = 1.02, HY = 1.27, HR = 0.18, PIV = 1.0;   // body and head centres + radii (hit shapes: P.rayBody), weapon pivot
 const hold = { shotgun: [0.42, 0.0, -0.36], sniper: [0.42, 0.0, -0.36], ak: [0.42, 0.0, -0.42], pistol: [0.42, 0.02, -0.42], knife: [0.44, 0.0, -0.4] }, GS = 1.12;
-const gunGeo = w => memo('gun' + w, () => {
-  const b = new Build(), p = partsOf(w), m = new T.Matrix4().compose(V(...hold[w]), new T.Quaternion().setFromEuler(new T.Euler(w === 'knife' ? 0.45 : 0, 0, 0)), V(GS, GS, GS));
+const gunGeo = (w, code = '') => memo('gun' + w + code, () => {
+  const b = new Build(), p = partsOf(w, code), m = new T.Matrix4().compose(V(...hold[w]), new T.Quaternion().setFromEuler(new T.Euler(w === 'knife' ? 0.45 : 0, 0, 0)), V(GS, GS, GS));
   for (const q in p) b.join(p[q], m); return b.geo();
 });
 const ballGeo = hex => memo('b' + hex, () => {
@@ -144,14 +151,14 @@ function makeCharacter(color) {
   group.add(root);
   const body = mk(g.body, bodyMat, BY), head = mk(g.head, bodyMat, HY), arms = new T.Group(); arms.position.y = PIV; root.add(arms);
   const guns = {}; for (const w of ['ak', 'pistol', 'knife', 'sniper', 'shotgun']) { guns[w] = mk(gunGeo(w), gunMat, 0, arms); guns[w].visible = w === 'ak'; }
-  let cur = 'ak', cr = 0, kick = 0, mel = 0, rel = 0, dash = 0, dead = -1, t = Math.random() * 9, drop = 0, was = true;
+  let sk = '', cur = 'ak', cr = 0, kick = 0, mel = 0, rel = 0, dash = 0, dead = -1, t = Math.random() * 9, drop = 0, was = true;
   const lean = V(0, 0, 0), tmp = V(0, 0, 0), fall = [body, head, arms].map((o, i) => ({ o, v: V(0, 0, 0), r: [BH / 2, HR, 0.06][i] }));
   function reset() {
     dead = -1; cr = kick = mel = rel = dash = drop = 0; was = true; lean.set(0, 0, 0); root.position.set(0, 0, 0); root.rotation.set(0, 0, 0);
     [[body, BY], [head, HY], [arms, PIV]].forEach(([o, y]) => { root.add(o); o.position.set(0, y, 0); o.rotation.set(0, 0, 0); o.scale.set(1, 1, 1); });
   }
   return {
-    group, reset,
+    group, reset, skin(code) { if (code === sk) return; sk = code; guns[cur].geometry = gunGeo(cur, sk); },
     fire() { kick = 1; }, melee() { mel = 1; },
     die(d) {
       if (dead >= 0) return; dead = 0;
@@ -167,7 +174,7 @@ function makeCharacter(color) {
         arms.rotation.z = damp(arms.rotation.z, 1.3, 7, dt); return;
       }
       if (!s) return;
-      const w = guns[s.weapon] ? s.weapon : 'ak'; if (w !== cur) { guns[cur].visible = false; guns[cur = w].visible = true; rel = Math.max(rel, 0.8); }
+      const w = guns[s.weapon] ? s.weapon : 'ak'; if (w !== cur) { guns[cur].visible = false; guns[cur = w].visible = true; guns[w].geometry = gunGeo(w, sk); rel = Math.max(rel, 0.8); }
       const yaw = group.rotation.y, c = Math.cos(yaw), n = Math.sin(yaw), vx = (s.vx || 0) * c - (s.vz || 0) * n, vz = (s.vx || 0) * n + (s.vz || 0) * c, gr = s.ground !== false, pitch = s.pitch || 0;
       cr = damp(cr, s.crouch ? 1 : 0, 20, dt); rel = damp(rel, s.reload ? 1 : 0, 10, dt); dash = damp(dash, s.dash ? 1 : 0, 18, dt); if (gr && !was) drop = 1; was = gr; drop = damp(drop, 0, 11, dt);
       const k = 1 + dash * 0.8; lean.x = damp(lean.x, clamp(vz * 0.02 * k, -0.2, 0.2), 10, dt); lean.z = damp(lean.z, clamp(-vx * 0.02 * k, -0.2, 0.2), 10, dt); root.rotation.set(lean.x, 0, lean.z);
@@ -216,6 +223,7 @@ function makeViewmodel(camera) {
   const tmp = V(0, 0, 0);
   return {
     group,
+    skin(code) { for (const w in O) { const geo = vmGeo(w, code); for (const k in geo) O[w][k].geometry = geo[k]; } },
     set(w) { if (!O[w]) return; rt = -1; if (w === cur) return; if (cur) O[cur].g.visible = false; cur = w; O[w].g.visible = true; eq = 0; eqT = Math.max(0.2, (G.W && G.W[w] ? G.W[w].equip : 0.6) * 0.75); sl = -1; cyc = 9; kz = kr = side = flash = slide = 0; if (O[w].star) O[w].star.visible = false; },
     fire(a) {
       if (!cur) return; rt = -1; if (cur === 'knife') { sl = 0; alt = !!a; return; }
@@ -349,12 +357,12 @@ function makeFx(scene) {
 }
 // Side view of a gun, drawn once onto a small canvas for the store
 const shots = {};
-function picture(renderer, w, W2 = 420, H2 = 130) {
-  if (shots[w]) return shots[w]; const sc = new T.Scene(), g = new T.Mesh(gunGeo(w), memo('picmat', () => mat(0.45))); sc.add(g, new T.HemisphereLight(0xffffff, 0x777066, 1)); const sun = new T.DirectionalLight(0xffffff, 1.1); sun.position.set(-3, 4, -1); sc.add(sun);
+function picture(renderer, w, W2 = 420, H2 = 130, code = '') {
+  const key = w + code; if (shots[key]) return shots[key]; const n = Object.keys(shots); if (n.length > 90) for (const k of n.slice(20, 50)) delete shots[k]; const sc = new T.Scene(), g = new T.Mesh(code ? Object.values(partsOf(w, code)).reduce((b, p) => b.join(p, new T.Matrix4()), new Build()).geo() : gunGeo(w), memo('picmat', () => mat(0.45))); sc.add(g, new T.HemisphereLight(0xffffff, 0x777066, 1)); const sun = new T.DirectionalLight(0xffffff, 1.1); sun.position.set(-3, 4, -1); sc.add(sun);
   g.geometry.computeBoundingBox(); const b = g.geometry.boundingBox, mid = b.getCenter(V(0, 0, 0)), L = Math.max(b.max.z - b.min.z, (b.max.y - b.min.y) * W2 / H2, 0.42) * 1.06, cam = new T.OrthographicCamera(-L / 2, L / 2, L * H2 / W2 / 2, -L * H2 / W2 / 2, 0.1, 10); cam.position.set(mid.x - 3, mid.y + 0.7, mid.z - 0.5); cam.lookAt(mid);
   const rt = new T.WebGLRenderTarget(W2, H2); rt.texture.encoding = T.sRGBEncoding; const old = renderer.getRenderTarget(), col = new T.Color(), al = renderer.getClearAlpha(); renderer.getClearColor(col); renderer.setRenderTarget(rt); renderer.setClearColor(0, 0); renderer.clear(); renderer.render(sc, cam);
   const px = new Uint8Array(W2 * H2 * 4); renderer.readRenderTargetPixels(rt, 0, 0, W2, H2, px); renderer.setRenderTarget(old); renderer.setClearColor(col, al); rt.dispose();
-  const c = document.createElement('canvas'); c.width = W2; c.height = H2; const x = c.getContext('2d'), im = x.createImageData(W2, H2); for (let y = 0; y < H2; y++) im.data.set(px.subarray((H2 - 1 - y) * W2 * 4, (H2 - y) * W2 * 4), y * W2 * 4); x.putImageData(im, 0, 0); return shots[w] = c;
+  const c = document.createElement('canvas'); c.width = W2; c.height = H2; const x = c.getContext('2d'), im = x.createImageData(W2, H2); for (let y = 0; y < H2; y++) im.data.set(px.subarray((H2 - 1 - y) * W2 * 4, (H2 - y) * W2 * 4), y * W2 * 4); x.putImageData(im, 0, 0); if (code) g.geometry.dispose(); return shots[key] = c;
 }
 G.Art = { makeCharacter, makeViewmodel, makeFx, picture };
 }

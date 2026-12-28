@@ -52,10 +52,10 @@ G.Board = {
   me, on: f => subs.push(f), top: () => [...list.values()].filter(r => r.k > 0 && r.i !== me.i).concat(me.k ? [me] : []).sort((a, b) => b.k - a.k || a.d - b.d),
   kill(person, run) { me.k = Math.min(TOP, me.k + 1); if (person) me.p++; me.b = Math.max(me.b, Math.min(me.k, run | 0)); changed(); }, death() { me.d = Math.min(TOP, me.d + 1); changed(); },
   name(n) { if (n && n !== me.n) { me.n = n.slice(0, 14); changed(); } },
-  code: () => jwk ? ['WV1', jwk.d, jwk.x, jwk.y, me.k, me.p, me.d, me.b, encodeURIComponent(me.n).replace(/\./g, '%2E')].join('.') : '',
+  code: () => jwk ? ['WV1', jwk.d, jwk.x, jwk.y, me.k, me.p, me.d, me.b, encodeURIComponent(me.n).replace(/\./g, '%2E'), G.Skins ? b64(new TextEncoder().encode(JSON.stringify(G.Skins.bundle()))) : ''].join('.') : '',
   async load(text) { const a = String(text).trim().split('.'), v = a.slice(4, 8).map(Number); if (a[0] !== 'WV1' || a.length < 9 || !v.every(int)) return false; const old = jwk;
     try { await use({ kty: 'EC', crv: 'P-256', d: a[1], x: a[2], y: a[3] }); } catch { if (old) await use(old); return false; }
-    [me.k, me.p, me.d, me.b] = v; me.t = 0; try { me.n = decodeURIComponent(a[8]).slice(0, 14) || 'Player'; } catch {} grow(list.get(me.i)); await sign(); tell(); ask(); return true; },
+    [me.k, me.p, me.d, me.b] = v; me.t = 0; try { me.n = decodeURIComponent(a[8]).slice(0, 14) || 'Player'; } catch {} if (a[9] && G.Skins) try { G.Skins.restore(JSON.parse(new TextDecoder().decode(raw(a[9])))); } catch {} grow(list.get(me.i)); await sign(); tell(); ask(); return true; },
 };
 ready = begin(); G.Board.ready = ready;
 }
