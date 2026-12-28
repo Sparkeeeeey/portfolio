@@ -1,6 +1,6 @@
 // The game: input, movement, gunplay, modes, sync, HUD.
 {
-const { P, W, MAP, Art, Sfx, Net, Bots } = G, $ = id => document.getElementById(id), WN = ['ak', 'pistol', 'knife', 'sniper'], MAIN = ['ak', 'sniper'], AMMO = ['ak', 'sniper', 'pistol'];
+const { P, W, MAP, Art, Sfx, Net, Bots } = G, $ = id => document.getElementById(id), WN = ['ak', 'pistol', 'knife', 'sniper', 'shotgun'], MAIN = ['ak', 'sniper', 'shotgun'], AMMO = ['ak', 'sniper', 'shotgun', 'pistol'];
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v, lerp = (a, b, t) => a + (b - a) * t, rnd = Math.random, now = () => performance.now() / 1000;
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), num = (v, d = 0) => Number.isFinite(v) ? v : d, r2 = v => Math.round(v * 100) / 100, r3 = v => Math.round(v * 1000) / 1000;
 const COLORS = ['#d8452e', '#2f7fd6', '#f0a81e', '#8a4fd0', '#e8468f', '#18b3c4', '#f2f2ee', '#3b3f8f'];
@@ -147,7 +147,9 @@ function spreadOf(e, w) {
   if (w.scope) return s - w.spread * Math.min(1, e.ads * 1.02); // the scope removes everything but movement
   return s * (e.crouch && e.ground ? .8 : 1) * lerp(1, .7, e.ads);
 }
+const RELOAD = { pistol: 'reloadPistol', shotgun: 'reloadShotgun' };
 function shoot(e, w) {
+  if (w.pellets) return blast(e, w);
   const o = eyeOf(e), s = spreadOf(e, w) * Math.sqrt(rnd()), an = rnd() * 6.283, d = G.dirOf(e.yaw + e.ry + Math.cos(an) * s, e.pitch + e.rp + Math.sin(an) * s);
   let from = 0, mul = 1, end = 90, skip = null, hit = null, oo = o;
   for (let i = 0; i < 3; i++) {
@@ -167,9 +169,22 @@ function shoot(e, w) {
   e.rp += w.kick * climb * lerp(1, .8, e.ads); if (ak && n > 4) e.ry += w.kick * .95 * Math.sin((n - 4) * .62) * (e.crouch ? .8 : 1); else e.ry += (rnd() - .5) * w.kick * .4;
   e.bloom = Math.min(w.maxBloom, e.bloom + w.bloom); e.shots++; e.shotAt = T; e.safeT = 0;
 }
-function shotFx(e, wn, b) {
+// Shotgun: pellets land separately, damage on each person is added up and dealt as one hit
+function blast(e, w) {
+  const o = eyeOf(e), cone = spreadOf(e, w), got = new Map(), ends = [];
+  for (let k = 0; k < w.pellets; k++) {
+    const s = k ? cone * Math.sqrt((k - rnd() * .8) / (w.pellets - 1)) : 0, an = k * 2.4 + rnd() * .9, d = G.dirOf(e.yaw + e.ry + Math.cos(an) * s, e.pitch + e.rp + Math.sin(an) * s), wall = P.ray(o, d, 60), h = nearest(e, o, d, wall ? wall.t : 60), end = h ? h.t : wall ? wall.t : 60, b = at(o, d, end); ends.push(b);
+    if (h) { const g = got.get(h.v) || { dmg: 0, head: 0, n: 0, b }; g.dmg += w[h.part] * G.falloff(w, end); g.n++; if (h.part === 'head') g.head++; got.set(h.v, g); } else if (wall) fx.impact(b, wall.n);
+  }
+  for (const [v, g] of got) { const dmg = Math.round(g.dmg); if (dmg > 0) strike(e, v, dmg, g.head * 2 > g.n ? 'head' : 'body', e.weapon, g.b); }
+  const b = ends[0]; shotFx(e, e.weapon, b, ends); pushS([e.id, WN.indexOf(e.weapon), r2(b.x), r2(b.y), r2(b.z)]);
+  e.rp += w.kick * lerp(1, .8, e.ads); e.ry += (rnd() - .5) * w.kick * .4; e.shots++; e.shotAt = T; e.safeT = 0;
+}
+function shotFx(e, wn, b, ends) {
   if (e === me) { vm.muzzle(tmp); vm.fire(false); } else if (e.model) { e.model.muzzle(tmp); e.model.fire(); } else return;
-  const a = { x: tmp.x, y: tmp.y, z: tmp.z }; fx.tracer(a, b); if (e !== me) fx.flash(a); Sfx.play(wn, e === me ? null : e); noises.push({ x: e.x, z: e.z, t: T, id: e.id });
+  const a = { x: tmp.x, y: tmp.y, z: tmp.z }; fx.tracer(a, b); if (W[wn] && W[wn].pellets) for (let k = 1; k < 7; k++) { // the other pellets: real ones for your own shots, a matching spray for others
+    if (ends) fx.tracer(a, ends[k]); else { const l = Math.min(12, Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z)), u = l / (Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z) || 1), j = () => (rnd() - .5) * l * .11; fx.tracer(a, { x: a.x + (b.x - a.x) * u + j(), y: a.y + (b.y - a.y) * u + j(), z: a.z + (b.z - a.z) * u + j() }); } }
+  if (e !== me) fx.flash(a); Sfx.play(wn, e === me ? null : e); noises.push({ x: e.x, z: e.z, t: T, id: e.id });
 }
 function stab(e, alt) {
   const w = W.knife, o = eyeOf(e); let r = null, bd = null;
@@ -294,9 +309,9 @@ function step(e, i, dt) {
   if (T - e.shotAt > hold) { const k = Math.exp(-dt * 9); e.rp *= k; e.ry *= k; }
   if (T - e.shotAt > hold * .85) e.bloom *= Math.exp(-dt * 8);
   if (!w.melee && T - e.shotAt > w.reset) e.shots = 0;
-  if (e.reloading) { e.relT -= dt; if (e.relT <= 0) { e.mag[e.weapon] = w.mag; e.reloading = false; if (e === me) Sfx.play(e.weapon === 'pistol' ? 'reloadPistolEnd' : 'reloadEnd', null); } }
+  if (e.reloading) { e.relT -= dt; if (e.relT <= 0) { e.mag[e.weapon] = w.mag; e.reloading = false; if (e === me) Sfx.play((RELOAD[e.weapon] || 'reload') + 'End', null); } }
   const dry = !w.melee && e.mag[e.weapon] <= 0, canRel = !w.melee && !e.reloading && !e.equipT && e.mag[e.weapon] < w.mag;
-  if (canRel && (i.reload || (dry && !i.fire))) { e.reloading = true; e.relT = w.reload; if (e === me) vm.reload(w.reload); Sfx.play(e.weapon === 'pistol' ? 'reloadPistol' : 'reload', e === me ? null : e, .7); }
+  if (canRel && (i.reload || (dry && !i.fire))) { e.reloading = true; e.relT = w.reload; if (e === me) vm.reload(w.reload); Sfx.play(RELOAD[e.weapon] || 'reload', e === me ? null : e, .7); }
   const press = (i.fire || (w.melee && i.alt)) && (w.auto || !e.trig || w.melee || e.bot);
   if (press && !stop && e.fireT <= 0 && !e.equipT && !e.reloading && e.dashT <= 0 && !e.cook) {
     if (w.melee) { const alt = !!i.alt && !i.fire; stab(e, alt); e.fireT = alt ? w.altGap : w.gap; }
@@ -416,7 +431,7 @@ addEventListener('mouseup', e => { if (playing && e.button > 2) e.preventDefault
 canvas.addEventListener('contextmenu', e => e.preventDefault());
 let wheelAt = 0; addEventListener('wheel', e => { if (!playing || !locked || !e.deltaY || performance.now() - wheelAt < 60) return; wheelAt = performance.now(); const c = e.deltaY > 0 ? 'WheelDown' : 'WheelUp'; if (actsOf(c).length) press(c); else { const L = [me.main, 'pistol', 'knife']; edge.weapon = L[(Math.max(0, L.indexOf(me.weapon)) + (e.deltaY > 0 ? 1 : 2)) % 3]; } }, { passive: true });
 addEventListener('keydown', e => {
-  if (storeOn) { if (!e.repeat) { if (e.code === 'Digit1') buy('ak'); else if (e.code === 'Digit2') buy('sniper'); else if (e.code === 'Escape' || e.code === set.binds.store) { e.preventDefault(); store(false); } } return; }
+  if (storeOn) { if (!e.repeat) { if (e.code === 'Digit1') buy('ak'); else if (e.code === 'Digit2') buy('sniper'); else if (e.code === 'Digit3') buy('shotgun'); else if (e.code === 'Escape' || e.code === set.binds.store) { e.preventDefault(); store(false); } } return; }
   if (!playing || typing() || !$('settings').hidden) return; if (free && e.code === 'Escape') { locked = false; pause(true); return; }
   if (e.code !== 'Escape' && !/^F\d/.test(e.code) && (locked || e.code === 'Tab' && $('pause').hidden)) e.preventDefault(); if (e.repeat) return; if (locked || set.binds.scores === e.code) press(e.code);
 });
@@ -569,7 +584,7 @@ bind('sens', 'sens'); bind('fov', 'fov'); bind('vol', 'vol', () => Sfx.volume(se
 // sounds: pick how guns sound on your side, and try every sound in the game
 { Sfx.gun = set.bang; const hear = () => { Sfx.init(); Sfx.volume(set.vol); }, shots = $('bangs'), mark = () => [...shots.children].forEach((b, i) => { b.classList.toggle('on', i === Sfx.gun); b.setAttribute('aria-pressed', i === Sfx.gun); });
   Sfx.guns.forEach((g, i) => { const b = document.createElement('button'), n = document.createElement('b'), p = document.createElement('span'); b.type = 'button'; n.textContent = (i + 1) + ' ' + g.name; p.textContent = g.about; b.append(n, p); b.onclick = () => { hear(); Sfx.gun = set.bang = i; save(); mark(); Sfx.warm(); [0, 200, 400].forEach(t => setTimeout(() => Sfx.play('ak', null), t)); }; shots.append(b); }); mark();
-  const TRY = { ak: 'AK', sniper: 'Sniper', pistol: 'Sidearm', knife: 'Club swing', knifeHit: 'Club hit', boom: 'Grenade', bounce: 'Grenade bounce', throw: 'Throw', step: 'Footstep', jump: 'Jump', land: 'Land', dash: 'Dash', reload: 'Reload', reloadPistol: 'Sidearm reload', reloadEnd: 'Reload done', empty: 'Empty', equip: 'Switch gun', hit: 'Body hit', headshot: 'Headshot', kill: 'Kill', hurt: 'You get hit', fah: 'You die', death: 'Someone dies', respawn: 'Respawn', zoneMine: 'Ring captured', count: 'Ring moves', win: 'Win', lose: 'Lose' };
+  const TRY = { ak: 'AK', sniper: 'Sniper', shotgun: 'Shotgun', reloadShotgun: 'Shotgun reload', pistol: 'Sidearm', knife: 'Club swing', knifeHit: 'Club hit', boom: 'Grenade', bounce: 'Grenade bounce', throw: 'Throw', step: 'Footstep', jump: 'Jump', land: 'Land', dash: 'Dash', reload: 'Reload', reloadPistol: 'Sidearm reload', reloadEnd: 'Reload done', empty: 'Empty', equip: 'Switch gun', hit: 'Body hit', headshot: 'Headshot', kill: 'Kill', hurt: 'You get hit', fah: 'You die', death: 'Someone dies', respawn: 'Respawn', zoneMine: 'Ring captured', count: 'Ring moves', win: 'Win', lose: 'Lose' };
   for (const k in TRY) { const b = document.createElement('button'); b.type = 'button'; b.textContent = TRY[k]; b.onclick = () => { hear(); Sfx.play(k, null); }; $('tries').append(b); } }
 bind('gfx', 'gfx', () => { resK = 1; size(); });
 for (const k of ['xType', 'xColor', 'xSize', 'xThick', 'xGap', 'xAlpha', 'xOut', 'xMove']) bind(k, k, recross);

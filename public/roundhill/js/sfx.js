@@ -72,6 +72,10 @@ const S = {
   ak: [1.2, 4, 1.15, 45, shot('ak')],
   sniper: [2.6, 3, 1.3, 75, shot('sniper'), t => { clack(t, .33, 1250, .3); t.hiss(.35, .03, 'bp', 1600, 900, 1.6, .16, .015); clack(t, .5, 1700, .34); }],
   pistol: [.75, 4, .95, 40, shot('pistol')],
+  // shotgun: one wide, heavy blast with a long tail; breaks open, two shells drop in, snaps shut
+  shotgun: [1.8, 4, 1.35, 55, t => { t.crack(0, 2.2, 2.4).hiss(0, .022, 'hp', 1700, 1000, .8, 1.8).hiss(0, .075, 'bp', 1050, 300, .7, 8).hiss(0, .12, 'lp', 1300, 210, .8, 8).thump(0, .11, 310, 80, 2.8, .03).thump(.03, .1, 190, 72, 1.8, .03).drive(4.2); for (let i = 0; i < 10; i++) t.hiss(.05 + R() * .16, .005, 'bp', rr(1600, 3600), 1300, 1.5, rr(.08, .22)); t.yard(1.5, 1.3); }],
+  reloadShotgun: [1.9, 3, .45, 22, t => { clack(t, .08, 820, 1); t.thump(.08, .025, 220, 120, .6, .012).hiss(.12, .06, 'bp', 700, 420, 1.2, .5, .02); for (const a of [.24, .3]) t.hit(a, rr(2300, 2700), .03, .3, METAL); for (const a of [.72, 1.12]) { t.hiss(a - .05, .035, 'bp', 900, 1500, 1.4, .4, .02); t.hit(a, 520, .022, .8, WOOD).thump(a, .016, 240, 150, .5, .01); clack(t, a + .02, 1500, .35); } }],
+  reloadShotgunEnd: [.5, 3, .5, 24, t => { clack(t, 0, 760, 1.2); t.thump(0, .035, 210, 95, 1, .014).hit(.004, 1180, .035, .5, METAL).yard(.2); }],
   // club: a breathy "huss" on every swing: soft h, open u, then the hiss
   knife: [.42, 4, .55, 24, t => { t.hiss(0, .03, 'bp', 1500, 1100, .8, 1, .035).hiss(.03, .055, 'bp', 620, 540, 3, 6, .03).hiss(.03, .055, 'bp', 1150, 1050, 3, 3.2, .03).hiss(.12, .045, 'bp', 5000, 5800, 1.6, .75, .04).hiss(.13, .04, 'hp', 5200, 5200, .8, .08, .04); }],
   knifeHit: [.4, 4, .8, 30, t => { t.thump(0, .03, 260, 120, 1, .012).hit(0, 335, .035, 1.4, WOOD).hiss(0, .014, 'bp', 1500, 700, .9, 4).drive(1.8).yard(.25); }],
@@ -168,7 +172,7 @@ const queue = Object.keys(S); if (typeof document !== 'undefined') (function nex
 
 G.Sfx = {
   // which of the five gun characters this player hears
-  guns: GUNS.map(([name, about]) => ({ name, about })), get gun() { return gun; }, set gun(g) { gun = clamp(g | 0, 0, GUNS.length - 1); }, warm() { ['ak', 'pistol', 'sniper'].forEach(n => ctx ? take(n) : render(n)); },
+  guns: GUNS.map(([name, about]) => ({ name, about })), get gun() { return gun; }, set gun(g) { gun = clamp(g | 0, 0, GUNS.length - 1); }, warm() { ['ak', 'pistol', 'sniper', 'shotgun'].forEach(n => ctx ? take(n) : render(n)); },
   files: FILES, loaded: () => Object.keys(rec).filter(k => rec[k].length),
   init, play, render, names: Object.keys(S), specs: S,
   volume(v) { vol = clamp(+v || 0, 0, 1); if (ctx) master.gain.setTargetAtTime(vol, ctx.currentTime, .02); },

@@ -65,8 +65,8 @@ class Build {
 const cache = {}, memo = (k, f) => cache[k] || (cache[k] = f());
 
 // ---- weapons: barrel along -Z, origin at the top of the pistol grip ----
-const TIP = { sniper: [0, 0.047, -0.86], ak: [0, 0.047, -0.69], pistol: [0, 0.052, -0.17], knife: [0, 0, -0.42] };
-const SIGHT = { sniper: 0.125, ak: 0.122, pistol: 0.088 };
+const TIP = { shotgun: [0, 0.052, -0.6], sniper: [0, 0.047, -0.86], ak: [0, 0.047, -0.69], pistol: [0, 0.052, -0.17], knife: [0, 0, -0.42] };
+const SIGHT = { shotgun: 0.098, sniper: 0.125, ak: 0.122, pistol: 0.088 };
 const parts = {
   ak() {
     const m = new Build(), mag = new Build(), bolt = new Build(), s = SIGHT.ak;
@@ -89,6 +89,18 @@ const parts = {
     bolt.box(0.04, 0.012, 0.016, C.edge, 0.036, 0.05, -0.02);
     return { main: m, mag, bolt };
   },
+  shotgun() {
+    const m = new Build(), mag = new Build(), bolt = new Build(), s = SIGHT.shotgun;
+    m.box(0.052, 0.072, 0.16, C.steel, 0, 0.036, -0.03);            // action
+    m.box(0.042, 0.075, 0.27, C.wood, 0, 0.004, 0.18, 0.16);        // stock
+    for (const x of [-0.0145, 0.0145]) m.box(0.026, 0.03, 0.46, C.dark, x, 0.052, -0.34); // two barrels
+    m.box(0.05, 0.034, 0.2, C.wood, 0, 0.02, -0.24);                // fore-end
+    m.box(0.032, 0.09, 0.042, C.wood, 0, -0.035, 0.05, -0.3);       // grip
+    m.box(0.008, s - 0.067, 0.01, C.edge, 0, (s + 0.067) / 2, -0.55); // bead
+    for (const x of [-0.0145, 0.0145]) mag.box(0.018, 0.018, 0.05, C.grip, x, 0.05, -0.09); // shells
+    bolt.box(0.014, 0.012, 0.045, C.edge, 0, 0.078, 0.02);
+    return { main: m, mag, bolt };
+  },
   pistol() {
     const m = new Build(), mag = new Build(), bolt = new Build(), s = SIGHT.pistol;
     m.box(0.032, 0.12, 0.05, C.poly, 0, -0.03, 0.028, -0.2);
@@ -108,7 +120,7 @@ const vmGeo = w => memo('vm' + w, () => { const p = parts[w](), o = {}; for (con
 
 // ---- character: a cylinder with a small ball for a head, weapon floating at its right side ----
 const BY = 0.59, BR = 0.36, BH = 1.02, HY = 1.27, HR = 0.18, PIV = 1.0;   // body and head centres + radii (hit shapes: P.rayBody), weapon pivot
-const hold = { sniper: [0.42, 0.0, -0.36], ak: [0.42, 0.0, -0.42], pistol: [0.42, 0.02, -0.42], knife: [0.44, 0.0, -0.4] }, GS = 1.12;
+const hold = { shotgun: [0.42, 0.0, -0.36], sniper: [0.42, 0.0, -0.36], ak: [0.42, 0.0, -0.42], pistol: [0.42, 0.02, -0.42], knife: [0.44, 0.0, -0.4] }, GS = 1.12;
 const gunGeo = w => memo('gun' + w, () => {
   const b = new Build(), p = parts[w](), m = new T.Matrix4().compose(V(...hold[w]), new T.Quaternion().setFromEuler(new T.Euler(w === 'knife' ? 0.45 : 0, 0, 0)), V(GS, GS, GS));
   for (const q in p) b.join(p[q], m); return b.geo();
@@ -123,7 +135,7 @@ function makeCharacter(color) {
   const mk = (geo, m, y, par = root) => { const o = new T.Mesh(geo, m); o.position.y = y; o.castShadow = o.receiveShadow = true; par.add(o); return o; };
   group.add(root);
   const body = mk(g.body, bodyMat, BY), head = mk(g.head, bodyMat, HY), arms = new T.Group(); arms.position.y = PIV; root.add(arms);
-  const guns = {}; for (const w of ['ak', 'pistol', 'knife', 'sniper']) { guns[w] = mk(gunGeo(w), gunMat, 0, arms); guns[w].visible = w === 'ak'; }
+  const guns = {}; for (const w of ['ak', 'pistol', 'knife', 'sniper', 'shotgun']) { guns[w] = mk(gunGeo(w), gunMat, 0, arms); guns[w].visible = w === 'ak'; }
   let cur = 'ak', cr = 0, kick = 0, mel = 0, rel = 0, dash = 0, dead = -1, t = Math.random() * 9, drop = 0, was = true;
   const lean = V(0, 0, 0), tmp = V(0, 0, 0), fall = [body, head, arms].map((o, i) => ({ o, v: V(0, 0, 0), r: [BH / 2, HR, 0.06][i] }));
   function reset() {
@@ -177,15 +189,15 @@ const spriteMat = extra => {
 };
 
 // ---- first person ----
-const HIP = { sniper: { p: [0.2, -0.21, -0.46], r: [0.02, 0.07, 0.03] }, ak: { p: [0.195, -0.205, -0.48], r: [0.02, 0.07, 0.03] }, pistol: { p: [0.135, -0.13, -0.38], r: [0.03, 0.09, 0.02] }, knife: { p: [0.2, -0.17, -0.38], r: [0.75, 0.5, -1.15] } };
-const ADS = { sniper: -0.34, ak: -0.31, pistol: -0.44 };
+const HIP = { shotgun: { p: [0.195, -0.2, -0.44], r: [0.02, 0.07, 0.03] }, sniper: { p: [0.2, -0.21, -0.46], r: [0.02, 0.07, 0.03] }, ak: { p: [0.195, -0.205, -0.48], r: [0.02, 0.07, 0.03] }, pistol: { p: [0.135, -0.13, -0.38], r: [0.03, 0.09, 0.02] }, knife: { p: [0.2, -0.17, -0.38], r: [0.75, 0.5, -1.15] } };
+const ADS = { shotgun: -0.34, sniper: -0.34, ak: -0.31, pistol: -0.44 };
 function makeViewmodel(camera) {
   const group = new T.Group(); camera.add(group);
   const O = {}, starMat = new T.MeshBasicMaterial({ map: softTex(), color: 0xffdfae, transparent: true, fog: false, depthWrite: false, blending: T.AdditiveBlending });
   // The gun is drawn after everything else with a fresh depth buffer, so it never pokes into walls.
   const wipe = new T.Mesh(new T.BufferGeometry().setAttribute('position', new T.Float32BufferAttribute([0, 0, 0, 0, 0, 0, 0, 0, 0], 3)), new T.MeshBasicMaterial({ transparent: true, colorWrite: false, depthWrite: false, depthTest: false }));
   wipe.frustumCulled = false; wipe.renderOrder = 9000; wipe.onBeforeRender = r => { r.state.buffers.depth.setMask(true); r.clearDepth(); }; group.add(wipe);
-  for (const w of ['ak', 'pistol', 'knife', 'sniper']) {
+  for (const w of ['ak', 'pistol', 'knife', 'sniper', 'shotgun']) {
     const o = O[w] = { g: new T.Group() }, geo = vmGeo(w); group.add(o.g); o.g.visible = false;
     for (const k in geo) { const m = o[k] = new T.Mesh(geo[k], viewMat); m.frustumCulled = false; m.renderOrder = 9001; o.g.add(m); }
     o.tip = new T.Object3D(); o.tip.position.set(...TIP[w]); o.g.add(o.tip);
@@ -199,7 +211,7 @@ function makeViewmodel(camera) {
     fire(a) {
       if (!cur) return; rt = -1; if (cur === 'knife') { sl = 0; alt = !!a; return; }
       kz = Math.min(1.4, kz + 1); kr = Math.min(1.4, kr + 1); side = (Math.random() - 0.5) * 2; slide = 1; flash = 0.045;
-      const s = O[cur].star; s.rotation.z = Math.random() * 6; s.scale.setScalar((cur === 'ak' ? 0.1 : 0.075) * (0.8 + Math.random() * 0.45));
+      const s = O[cur].star; s.rotation.z = Math.random() * 6; s.scale.setScalar((cur === 'shotgun' ? 0.17 : cur === 'ak' ? 0.1 : 0.075) * (0.8 + Math.random() * 0.45));
     },
     reload(sec) { if (cur && cur !== 'knife') { rt = 0; rd = sec || 2; } },
     dash() { da = 1; },
@@ -216,7 +228,7 @@ function makeViewmodel(camera) {
       px += (bx - sx * 0.022) * steady; py += (by + sy * 0.018 + air * 0.022 - dip * 0.03) * steady - dd * 0.05; pz += dd * 0.06;
       rx += (sy * 0.05 + air * 0.05 - dip * 0.07) * steady; ry += sx * 0.07 * steady; rz += (-sx * 0.09 + bx * 2.5) * steady + dd * 0.28;
       // recoil
-      const big = cur === 'ak' ? 1 : 1.25; pz += kz * 0.035 * big * lerp(1, 0.6, ads); rx += kr * 0.055 * big * lerp(1, 0.12, ads); ry += side * kr * 0.012 * steady; rz += side * kr * 0.02 * steady;
+      const big = cur === 'ak' ? 1 : cur === 'shotgun' ? 1.8 : 1.25; pz += kz * 0.035 * big * lerp(1, 0.6, ads); rx += kr * 0.055 * big * lerp(1, 0.12, ads); ry += side * kr * 0.012 * steady; rz += side * kr * 0.02 * steady;
       // draw
       py -= (1 - up) * 0.3; rx -= (1 - up) * 0.9; rz += (1 - up) * 0.4;
       if (o.star) { o.star.visible = flash > 0; o.bolt.position.z = slide * (cur === 'ak' ? 0.075 : 0.034); } flash -= dt;
