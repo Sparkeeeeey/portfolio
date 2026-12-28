@@ -11,8 +11,9 @@ const CAP = 12, HP = 100, SH = 50, DASH_CD = 9, DASHES = 2, REST = 8, REGEN = 3,
   MOST = 14, SKILL = { off: 0, easy: .2, normal: .48, hard: .8 }, HOP_STEP = .8, HOP_MAX = 7.2, SUPER = 15.6, SQUASH = .15, LEAP_CD = 3, TEAM = 20.4;
 
 /* ---------- settings ---------- */
-const set = { name: '', sens: 0.45, fov: 103, vol: 0.7, gfx: 'low', bots: 'normal', gun: 'ak', bang: 4, mode: 'ffa', xType: 'cross', xColor: '#7dffb2', xSize: 7, xThick: 2, xGap: 3, xAlpha: 1, xOutW: 1, xOutC: '#000000', xMove: 'on', xDot: 'off', xDotSize: 3, xTall: 0, xRot: 0, xOuter: 'off', xOuterL: 4, xOuterG: 8, xHit: 'on', xHitC: '#ffffff', xHitS: 1, xAds: 4, xAdsC: '#ff4b2b', binds: {} };
+const set = { name: '', sens: 0.45, fov: 103, vol: 0.7, gfx: 'low', bots: 'normal', gun: 'ak', skin: 1, bang: 4, mode: 'ffa', xType: 'cross', xColor: '#7dffb2', xSize: 7, xThick: 2, xGap: 3, xAlpha: 1, xOutW: 1, xOutC: '#000000', xMove: 'on', xDot: 'off', xDotSize: 3, xTall: 0, xRot: 0, xOuter: 'off', xOuterL: 4, xOuterG: 8, xHit: 'on', xHitC: '#ffffff', xHitS: 1, xAds: 4, xAdsC: '#ff4b2b', binds: {} };
 try { Object.assign(set, JSON.parse(localStorage.getItem('roundhill') || '{}')); } catch {}
+if (!(set.skin >= 0 && set.skin < Art.SKINS.length)) set.skin = 1; set.skin |= 0;
 // crosshairs saved by older versions
 if (/-dot$/.test(set.xType)) { set.xType = set.xType.slice(0, -4); set.xDot = 'on'; set.xDotSize = set.xThick + 1; } if (set.xType === 'dot') { set.xType = 'none'; set.xDot = 'on'; set.xDotSize = set.xThick + 1; } if (set.xOut === 'off') set.xOutW = 0; delete set.xOut;
 // action: [label, default key]. Mouse buttons are Mouse0-4; the wheel is WheelUp / WheelDown.
@@ -29,7 +30,7 @@ if (!set.name) set.name = ['Roundboy', 'Orb Gary', 'Marble', 'Cueball', 'Boulder
 const renderer = new THREE.WebGLRenderer({ canvas: $('view'), antialias: set.gfx === 'high', alpha: false, powerPreference: 'high-performance' });
 renderer.outputEncoding = THREE.sRGBEncoding; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.shadowMap.autoUpdate = false;
 const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(70, 1, 0.03, 300); cam.rotation.order = 'YXZ'; scene.add(cam);
-const world3 = MAP.build(scene), fx = Art.makeFx(scene), vm = Art.makeViewmodel(cam);
+const world3 = MAP.build(scene), fx = Art.makeFx(scene), vm = Art.makeViewmodel(cam); vm.skin(set.skin);
 const ring = new THREE.Group(); {
   const m = new THREE.MeshBasicMaterial({ color: '#fff', transparent: true, opacity: .32, side: THREE.DoubleSide, depthWrite: false }), wall = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, .55, 48, 1, true), m);
   wall.position.y = .28; const disc = new THREE.Mesh(new THREE.RingGeometry(.9, 1, 48), new THREE.MeshBasicMaterial({ color: '#fff', transparent: true, opacity: .8, depthWrite: false }));
@@ -38,8 +39,17 @@ const ring = new THREE.Group(); {
 const baseFov = () => { const h = set.fov * Math.PI / 180; return 2 * Math.atan(Math.tan(h / 2) / (16 / 9)) * 180 / Math.PI; };
 let resK = 1, slowN = 0, frN = 0, frSum = 0, shN = 0;
 // If frames keep running late, lower the drawing resolution a step instead of stuttering.
-function pace(dt) { if (dt > .09 || document.hidden) return; frSum += dt; if (++frN < 60) return; const avg = frSum / frN; txt('fps', Math.round(1 / avg) + ' FPS'); frN = frSum = 0; slowN = avg > .0195 ? slowN + 1 : 0; if (slowN >= 2 && resK > (set.gfx === 'high' ? .55 : .75)) { resK *= .85; slowN = 0; renderer.setPixelRatio(Math.min(devicePixelRatio || 1, set.gfx === 'high' ? 1.25 : .85) * resK); } }
-let lastQ = ''; function size() { if (lastQ !== set.gfx) { lastQ = set.gfx; world3.quality(set.gfx === 'low'); fx.quality(set.gfx === 'low'); document.documentElement.classList.toggle('low', set.gfx === 'low'); } const w = innerWidth, h = innerHeight; renderer.setPixelRatio(Math.min(devicePixelRatio || 1, set.gfx === 'high' ? 1.25 : .85) * resK); renderer.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); renderer.shadowMap.enabled = set.gfx === 'high'; scene.traverse(o => { if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => m.needsUpdate = true); }); }
+// Keeps 60 frames a second: when frames run late the picture gets a little less sharp, step by step, and sharper again once there is room.
+// If less sharpness does not help, the screen or something else is the limit, so it goes back.
+let calmN = 0, calmNeed = 24, tried = [], stuck = 0;
+const ratio = () => Math.min(devicePixelRatio || 1, set.gfx === 'high' ? 1.25 : .85) * resK;
+function pace(dt) {
+  if (dt > .09 || document.hidden) { frN = frSum = 0; return; } frSum += dt; if (++frN < 45) return; const avg = frSum / frN; txt('fps', Math.round(1 / avg) + ' FPS'); frN = frSum = 0;
+  if (stuck > 0) { stuck--; return; } const late = avg > .0182; slowN = late ? slowN + 1 : 0; calmN = late ? 0 : calmN + 1;
+  if (slowN >= 2 && resK > .55) { tried.push(avg); if (tried.length >= 3 && tried[tried.length - 3] < avg * 1.06) { resK = Math.min(1, resK / .7225); tried = []; stuck = 40; } else { resK = Math.max(.55, resK * .85); calmNeed = Math.min(400, calmNeed * 1.6); } slowN = 0; renderer.setPixelRatio(ratio()); }
+  else if (calmN >= calmNeed && resK < 1) { resK = Math.min(1, resK * 1.08); calmN = 0; tried = []; renderer.setPixelRatio(ratio()); }
+}
+let lastQ = ''; function size() { if (lastQ !== set.gfx) { lastQ = set.gfx; world3.quality(set.gfx === 'low'); fx.quality(set.gfx === 'low'); document.documentElement.classList.toggle('low', set.gfx === 'low'); } const w = innerWidth, h = innerHeight; renderer.setPixelRatio(ratio()); renderer.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); renderer.shadowMap.enabled = set.gfx === 'high'; scene.traverse(o => { if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => m.needsUpdate = true); }); }
 addEventListener('resize', size);
 
 /* ---------- entities ---------- */
@@ -52,7 +62,7 @@ function mk(id, o = {}) {
 function drop(e) { if (e.tag) { e.tag.material.map.dispose(); e.tag.material.dispose(); e.tag = null; } if (e.bar) { scene.remove(e.bar); e.bar = null; } if (e.model) { scene.remove(e.model.group); e.model.dispose(); e.model = null; } ents.delete(e.id); }
 const css = e => e === me || (match.mode === 'koth' && me && e.team === me.team) ? BLUE : RED;
 const foe = (a, b) => a !== b && (match.mode === 'ffa' || a.team !== b.team);
-function dress(e) { const c = css(e); if (e.model && e.tint === c) return; if (e.model) { scene.remove(e.model.group); e.model.dispose(); } e.model = Art.makeCharacter(c); e.tint = c; e.model.group.traverse(o => { if (o.isMesh) o.castShadow = true; }); scene.add(e.model.group); e.model.group.visible = false; }
+function dress(e) { const c = css(e); if (e.model && e.tint === c + (e.skin | 0)) return; if (e.model) { scene.remove(e.model.group); e.model.dispose(); } e.model = Art.makeCharacter(c, e.skin | 0); e.tint = c + (e.skin | 0); e.model.group.traverse(o => { if (o.isMesh) o.castShadow = true; }); scene.add(e.model.group); e.model.group.visible = false; }
 function spawn(e) {
   let best = null, bs = -1e9;
   for (const s of MAP.spawns) {
@@ -88,7 +98,7 @@ function hostTick(dt) {
   else if (bots.length < want) {
     let i = 0; while (ents.has('b' + i)) i++;
     const used = new Set(bots.map(b => b.ni)); let ni = 0; do ni = rnd() * Bots.names.length | 0; while (used.has(ni));
-    spawn(mk('b' + i, { bot: true, mine: true, ni, name: Bots.names[ni], color: i + 1, team: nb[0] === nb[1] ? i % 2 : 1 - more, brain: Bots.newBrain(clamp(SKILL[match.bl] + (rnd() - .5) * .2, 0, 1)) }));
+    spawn(mk('b' + i, { bot: true, mine: true, skin: 1 + ni % 4, ni, name: Bots.names[ni], color: i + 1, team: nb[0] === nb[1] ? i % 2 : 1 - more, brain: Bots.newBrain(clamp(SKILL[match.bl] + (rnd() - .5) * .2, 0, 1)) }));
   } else if (match.mode === 'koth' && nb[more] - nb[1 - more] > 1) { const b = bots.find(b => b.team === more); b.team = 1 - more; spawn(b); }
   if (match.ph === 'play' && ents.size < 2) return; // alone: the clock and scoring wait for someone to join
   match.left -= dt;
@@ -184,7 +194,7 @@ function blast(e, w) {
 }
 function shotFx(e, wn, b, ends) {
   if (e === me) { vm.muzzle(tmp); vm.fire(false); } else if (e.model) { e.model.muzzle(tmp); e.model.fire(); } else return;
-  const a = { x: tmp.x, y: tmp.y, z: tmp.z }; const tint = e === me ? 0xffd04d : foe(me, e) ? 0xff5a3c : 0x5ab4ff; fx.tracer(a, b, tint, wn === 'sniper' ? 'heavy' : W[wn] && W[wn].pellets ? 'thin' : ''); if (W[wn] && W[wn].pellets) for (let k = 1; k < 7; k++) { // the other pellets: real ones for your own shots, a matching spray for others
+  const a = { x: tmp.x, y: tmp.y, z: tmp.z }; const tint = e === me ? 0xffd04d : foe(me, e) ? 0xff5a3c : 0x5ab4ff; if (e.skin && (wn === 'ak' || wn === 'pistol')) fx.bolt(a, b, tint); else fx.tracer(a, b, tint, wn === 'sniper' ? 'heavy' : W[wn] && W[wn].pellets ? 'thin' : ''); if (W[wn] && W[wn].pellets) for (let k = 1; k < 7; k++) { // the other pellets: real ones for your own shots, a matching spray for others
     if (ends) fx.tracer(a, ends[k], tint, 'thin'); else { const l = Math.min(12, Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z)), u = l / (Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z) || 1), j = () => (rnd() - .5) * l * .11; fx.tracer(a, { x: a.x + (b.x - a.x) * u + j(), y: a.y + (b.y - a.y) * u + j(), z: a.z + (b.z - a.z) * u + j() }, tint, 'thin'); } }
   if (e !== me) fx.flash(a); Sfx.play(wn, e === me ? null : e); noises.push({ x: e.x, z: e.z, t: T, id: e.id });
 }
@@ -422,10 +432,11 @@ function sync(dt) {
   for (const p of others) {
     const q = p.presence; if (!q.a || q.idle) continue; live.add(p.peer); let e = ents.get(p.peer);
     if (!e) e = mk(p.peer);
+    e.skin = clamp(num(q.k) | 0, 0, Art.SKINS.length - 1);
     e.name = String(q.n || 'Player').slice(0, 14); const c = num(q.c) | 0; e.color = Math.abs(c) % COLORS.length;
     const got = p.q ? p.q.splice(0) : []; for (const g of got) { g.t = when(p.peer, g.w, g.at); dec(e, g.a, g.t, p.peer); }
     if (p === hp && !host) { takeMatch(q.m);
-      for (const b of Array.isArray(q.b) ? q.b.slice(0, 10) : []) { if (!Array.isArray(b) || !/^b\d+$/.test(b[0])) continue; live.add(b[0]); const x = ents.get(b[0]) || mk(b[0], { bot: true }); x.ni = Math.abs(b[1] | 0) % Bots.names.length; x.name = Bots.names[x.ni]; x.color = Math.abs(b[2] | 0); for (const g of got) { const y = Array.isArray(g.b) && g.b.find(v => Array.isArray(v) && v[0] === b[0]); if (y) dec(x, y.slice(3), g.t, p.peer); } } }
+      for (const b of Array.isArray(q.b) ? q.b.slice(0, 10) : []) { if (!Array.isArray(b) || !/^b\d+$/.test(b[0])) continue; live.add(b[0]); const x = ents.get(b[0]) || mk(b[0], { bot: true }); x.ni = Math.abs(b[1] | 0) % Bots.names.length; x.name = Bots.names[x.ni]; x.skin = 1 + x.ni % 4; x.color = Math.abs(b[2] | 0); for (const g of got) { const y = Array.isArray(g.b) && g.b.find(v => Array.isArray(v) && v[0] === b[0]); if (y) dec(x, y.slice(3), g.t, p.peer); } } }
     hear(p.peer, q);
   }
   for (const e of [...ents.values()]) if (!live.has(e.id) && !(e.bot && (host || !hp))) drop(e);
@@ -435,7 +446,7 @@ function sync(dt) {
     if (n[me.team] - n[1 - me.team] > 1 && others.every(p => { const e = ents.get(p.peer); return !e || e.team !== me.team || num(p.presence.j) < joinT || (num(p.presence.j) === joinT && p.peer < pid); })) { me.team = 1 - me.team; spawn(me); say('Teams evened up', 'You switched sides. Your team is still blue.', 3); }
   }
   acc += dt; if (acc > .045) { acc = 0;
-    const o = { n: set.name, c: me.color, j: joinT, a: enc(me), s: evS.slice(), h: evH.slice(), idle: null };
+    const o = { n: set.name, k: set.skin, c: me.color, j: joinT, a: enc(me), s: evS.slice(), h: evH.slice(), idle: null };
     if (host) { o.m = { id: match.id, mode: match.mode, left: r2(match.left), ph: match.ph, z: match.z, zt: r2(match.zt), sc: match.sc.map(r2), own: match.own, pk: match.pk, bl: match.bl }; o.b = [...ents.values()].filter(e => e.bot).map(e => [e.id, e.ni, e.color, ...enc(e)]); }
     Net.send(o); }
 }
@@ -483,8 +494,14 @@ function input() {
 let storeOn = false;
 function store(on) {
   if (!playing) return; storeOn = on; $('store').hidden = !on; for (const k in keys) keys[k] = false;
-  if (on) { pause(false); document.querySelectorAll('#store [data-gun]').forEach(b => { const own = b.dataset.gun === me.main; b.classList.toggle('own', own); b.querySelector('em').textContent = own ? 'In use' : 'Free'; }); if (document.pointerLockElement) document.exitPointerLock(); locked = false; }
+  if (on) { rack(); pause(false); document.querySelectorAll('#store [data-gun]').forEach(b => { const own = b.dataset.gun === me.main; b.classList.toggle('own', own); b.querySelector('em').textContent = own ? 'In use' : 'Free'; }); if (document.pointerLockElement) document.exitPointerLock(); locked = false; }
   else lock();
+}
+// one skin for everything you carry; everybody sees it
+function wear(k) { set.skin = k; save(); vm.skin(k); if (me) me.skin = k; rack(); }
+function rack() {
+  document.querySelectorAll('#store [data-gun]').forEach(b => { const o = b.querySelector('svg,canvas'), c = Art.picture(renderer, b.dataset.gun, set.skin), n = document.createElement('canvas'); n.width = c.width; n.height = c.height; n.getContext('2d').drawImage(c, 0, 0); n.setAttribute('aria-hidden', 'true'); o.replaceWith(n); });
+  $('skins').replaceChildren(...Art.SKINS.map((s, k) => { const b = document.createElement('button'), c = Art.picture(renderer, me ? me.main : set.gun, k), n = document.createElement('canvas'), t = document.createElement('b'), a = document.createElement('span'); b.type = 'button'; n.width = c.width; n.height = c.height; n.getContext('2d').drawImage(c, 0, 0); t.textContent = s.name; a.textContent = s.about; b.append(n, t, a); b.classList.toggle('own', k === set.skin); b.setAttribute('aria-pressed', k === set.skin); b.onclick = () => wear(k); return b; }));
 }
 function buy(g) {
   if (!MAIN.includes(g)) return; const held = MAIN.includes(me.weapon); set.gun = g; save();
@@ -573,14 +590,14 @@ function hud(dt) {
 // Death camera: your own body where it fell, and the clearest high viewpoint around it
 let fallen = null, ghost = null, ghostC = -1;
 function deathCam() {
-  if (!ghost || ghostC !== me.color) { if (ghost) scene.remove(ghost.group); ghost = Art.makeCharacter('#3d8bff'); ghostC = me.color; scene.add(ghost.group); }
+  if (!ghost || ghostC !== me.color + '/' + set.skin) { if (ghost) scene.remove(ghost.group); ghost = Art.makeCharacter('#3d8bff', set.skin); ghostC = me.color + '/' + set.skin; scene.add(ghost.group); }
   const c = { x: me.x, y: me.y + .7, z: me.z }; let best = null, bs = -1;
   for (const el of [1.15, .9, .65, 1.45]) for (let i = 0; i < 12; i++) { const a = look.yaw + Math.PI + i * Math.PI / 6 * (i % 2 ? 1 : -1), d = { x: -Math.sin(a) * Math.cos(el), y: Math.sin(el), z: -Math.cos(a) * Math.cos(el) }, h = P.ray(c, d, 8.5), l = (h ? h.t - .35 : 8.5), s = Math.min(l, 8) + (el === 1.15 ? .6 : 0) - i * .04; if (l > .6 && s > bs) { bs = s; best = { x: c.x + d.x * l, y: c.y + d.y * l, z: c.z + d.z * l }; } }
   best = best || { x: c.x, y: c.y + .8, z: c.z + .01 }; const m = new THREE.Matrix4().lookAt(new THREE.Vector3(best.x, best.y, best.z), new THREE.Vector3(c.x, c.y - .4, c.z), new THREE.Vector3(0, 1, 0));
   fallen = { t: 0, p0: cam.position.clone(), q0: cam.quaternion.clone(), p1: new THREE.Vector3(best.x, best.y, best.z), q1: new THREE.Quaternion().setFromRotationMatrix(m) };
   ghost.reset(); ghost.group.visible = true; ghost.group.position.set(me.x, me.y, me.z); ghost.group.rotation.y = look.yaw; ghost.update(.001, { vx: 0, vz: 0, yaw: look.yaw, pitch: 0, crouch: me.crouch, ground: true, weapon: me.weapon }); ghost.group.updateMatrixWorld(true); ghost.die(G.dirOf(look.yaw + Math.PI, 0)); me.ads = 0;
 }
-let last = now(), startT = 0, bob = 0, camY = 0, zTick = 0, lastZ = -1, lastOwn = -1, menuA = 0, hero = null;
+let last = now(), startT = 0, bob = 0, camY = 0, zTick = 0, lastZ = -1, lastOwn = -1, menuA = 0, hero = null, heroK = 0;
 function frame() {
   requestAnimationFrame(frame); const t = now(); let dt = Math.min(.1, t - last); last = t; if (G.paused) return; pace(dt); tick(dt); if (set.gfx === 'high' && shN++ % 2 === 0) renderer.shadowMap.needsUpdate = true; renderer.render(scene, cam);
 }
@@ -617,7 +634,7 @@ function tick(dt) {
 }
 function menuCam(dt) {
   menuA += dt * .06; const z = MAP.zones[0], yw = .5 + Math.sin(menuA) * .5; vm.group.visible = false; ring.visible = false;
-  if (!hero) { hero = Art.makeCharacter(BLUE); scene.add(hero.group); }
+  if (hero && heroK !== set.skin) { scene.remove(hero.group); hero = null; } if (!hero) { hero = Art.makeCharacter(BLUE, heroK = set.skin); scene.add(hero.group); }
   hero.group.visible = true; hero.group.position.set(z.x, z.y, z.z); hero.group.rotation.y = yw + Math.PI - .35; hero.update(dt, { vx: 0, vz: 0, yaw: hero.group.rotation.y, pitch: 0, crouch: false, ground: true, weapon: 'ak' });
   const wide = innerWidth > 820; cam.position.set(z.x + Math.sin(yw + Math.PI) * -3.1, z.y + 1.35, z.z + Math.cos(yw + Math.PI) * -3.1); cam.rotation.set(-.04, yw + (wide ? .38 : 0), 0); if (cam.fov !== 55) { cam.fov = 55; cam.updateProjectionMatrix(); }
 }
@@ -636,7 +653,7 @@ async function start() {
   for (const e of [...ents.values()]) drop(e); seen.clear(); evS = []; evH = []; host = false; hostGone = 0; joinT = Date.now(); taken.clear(); Object.assign(match, { id: 0, pk: [], bl: set.bots in SKILL ? set.bots : 'normal', mode: lobbyMode(), sc: [0, 0], ph: 'play', own: -1, z: 0, left: 0 }); lastZ = -1; T = 0; startT = 0;
   const c = [0, 0], cols = new Set(); for (const p of Net.peers()) if (!p.sameTab && p.presence.a) { c[p.presence.a[12] ? 1 : 0]++; cols.add(p.presence.c); }
   let col = 0; while (cols.has(col) && col < 7) col++;
-  me = mk('me', { mine: true, main: MAIN.includes(set.gun) ? set.gun : 'ak', name: set.name, color: col, team: c[0] > c[1] ? 1 : 0 }); if (hero) hero.group.visible = false;
+  me = mk('me', { mine: true, skin: set.skin, main: MAIN.includes(set.gun) ? set.gun : 'ak', name: set.name, color: col, team: c[0] > c[1] ? 1 : 0 }); if (hero) hero.group.visible = false;
   storeOn = false; $('store').hidden = true; labels();
   playing = true; spawn(me); camY = me.y; document.body.className = 'in'; b.disabled = false; b.textContent = 'Play'; pause(!locked); say(RULES[match.mode].name, match.mode === 'ffa' ? '5 minutes. Most kills wins.' : 'Your team is blue, enemies are red. Hold the ring.', 3.5);
 }
@@ -690,5 +707,7 @@ setInterval(linkStatus, 1000);
 Bots.nav(); size(); menuCam(0); { // draw everything once now, so nothing has to load mid-fight
   const hid = []; scene.traverse(o => { if (!o.visible) { hid.push(o); o.visible = true; } }); renderer.shadowMap.needsUpdate = true; renderer.render(scene, cam); hid.forEach(o => o.visible = false); }
 $('load').remove(); requestAnimationFrame(frame);
+// Build every skin while the menu is up, one gun at a time, so nobody joining or changing skin causes a hitch
+{ const L = []; for (const k of Art.SKINS.keys()) for (const w of WN) L.push([w, k]); L.sort((a, b) => (b[1] === set.skin) - (a[1] === set.skin)); (function next() { const n = L.shift(); if (!n) return; if (!playing) { Art.picture(renderer, n[0], n[1]); setTimeout(next, 40); } else { L.unshift(n); setTimeout(next, 1500); } })(); }
 G.dbg = { hurtMe: () => damage(me, 999, me.id, 'body', 'nade'), ents, match, tick, step, start, set, look, keys, edge, cam, renderer, scene, get me() { return me; }, get host() { return host; }, lockOn() { locked = true; pause(false); }, input };
 }

@@ -345,6 +345,7 @@ function build(scene) {
   // Low: every surface keeps its texture (cheap), but the ground is plain and there are no tufts, contact shading, clouds or far trees
   const gone = root.children.filter(o => o.name === 'map-ao' || o === tufts || o === sky), far = root.children.filter(o => o.isInstancedMesh && o !== tufts && o.count === belt.length)[0];
   return { group: root, sun, update() {}, quality(low) {
+    for (const k in t) if (t[k] && t[k].isTexture && t[k].anisotropy !== (low ? 1 : 4)) { t[k].anisotropy = low ? 1 : 4; t[k].needsUpdate = true; }
     gone.forEach(o => o.visible = !low); far.count = low ? 34 : belt.length;
     gm.map = t.grass; gm.defines = low ? { LOW: 1 } : {}; gm.needsUpdate = true;
   } };

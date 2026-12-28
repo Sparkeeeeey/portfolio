@@ -7,7 +7,7 @@ const ease = t => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
 const damp = (a, b, k, dt) => lerp(a, b, 1 - Math.exp(-k * dt));
 const span = (t, a, b) => ease((t - a) / (b - a));
 // The renderer writes sRGB, so every colour is converted to linear once, here.
-const lin = c => new T.Color(c).convertSRGBToLinear();
+const lin = c => c && c.glow ? new T.Color(c.hex).convertSRGBToLinear().multiplyScalar(c.glow) : new T.Color(c).convertSRGBToLinear();
 const C = { club: 0x7b4a24, grip: 0x3f2614, steel: 0x3d4146, dark: 0x25282b, edge: 0x6d7276, wood: 0x7a4c2a, woodD: 0x5a361d, poly: 0x1d1f21, slide: 0x3a3d41, frame: 0x26292c, pale: 0xcfd0c8, black: 0x101113, blade: 0xa9aeb2, spine: 0x7e8488 };
 
 // Vertex-coloured material with a soft fill fixed to the view, so nothing goes murky when it faces away from the sun.
@@ -116,13 +116,76 @@ const parts = {
   },
 };
 
-const vmGeo = w => memo('vm' + w, () => { const p = parts[w](), o = {}; for (const k in p) o[k] = p[k].geo(); return o; });
+// ---- retro space-adventure skins: one set of clunky, much-repaired guns in four paint jobs. Same moving parts and barrel tips as the originals ----
+const lamp = (hex, glow = 1.35) => ({ hex, glow });
+const SKINS = [
+  { name: 'Original', about: 'plain steel and wood' },
+  { name: 'Dust Runner', about: 'sun-bleached cream, rust stripe', body: 0x5b5a55, panel: 0xbfb08c, stripe: 0xb4482a, metal: 0x7d7a72, dark: 0x2f2e2c, trim: 0xb08a4a, grip: 0x5a3a22, lamp: lamp(0xffa02e) },
+  { name: 'Night Freighter', about: 'black hull, warning red', body: 0x24272c, panel: 0x3a3f47, stripe: 0xc8281e, metal: 0x6a7078, dark: 0x121316, trim: 0x9aa0a6, grip: 0x1a1a1c, lamp: lamp(0xff3a24, 1.6) },
+  { name: 'Brass Comet', about: 'polished brass, teal enamel', body: 0xa87a34, panel: 0x1f7f82, stripe: 0xf0e2bd, metal: 0xc79a4c, dark: 0x3a2a17, trim: 0xe3bf72, grip: 0x4a2618, lamp: lamp(0x4df0ff) },
+  { name: 'Moss Scout', about: 'army green, hazard orange', body: 0x4a5138, panel: 0x6f7a4a, stripe: 0xe67a1e, metal: 0x6f7268, dark: 0x23261c, trim: 0xc9b98a, grip: 0x3a2c1c, lamp: lamp(0x8dff4a) },
+];
+// helpers, all along the barrel: tube from z a to b, evenly spaced fins, paint chips
+const tubeZ = (m, x, y, a, b, r0, r1, col, seg = 12) => m.rod([x, y, a], [x, y, b], r0, r1, col, false, seg);
+const fins = (m, x, y, z, n, step, r, w, col) => { for (let i = 0; i < n; i++) tubeZ(m, x, y, z - i * step, z - i * step - w, r, r, col); };
+const chips = (m, x, y0, y1, z0, z1, n, col, k) => { for (let i = 0; i < n; i++) { const q = t => { const v = Math.sin((i * 7 + k) * t) * 43758.5; return v - Math.floor(v); }; for (const s of [-1, 1]) m.box(0.001, 0.002 + q(3.1) * 0.005, 0.004 + q(5.3) * 0.016, col, s * x, lerp(y0, y1, (q(1.7) + (s > 0 ? .37 : 0)) % 1), lerp(z0, z1, (q(9.2) + (s > 0 ? .51 : 0)) % 1)); } };
+const retro = {
+  ak(c) { // repeater: ribbed cooling jacket, tube on the side, slab power cell
+    const m = new Build(), mag = new Build(), bolt = new Build(), s = SIGHT.ak;
+    m.box(0.046, 0.066, 0.36, c.body, 0, 0.04, -0.1); m.box(0.051, 0.04, 0.2, c.panel, 0, 0.044, -0.09); m.box(0.052, 0.009, 0.2, c.stripe, 0, 0.05, -0.09); chips(m, 0.0262, 0.028, 0.062, -0.18, 0, 9, c.metal, 3);
+    m.box(0.036, 0.014, 0.3, c.dark, 0, 0.08, -0.1); for (let i = 0; i < 5; i++) m.box(0.04, 0.006, 0.014, c.metal, 0, 0.087, 0.0 - i * 0.05);
+    tubeZ(m, 0, 0.047, -0.27, -0.3, 0.036, 0.03, c.trim); tubeZ(m, 0, 0.047, -0.3, -0.6, 0.018, 0.018, c.dark); fins(m, 0, 0.047, -0.315, 9, 0.027, 0.03, 0.013, c.metal); tubeZ(m, 0, 0.047, -0.58, -0.635, 0.021, 0.021, c.body); tubeZ(m, 0, 0.047, -0.635, -0.685, 0.021, 0.031, c.trim); tubeZ(m, 0, 0.047, -0.684, -0.687, 0.019, 0.019, c.lamp);
+    tubeZ(m, -0.036, 0.05, -0.02, -0.17, 0.0085, 0.0085, c.lamp, 8); for (const z of [-0.01, -0.09, -0.17]) tubeZ(m, -0.036, 0.05, z, z - 0.014, 0.0125, 0.0125, c.trim, 8);
+    m.tube([[-0.036, 0.05, -0.185], [-0.05, 0.03, -0.23], [-0.03, 0.02, -0.29], [-0.012, 0.03, -0.33]], 0.0045, c.stripe, 12);
+    tubeZ(m, 0, 0.05, 0.08, 0.3, 0.011, 0.011, c.metal, 8); tubeZ(m, 0, 0.012, 0.08, 0.3, 0.009, 0.009, c.metal, 8); m.box(0.036, 0.1, 0.03, c.dark, 0, 0.02, 0.31); m.box(0.032, 0.05, 0.07, c.panel, 0, 0.034, 0.2);
+    m.box(0.034, 0.1, 0.045, c.grip, 0, -0.04, 0.04, -0.25); for (let i = 0; i < 4; i++) m.box(0.037, 0.005, 0.047, c.dark, 0, -0.018 - i * 0.017, 0.035 + i * 0.0045, -0.25);
+    m.box(0.008, s - 0.075, 0.012, c.metal, 0, (s + 0.075) / 2, -0.61); m.box(0.012, 0.012, 0.006, c.dark, 0.022, 0.052, 0.082); tubeZ(m, 0.028, 0.044, -0.02, -0.024, 0.013, 0.013, c.dark, 10);
+    mag.box(0.034, 0.15, 0.066, c.dark, 0, -0.062, -0.155, 0.2); mag.box(0.037, 0.022, 0.07, c.trim, 0, -0.128, -0.169, 0.2); mag.box(0.038, 0.06, 0.018, c.lamp, 0, -0.058, -0.154, 0.2); mag.box(0.037, 0.012, 0.07, c.stripe, 0, -0.01, -0.144, 0.2);
+    bolt.box(0.03, 0.012, 0.018, c.trim, 0.035, 0.064, -0.06); bolt.ball(0.009, c.stripe, 0.052, 0.064, -0.06, 1, 1, 1, 8); return { main: m, mag, bolt };
+  },
+  sniper(c) { // long rail with glowing coils and a big old spyglass
+    const m = new Build(), mag = new Build(), bolt = new Build(), s = SIGHT.sniper;
+    m.box(0.046, 0.058, 0.4, c.body, 0, 0.033, -0.11); m.box(0.051, 0.03, 0.24, c.panel, 0, 0.036, -0.1); m.box(0.052, 0.007, 0.24, c.stripe, 0, 0.024, -0.1); chips(m, 0.0262, 0.022, 0.05, -0.2, 0.01, 8, c.metal, 5);
+    tubeZ(m, 0, 0.047, -0.3, -0.34, 0.034, 0.024, c.trim); tubeZ(m, 0, 0.047, -0.34, -0.8, 0.011, 0.011, c.metal); for (const z of [-0.4, -0.52, -0.64]) { tubeZ(m, 0, 0.047, z, z - 0.012, 0.024, 0.024, c.dark); tubeZ(m, 0, 0.047, z - 0.012, z - 0.034, 0.02, 0.02, c.lamp); tubeZ(m, 0, 0.047, z - 0.034, z - 0.046, 0.024, 0.024, c.dark); }
+    for (const x of [-0.018, 0.018]) tubeZ(m, x, 0.03, -0.3, -0.7, 0.004, 0.004, c.trim, 6); tubeZ(m, 0, 0.047, -0.79, -0.86, 0.017, 0.024, c.body); fins(m, 0, 0.047, -0.8, 3, 0.02, 0.026, 0.007, c.trim);
+    tubeZ(m, 0, s, 0.03, -0.17, 0.021, 0.021, c.dark); tubeZ(m, 0, s, -0.17, -0.23, 0.021, 0.032, c.body); tubeZ(m, 0, s, -0.229, -0.232, 0.027, 0.027, c.lamp); tubeZ(m, 0, s, 0.05, 0.02, 0.027, 0.024, c.trim); fins(m, 0, s, -0.04, 2, 0.08, 0.026, 0.016, c.trim); m.box(0.014, 0.03, 0.016, c.metal, 0, 0.082, -0.05); m.box(0.014, 0.03, 0.016, c.metal, 0, 0.082, -0.13); tubeZ(m, 0.03, s, -0.075, -0.1, 0.008, 0.008, c.stripe, 8);
+    m.box(0.04, 0.05, 0.2, c.panel, 0, 0.022, 0.18, 0.1); m.box(0.043, 0.014, 0.2, c.stripe, 0, 0.0, 0.18, 0.1); m.box(0.04, 0.105, 0.03, c.dark, 0, 0.0, 0.31); tubeZ(m, 0, 0.06, 0.1, 0.27, 0.012, 0.012, c.grip, 10);
+    m.box(0.034, 0.1, 0.045, c.grip, 0, -0.04, 0.04, -0.25); for (let i = 0; i < 4; i++) m.box(0.037, 0.005, 0.047, c.dark, 0, -0.018 - i * 0.017, 0.035 + i * 0.0045, -0.25);
+    mag.rod([-0.026, -0.022, -0.13], [0.026, -0.022, -0.13], 0.038, 0.038, c.dark, false, 14); mag.rod([-0.029, -0.022, -0.13], [0.029, -0.022, -0.13], 0.022, 0.022, c.lamp, false, 12); mag.rod([-0.031, -0.022, -0.13], [0.031, -0.022, -0.13], 0.008, 0.008, c.trim, false, 8);
+    bolt.box(0.044, 0.01, 0.012, c.trim, 0.038, 0.05, -0.02); bolt.ball(0.011, c.stripe, 0.062, 0.05, -0.02, 1, 1, 1, 8); return { main: m, mag, bolt };
+  },
+  shotgun(c) { // two fat pipes with flared mouths, bolted together
+    const m = new Build(), mag = new Build(), mag2 = new Build(), bolt = new Build(), brl = new Build(), s = SIGHT.shotgun;
+    m.box(0.056, 0.07, 0.15, c.body, 0, 0.035, -0.03); m.box(0.061, 0.038, 0.1, c.panel, 0, 0.038, -0.025); m.box(0.062, 0.008, 0.1, c.stripe, 0, 0.038, -0.025); chips(m, 0.0312, 0.022, 0.056, -0.07, 0.02, 6, c.metal, 8); for (const z of [-0.085, 0.035]) for (const y of [0.012, 0.058]) for (const x of [-0.029, 0.029]) m.ball(0.0045, c.trim, x, y, z, 1, 1, 1, 6);
+    for (const x of [-0.019, 0.019]) { tubeZ(brl, x, 0.052, -0.11, -0.55, 0.0165, 0.0165, c.dark); fins(brl, x, 0.052, -0.36, 5, 0.03, 0.0205, 0.013, c.metal); tubeZ(brl, x, 0.052, -0.54, -0.6, 0.0175, 0.026, c.trim); tubeZ(brl, x, 0.052, -0.599, -0.602, 0.017, 0.017, 0x0c0c0d); }
+    brl.box(0.05, 0.032, 0.19, c.panel, 0, 0.02, -0.235); for (let i = 0; i < 5; i++) brl.box(0.053, 0.034, 0.008, c.dark, 0, 0.02, -0.17 - i * 0.033); tubeZ(brl, 0, 0.026, -0.33, -0.5, 0.008, 0.008, c.lamp, 8); brl.box(0.07, 0.012, 0.016, c.stripe, 0, 0.052, -0.52);
+    brl.box(0.008, s - 0.07, 0.01, c.trim, 0, (s + 0.07) / 2, -0.56);
+    m.box(0.038, 0.06, 0.2, c.grip, 0, 0.008, 0.15, 0.16); m.box(0.042, 0.018, 0.2, c.stripe, 0, 0.012, 0.15, 0.16); m.box(0.044, 0.1, 0.03, c.dark, 0, -0.012, 0.265, 0.16); m.box(0.032, 0.09, 0.042, c.grip, 0, -0.035, 0.05, -0.3);
+    for (const [b, x] of [[mag, -0.019], [mag2, 0.019]]) { tubeZ(b, x, 0.052, -0.11, -0.16, 0.012, 0.012, c.lamp, 10); tubeZ(b, x, 0.052, -0.098, -0.112, 0.014, 0.014, c.trim, 10); }
+    bolt.box(0.016, 0.014, 0.045, c.stripe, 0, 0.077, 0.02); return { main: m, mag, mag2, bolt, brl };
+  },
+  pistol(c) { // stubby sidearm: exposed coil, gauge on the side
+    const m = new Build(), mag = new Build(), bolt = new Build(), s = SIGHT.pistol;
+    m.box(0.034, 0.115, 0.048, c.grip, 0, -0.032, 0.028, -0.2); for (let i = 0; i < 5; i++) m.box(0.037, 0.005, 0.05, c.dark, 0, -0.012 - i * 0.015, 0.024 + i * 0.003, -0.2); m.box(0.03, 0.022, 0.1, c.body, 0, 0.014, -0.05); tubeZ(m, 0, 0.013, -0.09, -0.15, 0.009, 0.009, c.trim, 8); m.box(0.006, 0.026, 0.006, c.metal, 0, -0.008, -0.03, 0.3);
+    mag.box(0.036, 0.016, 0.052, c.trim, 0, -0.093, 0.041, -0.2); mag.box(0.038, 0.007, 0.03, c.lamp, 0, -0.093, 0.041, -0.2);
+    bolt.box(0.04, 0.046, 0.1, c.body, 0, 0.047, 0.0); bolt.box(0.044, 0.026, 0.07, c.panel, 0, 0.05, 0.004); bolt.box(0.045, 0.006, 0.07, c.stripe, 0, 0.041, 0.004); chips(bolt, 0.0226, 0.042, 0.06, -0.025, 0.035, 4, c.metal, 11); tubeZ(bolt, 0, 0.05, -0.05, -0.15, 0.013, 0.013, c.lamp); fins(bolt, 0, 0.05, -0.05, 5, 0.02, 0.0225, 0.009, c.metal); tubeZ(bolt, 0, 0.05, -0.145, -0.17, 0.018, 0.025, c.trim); tubeZ(bolt, 0, 0.05, -0.1695, -0.171, 0.014, 0.014, 0x0c0c0d);
+    bolt.rod([-0.02, 0.05, 0.02], [-0.027, 0.05, 0.02], 0.012, 0.012, c.trim, false, 12); bolt.rod([-0.026, 0.05, 0.02], [-0.0285, 0.05, 0.02], 0.009, 0.009, c.lamp, false, 12); bolt.box(0.006, s - 0.066, 0.01, c.trim, 0, (s + 0.066) / 2, -0.135); return { main: m, mag, bolt };
+  },
+  knife(c) { // the club, wrapped and wired: brown stick with metal bands and small lamps
+    const m = new Build(); m.rod([0, 0, 0.09], [0, 0, -0.4], 0.017, 0.027, C.club, true, 12); m.rod([0, 0, 0.08], [0, 0, -0.035], 0.0205, 0.0215, c.grip, false, 12); for (let i = 0; i < 5; i++) tubeZ(m, 0, 0, 0.07 - i * 0.022, 0.062 - i * 0.022, 0.0225, 0.0225, c.dark);
+    tubeZ(m, 0, 0, 0.1, 0.08, 0.024, 0.024, c.trim); tubeZ(m, 0, 0, -0.04, -0.06, 0.026, 0.026, c.panel); tubeZ(m, 0, 0, -0.06, -0.066, 0.0265, 0.0265, c.stripe);
+    for (const z of [-0.2, -0.28, -0.36]) { tubeZ(m, 0, 0, z, z - 0.028, 0.03, 0.03, c.metal); tubeZ(m, 0, 0, z - 0.009, z - 0.019, 0.0315, 0.0315, c.lamp); for (let i = 0; i < 6; i++) { const a = i * PI / 3; m.ball(0.0045, c.trim, Math.cos(a) * 0.031, Math.sin(a) * 0.031, z - 0.004, 1, 1, 1, 6); } }
+    m.tube([[0.026, 0, -0.07], [0.034, 0.008, -0.13], [0.03, 0.004, -0.2]], 0.0035, c.stripe, 8); return { main: m };
+  },
+};
+const partsOf = (w, k) => SKINS[k] && k ? retro[w](SKINS[k]) : parts[w]();
+const vmGeo = (w, sk = 0) => memo('vm' + w + sk, () => { const p = partsOf(w, sk), o = {}; for (const k in p) o[k] = p[k].geo(); return o; });
 
 // ---- character: a cylinder with a small ball for a head, weapon floating at its right side ----
 const BY = 0.59, BR = 0.36, BH = 1.02, HY = 1.27, HR = 0.18, PIV = 1.0;   // body and head centres + radii (hit shapes: P.rayBody), weapon pivot
 const hold = { shotgun: [0.42, 0.0, -0.36], sniper: [0.42, 0.0, -0.36], ak: [0.42, 0.0, -0.42], pistol: [0.42, 0.02, -0.42], knife: [0.44, 0.0, -0.4] }, GS = 1.12;
-const gunGeo = w => memo('gun' + w, () => {
-  const b = new Build(), p = parts[w](), m = new T.Matrix4().compose(V(...hold[w]), new T.Quaternion().setFromEuler(new T.Euler(w === 'knife' ? 0.45 : 0, 0, 0)), V(GS, GS, GS));
+const gunGeo = (w, sk = 0) => memo('gun' + w + sk, () => {
+  const b = new Build(), p = partsOf(w, sk), m = new T.Matrix4().compose(V(...hold[w]), new T.Quaternion().setFromEuler(new T.Euler(w === 'knife' ? 0.45 : 0, 0, 0)), V(GS, GS, GS));
   for (const q in p) b.join(p[q], m); return b.geo();
 });
 const ballGeo = hex => memo('b' + hex, () => {
@@ -130,12 +193,12 @@ const ballGeo = hex => memo('b' + hex, () => {
   return { body: new Build().add(new T.LatheGeometry([...Array(17)].map((_, k) => { const a = (k - (k > 8 ? 9 : 8)) / 8 * PI / 2 + (k > 8 ? PI / 16 : 0), up = k > 8; return new T.Vector2(Math.max(0, Math.cos(a) * BR), Math.sin(a) * .28 + (up ? 1 : -1) * (BH / 2 - .28)); }), 24), hex).geo(), head: new Build().ball(HR, tint, 0, 0, 0, 1, 1, 1, 20).geo() };
 });
 
-function makeCharacter(color) {
+function makeCharacter(color, skin = 0) {
   const g = ballGeo(new T.Color(color).getHex()), group = new T.Group(), root = new T.Group();
   const mk = (geo, m, y, par = root) => { const o = new T.Mesh(geo, m); o.position.y = y; o.castShadow = o.receiveShadow = true; par.add(o); return o; };
   group.add(root);
   const body = mk(g.body, bodyMat, BY), head = mk(g.head, bodyMat, HY), arms = new T.Group(); arms.position.y = PIV; root.add(arms);
-  const guns = {}; for (const w of ['ak', 'pistol', 'knife', 'sniper', 'shotgun']) { guns[w] = mk(gunGeo(w), gunMat, 0, arms); guns[w].visible = w === 'ak'; }
+  const guns = {}; for (const w of ['ak', 'pistol', 'knife', 'sniper', 'shotgun']) { guns[w] = mk(gunGeo(w, skin), gunMat, 0, arms); guns[w].visible = w === 'ak'; }
   let cur = 'ak', cr = 0, kick = 0, mel = 0, rel = 0, dash = 0, dead = -1, t = Math.random() * 9, drop = 0, was = true;
   const lean = V(0, 0, 0), tmp = V(0, 0, 0), fall = [body, head, arms].map((o, i) => ({ o, v: V(0, 0, 0), r: [BH / 2, HR, 0.06][i] }));
   function reset() {
@@ -208,6 +271,7 @@ function makeViewmodel(camera) {
   const tmp = V(0, 0, 0);
   return {
     group,
+    skin(k) { for (const w in O) { const geo = vmGeo(w, k); for (const p in geo) O[w][p].geometry = geo[p]; } },
     set(w) { if (!O[w]) return; rt = -1; if (w === cur) return; if (cur) O[cur].g.visible = false; cur = w; O[w].g.visible = true; eq = 0; eqT = Math.max(0.2, (G.W && G.W[w] ? G.W[w].equip : 0.6) * 0.75); sl = -1; cyc = 9; kz = kr = side = flash = slide = 0; if (O[w].star) O[w].star.visible = false; },
     fire(a) {
       if (!cur) return; rt = -1; if (cur === 'knife') { sl = 0; alt = !!a; return; }
@@ -318,6 +382,8 @@ function makeFx(scene) {
     },
     flash(p) { boom(p, 0.2, 0.05); },
     // p is mid-body
+    // retro guns fire short fat bolts
+    bolt(p, q, tint) { const l = Math.hypot(q.x - p.x, q.y - p.y, q.z - p.z), life = clamp(l / 95, 0.08, 0.3); line(p, q, 0.06, life, tint, 1.7); line(p, q, 0.028, life, 0xffffff, 1.5); },
     dash(p, dir) {
       const x = dir ? dir.x : 0, z = dir ? dir.z : -1;
       for (let i = 0; i < 4; i++) { const s = { x: p.x + r(0.35), y: p.y + r(0.5), z: p.z + r(0.35) }; line(s, { x: s.x + x * 3.5, y: s.y, z: s.z + z * 3.5 }, 0.009, 0.18, 0xe6e8e8, 1.4); }
@@ -337,5 +403,14 @@ function makeFx(scene) {
     },
   };
 }
-G.Art = { makeCharacter, makeViewmodel, makeFx };
+// Side view of a gun in a skin, drawn once onto a small canvas for the store
+const shots = {};
+function picture(renderer, w, k, W2 = 420, H2 = 130) {
+  if (shots[w + k]) return shots[w + k]; const sc = new T.Scene(), g = new T.Mesh(gunGeo(w, k), memo('picmat', () => mat(0.45))); sc.add(g, new T.HemisphereLight(0xffffff, 0x777066, 1)); const sun = new T.DirectionalLight(0xffffff, 1.1); sun.position.set(-3, 4, -1); sc.add(sun);
+  g.geometry.computeBoundingBox(); const b = g.geometry.boundingBox, mid = b.getCenter(V(0, 0, 0)), L = Math.max(b.max.z - b.min.z, (b.max.y - b.min.y) * W2 / H2, 0.42) * 1.06, cam = new T.OrthographicCamera(-L / 2, L / 2, L * H2 / W2 / 2, -L * H2 / W2 / 2, 0.1, 10); cam.position.set(mid.x - 3, mid.y + 0.7, mid.z - 0.5); cam.lookAt(mid);
+  const rt = new T.WebGLRenderTarget(W2, H2); rt.texture.encoding = T.sRGBEncoding; const old = renderer.getRenderTarget(), col = new T.Color(), al = renderer.getClearAlpha(); renderer.getClearColor(col); renderer.setRenderTarget(rt); renderer.setClearColor(0, 0); renderer.clear(); renderer.render(sc, cam);
+  const px = new Uint8Array(W2 * H2 * 4); renderer.readRenderTargetPixels(rt, 0, 0, W2, H2, px); renderer.setRenderTarget(old); renderer.setClearColor(col, al); rt.dispose();
+  const c = document.createElement('canvas'); c.width = W2; c.height = H2; const x = c.getContext('2d'), im = x.createImageData(W2, H2); for (let y = 0; y < H2; y++) im.data.set(px.subarray((H2 - 1 - y) * W2 * 4, (H2 - y) * W2 * 4), y * W2 * 4); x.putImageData(im, 0, 0); return shots[w + k] = c;
+}
+G.Art = { makeCharacter, makeViewmodel, makeFx, SKINS, picture };
 }
