@@ -89,6 +89,12 @@ const loft = (x0, z0, x1, z1, y, open) => {
   const w = open < 0 ? x1 - .2 : x0; slabAt(w, z0 + .3, w + .2, z1 - .3, y, y + 2.3);
 };
 loft(9, -10.6, 15.6, -6.4, 3.8, -1); loft(-15.6, 6.9, -9.4, 11.1, 3.8, 1);
+// Pitched slate roofs: two slopes meeting at a ridge that runs along x. Solid, and shallow enough to walk over
+const gable = (x0, z0, x1, z1, y, h) => { const m = (z0 + z1) / 2; for (const [a, b, d] of [[z0, m, 'z+'], [m, z1, 'z-']]) box(x0, a, x1, b, y, y + h, 'wood', { ramp: d, top: 'slate', side: 'wood', plain: 1 }); };
+gable(8.5, -11.1, 16.1, -5.9, 6.3, 1.3); gable(-16.1, 6.4, -8.9, 11.6, 6.3, 1.3);
+// the pavilion and South Rise get theirs on posts, so the decks below stay open on every side
+const cover = (x0, z0, x1, z1, y, top, h, px, e = .35) => { for (const x of px) for (const z of [z0 + .3, z1 - .3]) post(x, z, y, top - .2, .15); slabAt(x0 - e, z0 - e, x1 + e, z1 + e, top - .2, top); gable(x0 - e, z0 - e, x1 + e, z1 + e, top, h); };
+cover(-6.5, -11.9, 4.5, -5.1, 3.55, 6.75, 1.7, [-6.2, -2.4, 4.2]); cover(-5, 7, 6, 11, 4.25, 7.45, 1.15, [-4.7, 5.7]);
 // two steps up to the roofs for anyone without a super jump ready
 box(-13.5, -12.3, -12.2, -11, 1.2, 2.4, 'crate', { pen: true }); box(11.9, 11.5, 13.2, 12.8, 1.2, 2.4, 'crate', { pen: true });
 
@@ -152,6 +158,11 @@ const T = {
       for (let k = 0; k < 16; k++) { const y = i * s + rnd() * s, a = rr(.6, 2.6); g.strokeStyle = `rgba(80,48,22,${rr(.08, .3)})`; g.lineWidth = rr(.8, 2); g.beginPath(); for (let x = 0; x <= w; x += 32) g.lineTo(x, y + Math.sin(x / w * Math.PI * 2 * (1 + k % 2) + k) * a); g.stroke(); }
       g.fillStyle = 'rgba(255,232,196,.22)'; g.fillRect(0, i * s + 4, w, 2); g.fillStyle = 'rgba(38,22,10,.85)'; g.fillRect(0, i * s, w, 4); g.fillRect(cut, i * s, 4, s); g.fillStyle = 'rgba(45,38,32,.8)'; for (const x of [cut - 12, cut + 14]) for (const y of [.3, .7]) { g.beginPath(); g.arc((x + w) % w, (i + y) * s, 3, 0, 7); g.fill(); } }
     speck(g, w, h, 2500, .12);
+  }),
+  slate: () => tex(512, 512, (g, w, h) => { // overlapping roof slates, each row half a slate across
+    const rows = 10, n = 8, rh = h / rows, bw = w / n; g.fillStyle = '#2c3238'; g.fillRect(0, 0, w, h);
+    for (let y = 0; y < rows; y++) for (let i = 0; i < n; i++) { const v = rr(-15, 15), moss = rnd() < .1 ? 12 : 0, x = i * bw + (y % 2 ? bw / 2 : 0); for (const o of [0, -w]) { g.fillStyle = `rgb(${92 + v | 0},${104 + v + moss | 0},${116 + v - moss | 0})`; g.fillRect(x + o + 1.5, y * rh, bw - 3, rh - 5); g.fillStyle = 'rgba(225,235,245,.16)'; g.fillRect(x + o + 1.5, y * rh + rh - 9, bw - 3, 3); g.fillStyle = 'rgba(10,14,18,.28)'; g.fillRect(x + o + 1.5, y * rh, bw - 3, 6); } }
+    blot(g, w, h, 40, 20, 90, .1); speck(g, w, h, 4000, .12);
   }),
   plain: () => tex(512, 512, (g, w, h) => { g.fillStyle = '#b3b1a8'; g.fillRect(0, 0, w, h); blot(g, w, h, 60, 25, 120, .07); for (let i = 0; i < 300; i++) { g.fillStyle = `rgba(55,55,50,${rr(.08, .35)})`; g.beginPath(); g.arc(rnd() * w, rnd() * h, rr(.5, 1.8), 0, 7); g.fill(); } speck(g, w, h, 5000, .14); }),
   stone: () => tex(1024, 1024, (g, w, h) => { // coursed pale limestone
@@ -288,7 +299,7 @@ function build(scene) {
   // Lambert lights the back of a card with the flipped normal; use the front value on both sides so crowns shade as one volume
   const oneSide = m => { m.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace(/gl_FrontFacing/g, 'true'); }; return m; };
   const mats = {
-    concrete: lam(t.concrete), wood: lam(t.wood), plain: lam(t.plain), stone: lam(t.stone), rock: lam(t.rock), timber: lam(t.timber), crate: lam(t.crate), hedge: lam(t.hedge), turf: lam(t.grass), paving: lam(t.gravel),
+    concrete: lam(t.concrete), wood: lam(t.wood), slate: lam(t.slate), plain: lam(t.plain), stone: lam(t.stone), rock: lam(t.rock), timber: lam(t.timber), crate: lam(t.crate), hedge: lam(t.hedge), turf: lam(t.grass), paving: lam(t.gravel),
     ao: new THREE.MeshBasicMaterial({ map: t.ao, vertexColors: true, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
   };
   const root = new THREE.Group(); root.name = 'map';

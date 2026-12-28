@@ -83,7 +83,7 @@ const match = { id: 0, mode: 'ffa', left: 0, ph: 'play', z: 0, zt: 0, sc: [0, 0]
 let evenT = 0, host = false, hostGone = 0, acc = 0, evS = [], evH = [], seq = 1, joinT = 0; const seen = new Map();
 const pushS = a => { evS.push([seq++, ...a]); if (evS.length > 10) evS.shift(); }, pushH = a => { evH.push([seq++, ...a]); if (evH.length > 14) evH.shift(); };
 function fresh() { Object.assign(match, { id: match.id + 1, left: RULES[match.mode].time, ph: 'play', z: 0, zt: RULES.koth.move, sc: [0, 0], own: -1 }); reset(); }
-function reset() { nades.length = 0; G.smokes.length = 0; if (host) match.pk = []; for (const e of ents.values()) { e.kills = 0; e.deaths = 0; if (e.mine) spawn(e); } $('end').hidden = true; feed.textContent = ''; if (playing) say(RULES[match.mode].name, match.mode === 'ffa' ? '5 minutes. Most kills wins.' : 'Hold the ring. Most points in 5 minutes wins.', 3); }
+function reset() { nades.length = 0; G.smokes.length = 0; if (host) match.pk = []; for (const e of ents.values()) { e.kills = 0; e.deaths = 0; e.run = 0; if (e.mine) spawn(e); } $('end').hidden = true; feed.textContent = ''; if (playing) say(RULES[match.mode].name, match.mode === 'ffa' ? '5 minutes. Most kills wins.' : 'Hold the ring. Most points in 5 minutes wins.', 3); }
 const leader = () => [...ents.values()].sort((a, b) => b.kills - a.kills || a.deaths - b.deaths)[0];
 const humans = () => [...ents.values()].filter(e => !e.bot);
 // Bots belong to the match, not to one player: anyone can change them, whoever runs the match carries it out
@@ -131,6 +131,15 @@ function damage(v, dmg, by, part, w) {
   if (v === me) { Sfx.play('hurt', null); if (a) hurtFrom(a); }
   if (v.hp <= 0) { v.hp = 0; pushH(['k', v.id, by, w, part]); onKill(v.id, by, w, part); }
 }
+// Kill streak titles: kills in a row without dying. Everyone counts everyone from the kills they hear about
+const TITLES = [[2, 'Double Trouble'], [3, 'On a Roll'], [5, 'Wrecking Ball'], [7, 'Rampage'], [10, 'Unstoppable'], [15, 'Roundhill Legend']];
+const titleOf = n => { let t = ''; for (const [k, name] of TITLES) if (n >= k) t = name; return t; };
+function feedLine(parts, mine) { const li = document.createElement('li'); for (const [t, c, k] of parts) { const s = document.createElement('span'); s.textContent = t; if (c) s.style.color = c; if (k) s.className = k; li.append(s); } if (mine) li.className = 'me'; feed.append(li); while (feed.children.length > 5) feed.firstChild.remove(); setTimeout(() => li.remove(), 6000); }
+function streaks(v, a) {
+  const was = v.run | 0; v.run = 0; if (!a || a === v) return; a.run = (a.run | 0) + 1; const n = a.run, hit = TITLES.find(t => t[0] === n) || (n > 15 && n % 5 === 0);
+  if (was >= 3) feedLine([[a.name, css(a)], ['ended ' + titleOf(was), '', 'w'], [v.name, css(v)]], a === me || v === me);
+  if (!hit) return; const t = titleOf(n); if (a === me) { say(t, n + ' kills in a row', 2.4); Sfx.play('zoneMine', null, .8); } if (n >= 3) feedLine([[a.name, css(a)], [t + ', ' + n + ' in a row', '', 'st']], a === me);
+}
 function onKill(vid, by, w, part) {
   const v = ents.get(vid), a = ents.get(by); if (!v) return;
   if (v.mine) { v.deaths++; v.reloading = false; }
@@ -140,9 +149,7 @@ function onKill(vid, by, w, part) {
   if (a && a !== v && a.mine) { a.kills++; a.streak++; if (a.streak % 2 === 0 && a.dashN < DASHES && ++a.dashN === DASHES) a.dashCd = 0; }
   if (a === me && v !== me) { Sfx.play('kill', null); marker('kill'); say('', (part === 'head' ? 'Headshot: ' : 'Eliminated: ') + v.name, 1.6); }
   if (v === me) { deathCam(); $('dead').hidden = false; $('killer').textContent = a && a !== me ? a.name : 'yourself'; $('killw').textContent = a ? `${W[w] ? W[w].name : ''}${part === 'head' ? ', headshot' : ''}, ${Math.max(0, Math.ceil(a.hp + a.shield))} health left` : ''; keys.ads = false; }
-  const li = document.createElement('li'), add = (t, c, k) => { const s = document.createElement('span'); s.textContent = t; if (c) s.style.color = c; if (k) s.className = k; li.append(s); };
-  add(a ? a.name : '?', a && css(a)); add((W[w] ? W[w].name : '') + (part === 'head' ? ' headshot' : ''), '', 'w'); add(v.name, css(v));
-  if (a === me || v === me) li.className = 'me'; feed.append(li); while (feed.children.length > 5) feed.firstChild.remove(); setTimeout(() => li.remove(), 6000);
+  feedLine([[a ? a.name : '?', a && css(a)], [(W[w] ? W[w].name : '') + (part === 'head' ? ' headshot' : ''), '', 'w'], [v.name, css(v)]], a === me || v === me); if (!tut) streaks(v, a);
 }
 function strike(a, v, dmg, part, w, p) {
   if (match.ph !== 'play') return;
@@ -274,12 +281,12 @@ function pickTick(dt) {
 /* ---------- health bars over everyone you can see ---------- */
 const BAR = .86, plane = new THREE.PlaneGeometry(1, 1).translate(.5, 0, 0), flat = (c, o) => new THREE.MeshBasicMaterial({ color: c, fog: false, transparent: true, opacity: o, depthWrite: false }), barMat = [flat('#0b0f11', .85), flat('#5fe06a', 1), flat('#8fd0ff', 1)];
 function barOf(e) { const g = new THREE.Group(); e.bars = barMat.map((m, i) => { const q = new THREE.Mesh(plane, m); q.renderOrder = 20 + i; q.position.z = i * .002; g.add(q); return q; }); e.bars[0].scale.set(BAR + .05, .14, 1); e.bars[0].position.x = -BAR / 2 - .025; g.visible = false; scene.add(g); e.bar = g; }
-// Name over the bar, drawn once per name
+// Name over the bar, with the streak title above it, redrawn only when either changes
 const tagPlane = new THREE.PlaneGeometry(1, 1);
 function tagOf(e) {
-  const key = e.name; if (e.tagK === key) return; e.tagK = key;
-  if (!e.tag) { const c = document.createElement('canvas'); c.width = 384; c.height = 72; const t = new THREE.CanvasTexture(c); t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; t.encoding = THREE.sRGBEncoding; e.tag = new THREE.Mesh(tagPlane, new THREE.MeshBasicMaterial({ map: t, transparent: true, fog: false, depthWrite: false })); e.tag.scale.set(1.76, .33, 1); e.tag.position.set(0, .25, 0); e.tag.renderOrder = 23; e.tag.cv = c; e.bar.add(e.tag); }
-  const g = e.tag.cv.getContext('2d'); g.clearRect(0, 0, 384, 72); g.font = '800 46px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round'; g.lineWidth = 10; g.strokeStyle = 'rgba(10,14,16,.9)'; g.strokeText(e.name, 192, 38, 364); g.fillStyle = '#fff'; g.fillText(e.name, 192, 38, 364); e.tag.material.map.needsUpdate = true;
+  const title = e.run >= 3 ? titleOf(e.run) : '', key = e.name + '|' + title; if (e.tagK === key) return; e.tagK = key;
+  if (!e.tag) { const c = document.createElement('canvas'); c.width = 384; c.height = 116; const t = new THREE.CanvasTexture(c); t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; t.encoding = THREE.sRGBEncoding; e.tag = new THREE.Mesh(tagPlane, new THREE.MeshBasicMaterial({ map: t, transparent: true, fog: false, depthWrite: false })); e.tag.scale.set(1.76, .532, 1); e.tag.position.set(0, .351, 0); e.tag.renderOrder = 23; e.tag.cv = c; e.bar.add(e.tag); }
+  const g = e.tag.cv.getContext('2d'); g.clearRect(0, 0, 384, 116); g.font = '800 46px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round'; g.lineWidth = 10; g.strokeStyle = 'rgba(10,14,16,.9)'; g.strokeText(e.name, 192, 82, 364); g.fillStyle = '#fff'; g.fillText(e.name, 192, 82, 364); if (title) { g.font = '800 33px system-ui, sans-serif'; g.strokeText(title, 192, 27, 364); g.fillStyle = '#ffd84d'; g.fillText(title, 192, 27, 364); } e.tag.material.map.needsUpdate = true;
 }
 let barN = 0;
 function barTick() {
@@ -432,7 +439,7 @@ function sync(dt) {
     if ((hostGone > (T - startT < 3 && others.length ? 1.6 : .5) || !others.length) && first && !document.hidden) { host = true; for (const e of ents.values()) if (e.bot) { e.mine = true; e.brain = Bots.newBrain(SKILL[match.bl] || .5); for (const w of AMMO) e.mag[w] = W[w].mag; } if (!match.id) fresh(); } } else hostGone = 0;
   for (const p of others) {
     const q = p.presence; if (!q.a || q.idle) continue; live.add(p.peer); let e = ents.get(p.peer);
-    if (!e) e = mk(p.peer);
+    if (!e) e = mk(p.peer, { run: clamp(num(q.r) | 0, 0, 999) });
     e.name = String(q.n || 'Player').slice(0, 14); const c = num(q.c) | 0; e.color = Math.abs(c) % COLORS.length;
     const got = p.q ? p.q.splice(0) : []; for (const g of got) { g.t = when(p.peer, g.w, g.at); dec(e, g.a, g.t, p.peer); }
     if (p === hp && !host) { takeMatch(q.m);
@@ -446,7 +453,7 @@ function sync(dt) {
     if (n[me.team] - n[1 - me.team] > 1 && others.every(p => { const e = ents.get(p.peer); return !e || e.team !== me.team || num(p.presence.j) < joinT || (num(p.presence.j) === joinT && p.peer < pid); })) { me.team = 1 - me.team; spawn(me); say('Teams evened up', 'You switched sides. Your team is still blue.', 3); }
   }
   acc += dt; if (acc > .045) { acc = 0;
-    const o = { n: set.name, c: me.color, j: joinT, a: enc(me), s: evS.slice(), h: evH.slice(), idle: null };
+    const o = { n: set.name, r: me.run | 0, c: me.color, j: joinT, a: enc(me), s: evS.slice(), h: evH.slice(), idle: null };
     if (host) { o.m = { id: match.id, mode: match.mode, left: r2(match.left), ph: match.ph, z: match.z, zt: r2(match.zt), sc: match.sc.map(r2), own: match.own, pk: match.pk, bl: match.bl }; o.b = [...ents.values()].filter(e => e.bot).map(e => [e.id, e.ni, e.color, ...enc(e)]); }
     Net.send(o); }
 }
@@ -544,7 +551,7 @@ function drawList() {
 function board(on) { $('board').hidden = !on; if (on) drawBoard(); }
 function drawBoard() {
   const l = [...ents.values()].sort((a, b) => (match.mode === 'koth' ? a.team - b.team : 0) || b.kills - a.kills || a.deaths - b.deaths);
-  $('rows').replaceChildren(...l.map(e => { const tr = document.createElement('tr'); if (e === me) tr.className = 'me'; for (const [v, c] of [[e.name, css(e)], [e.kills], [e.deaths]]) { const td = document.createElement('td'); td.textContent = v; if (c) { const i = document.createElement('i'); i.style.background = c; td.prepend(i); } tr.append(td); } return tr; }));
+  $('rows').replaceChildren(...l.map(e => { const tr = document.createElement('tr'); if (e === me) tr.className = 'me'; for (const [v, c] of [[e.name, css(e)], [e.kills], [e.deaths]]) { const td = document.createElement('td'); td.textContent = v; if (c) { const i = document.createElement('i'); i.style.background = c; td.prepend(i); const tt = titleOf(e.run); if (tt) { const s = document.createElement('small'); s.textContent = tt; td.append(s); } } tr.append(td); } return tr; }));
   txt('bhead', RULES[match.mode].name + (Net.online ? ', online' : ', offline'));
 }
 const mm = $('map').getContext('2d'), mB = MAP.bounds, mS = 168 / Math.max(mB.x1 - mB.x0, mB.z1 - mB.z0), base = document.createElement('canvas'); {
@@ -726,5 +733,5 @@ Bots.nav(); size(); menuCam(0); { // draw everything once now, so nothing has to
   const hid = []; scene.traverse(o => { if (!o.visible) { hid.push(o); o.visible = true; } }); renderer.shadowMap.needsUpdate = true; renderer.render(scene, cam); hid.forEach(o => o.visible = false); }
 $('load').remove(); requestAnimationFrame(frame);
 for (const w of WN) Art.picture(renderer, w); // draw every gun once now, so nobody joining causes a hitch
-G.dbg = { hurtMe: () => damage(me, 999, me.id, 'body', 'nade'), ents, match, tick, step, start, set, look, keys, edge, cam, renderer, scene, get me() { return me; }, get host() { return host; }, lockOn() { locked = true; pause(false); }, input };
+G.dbg = { hit: v => strike(me, v, 999, 'body', 'ak', { x: v.x, y: v.y + 1, z: v.z }), hurtMe: () => damage(me, 999, me.id, 'body', 'nade'), ents, match, tick, step, start, set, look, keys, edge, cam, renderer, scene, get me() { return me; }, get host() { return host; }, lockOn() { locked = true; pause(false); }, input };
 }
