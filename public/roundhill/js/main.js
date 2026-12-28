@@ -124,7 +124,7 @@ function onKill(vid, by, w, part) {
   if (v.mine) { v.deaths++; v.reloading = false; }
   v.alive = false; v.deadAt = T; v.hp = 0;
   if (v.model && v !== me) { const d = a ? { x: v.x - a.x, y: 0, z: v.z - a.z } : { x: 0, y: 0, z: 1 }, l = Math.hypot(d.x, d.z) || 1; v.model.die({ x: d.x / l, y: 0, z: d.z / l }); }
-  fx.steam({ x: v.x, y: v.y + 1.2, z: v.z }, true); Sfx.play('death', v);
+  fx.steam({ x: v.x, y: v.y + 1.2, z: v.z }, true); Sfx.play(v === me ? 'fah' : 'death', v === me ? null : v);
   if (a && a !== v && a.mine) { a.kills++; a.streak++; if (a.streak % 2 === 0 && a.dashN < DASHES && ++a.dashN === DASHES) a.dashCd = 0; }
   if (a === me && v !== me) { Sfx.play('kill', null); marker('kill'); say('', (part === 'head' ? 'Headshot: ' : 'Eliminated: ') + v.name, 1.6); }
   if (v === me) { $('dead').hidden = false; $('killer').textContent = a && a !== me ? a.name : 'yourself'; $('killw').textContent = a ? `${W[w] ? W[w].name : ''}${part === 'head' ? ', headshot' : ''}, ${Math.max(0, Math.ceil(a.hp + a.shield))} health left` : ''; keys.ads = false; }
@@ -552,7 +552,7 @@ bind('sens', 'sens'); bind('fov', 'fov'); bind('vol', 'vol', () => Sfx.volume(se
 // sounds: pick how guns sound on your side, and try every sound in the game
 { Sfx.gun = set.bang; const hear = () => { Sfx.init(); Sfx.volume(set.vol); }, shots = $('bangs'), mark = () => [...shots.children].forEach((b, i) => { b.classList.toggle('on', i === Sfx.gun); b.setAttribute('aria-pressed', i === Sfx.gun); });
   Sfx.guns.forEach((g, i) => { const b = document.createElement('button'), n = document.createElement('b'), p = document.createElement('span'); b.type = 'button'; n.textContent = (i + 1) + ' ' + g.name; p.textContent = g.about; b.append(n, p); b.onclick = () => { hear(); Sfx.gun = set.bang = i; save(); mark(); Sfx.warm(); [0, 200, 400].forEach(t => setTimeout(() => Sfx.play('ak', null), t)); }; shots.append(b); }); mark();
-  const TRY = { ak: 'AK', sniper: 'Sniper', pistol: 'Sidearm', knife: 'Club swing', knifeHit: 'Club hit', boom: 'Grenade', bounce: 'Grenade bounce', throw: 'Throw', step: 'Footstep', jump: 'Jump', land: 'Land', dash: 'Dash', reload: 'Reload', reloadEnd: 'Reload done', empty: 'Empty', equip: 'Switch gun', hit: 'Body hit', headshot: 'Headshot', kill: 'Kill', hurt: 'You get hit', death: 'Someone dies', respawn: 'Respawn', zoneMine: 'Ring captured', count: 'Ring moves', win: 'Win', lose: 'Lose' };
+  const TRY = { ak: 'AK', sniper: 'Sniper', pistol: 'Sidearm', knife: 'Club swing', knifeHit: 'Club hit', boom: 'Grenade', bounce: 'Grenade bounce', throw: 'Throw', step: 'Footstep', jump: 'Jump', land: 'Land', dash: 'Dash', reload: 'Reload', reloadEnd: 'Reload done', empty: 'Empty', equip: 'Switch gun', hit: 'Body hit', headshot: 'Headshot', kill: 'Kill', hurt: 'You get hit', fah: 'You die', death: 'Someone dies', respawn: 'Respawn', zoneMine: 'Ring captured', count: 'Ring moves', win: 'Win', lose: 'Lose' };
   for (const k in TRY) { const b = document.createElement('button'); b.type = 'button'; b.textContent = TRY[k]; b.onclick = () => { hear(); Sfx.play(k, null); }; $('tries').append(b); } }
 bind('gfx', 'gfx', () => { resK = 1; size(); });
 for (const k of ['xType', 'xColor', 'xSize', 'xThick', 'xGap', 'xAlpha', 'xOut', 'xMove']) bind(k, k, recross);

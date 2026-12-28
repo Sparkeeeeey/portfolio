@@ -30,6 +30,16 @@ class Take {
   sing(at, f, dec, amp, parts) {
     const s = at * SR | 0; for (const [m, a, k] of parts) for (const de of [.9985, 1.0015]) { const w = f * m * de / SR * TAU, L = Math.min(this.n - s, dec * k * 6 * SR | 0); for (let i = 0; i < L; i++) this.d[s + i] += Math.sin(w * i) * a * amp * .5 * Math.min(1, i / 150) * Math.exp(-i / SR / (dec * k)); } return this;
   }
+  // a sung-out vowel: buzzing cords shaped by mouth resonances. forms: [frequency, narrowness, loudness, frequency to glide to]
+  vowel(at, dur, f0, f1, forms, amp, att, breath, fade = 1.5) {
+    const s = at * SR | 0, L = Math.min(this.n - s, dur * SR | 0), st = forms.map(() => [0, 0]); let ph = 0, lp = 0;
+    for (let i = 0; i < L; i++) {
+      const t = i / SR, u = t / dur, f = (f0 + (f1 - f0) * Math.pow(u, .7)) * this.p * (1 + .012 * Math.sin(TAU * 5.2 * t) * u); ph = (ph + f / SR) % 1;
+      const g = ph < .6 ? Math.sin(Math.PI * ph / .6) ** 2 : 0, src = g - lp; lp = g; const x = src * 14 + white() * breath * (.4 + u); let y = 0;
+      forms.forEach(([F, q, a, G], k) => { const z = st[k], m = G ? u * u * (3 - 2 * u) : 0, c = 2 * Math.sin(Math.PI * (G ? F + (G - F) * m : F) / (SR * 2)); for (let j = 0; j < 2; j++) { z[0] += c * z[1]; z[1] += c * (x - z[0] - z[1] / q); } y += z[1] / q * a; });
+      this.d[s + i] += y * amp * Math.min(1, t / att) * Math.pow(1 - u, fade);
+    } return this;
+  }
   // one short pressure spike, the front edge of a shot
   crack(at, ms, amp) { const s = at * SR | 0, L = ms / 1000 * SR | 0; for (let i = 0; i < L && s + i < this.n; i++) this.d[s + i] += Math.sin(i / L * TAU) * (1 - i / L) * amp; return this; }
   drive(k) { const m = Math.tanh(k); for (let i = 0; i < this.n; i++) this.d[i] = Math.tanh(this.d[i] * k) / m; return this; }
@@ -82,8 +92,13 @@ const S = {
   // feedback: short and dry, headshots clearly higher
   hit: [.1, 3, .5, 30, t => { t.hit(0, 1050, .012, .7, WOOD).hiss(0, .004, 'bp', 2600, 1900, 1.4, 1); }],
   headshot: [.45, 3, .62, 30, t => { t.hiss(0, .004, 'hp', 3200, 2600, .8, .8).hit(0, 1480, .075, .7, GLASSY).hit(.002, 2220, .05, .3, GLASSY).thump(0, .025, 240, 120, .5, .01); }],
-  kill: [.7, 2, .6, 30, t => { t.thump(0, .06, 230, 95, 1, .025).sing(0, 440, .1, .45, CHORD).sing(.085, 587.33, .2, .5, CHORD).yard(.3); }],
-  hurt: [.3, 4, .6, 30, t => { t.thump(0, .045, 290, 115, 1.3, .02).hiss(0, .02, 'bp', 1300, 500, .8, 4).drive(2); }],
+  // a kill: a cheeky little laugh and a drawn-out "boy"
+  kill: [1.35, 3, .85, 30, t => { const EH = [[540, 6, 1.2], [1750, 9, .6], [2500, 10, .3]]; t.thump(0, .05, 230, 95, .5, .025);
+    for (const [a, f] of [[.03, 215], [.2, 190]]) t.hiss(a, .016, 'bp', 1500, 1200, .9, .3, .018).vowel(a + .025, .13, f, f * .82, EH, 5, .012, .5, .8);
+    t.thump(.4, .014, 210, 110, .7, .01).vowel(.41, .62, 128, 168, [[480, 6, 1.4, 340], [860, 7, 1, 1950], [2400, 9, .3, 2600]], 5, .018, .2, .9).yard(.3); }],
+  hurt: [.36, 6, .5, 30, t => { for (let i = 0; i < 15; i++) { const a = Math.pow(R(), 1.6) * .22; t.hiss(a, rr(.0012, .004), 'bp', rr(1400, 4600), 1300, rr(1.2, 2.5), rr(.35, 1) * (1 - a * 2.8)); } t.thump(0, .018, 260, 150, .09, .012); }],
+  // you go down: f, then a long falling ah
+  fah: [3, 3, .85, 30, t => { t.hiss(0, .04, 'bp', 5200, 4200, .9, .16, .05).hiss(.02, .04, 'hp', 3200, 2600, .8, .04, .05).vowel(.11, 2.5, 182, 84, [[760, 7, 1.3], [1180, 8, 1], [2500, 9, .4], [3400, 9, .16]], 5, .05, .4, 1.2).yard(.55, 1.2); }],
   death: [.8, 3, .65, 34, t => { t.thump(0, .07, 260, 90, 1.2, .03).hiss(0, .06, 'lp', 1500, 300, .8, 5, .003).drive(1.6).thump(.2, .035, 190, 100, .6, .015).hiss(.2, .025, 'lp', 1000, 400, .8, 1.8).yard(.4); }],
   respawn: [.9, 1, .32, 20, t => { t.hiss(0, .12, 'bp', 350, 1100, 1, .4, .16).hit(.1, 330, .2, .5, MALLET).hit(.2, 494, .28, .6, MALLET); }],
   // match
