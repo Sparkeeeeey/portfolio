@@ -65,8 +65,8 @@ class Build {
 const cache = {}, memo = (k, f) => cache[k] || (cache[k] = f());
 
 // ---- weapons: barrel along -Z, origin at the top of the pistol grip ----
-const TIP = { ak: [0, 0.047, -0.69], pistol: [0, 0.052, -0.17], knife: [0, 0.01, -0.3] };
-const SIGHT = { ak: 0.122, pistol: 0.088 };
+const TIP = { sniper: [0, 0.047, -0.86], ak: [0, 0.047, -0.69], pistol: [0, 0.052, -0.17], knife: [0, 0.01, -0.3] };
+const SIGHT = { sniper: 0.125, ak: 0.122, pistol: 0.088 };
 const parts = {
   ak() {
     const m = new Build(), mag = new Build(), bolt = new Build(), s = SIGHT.ak;
@@ -76,6 +76,17 @@ const parts = {
     m.box(0.034, 0.1, 0.045, C.wood, 0, -0.04, 0.04, -0.25);        // grip
     m.box(0.008, s - 0.05, 0.012, C.steel, 0, (s + 0.05) / 2, -0.62); // sight
     mag.box(0.03, 0.17, 0.062, C.steel, 0, -0.07, -0.16, 0.25);
+    return { main: m, mag, bolt };
+  },
+  sniper() {
+    const m = new Build(), mag = new Build(), bolt = new Build(), s = SIGHT.sniper;
+    m.box(0.044, 0.06, 0.5, C.poly, 0, 0.034, -0.16);               // body
+    m.box(0.042, 0.075, 0.28, C.poly, 0, 0.012, 0.21, 0.1);         // stock
+    m.box(0.02, 0.02, 0.48, C.steel, 0, 0.047, -0.62);              // barrel
+    m.box(0.034, 0.1, 0.045, C.poly, 0, -0.04, 0.04, -0.25);        // grip
+    m.box(0.044, 0.044, 0.24, C.dark, 0, s, -0.1); m.box(0.014, 0.035, 0.05, C.steel, 0, 0.083, -0.1); // scope and mount
+    mag.box(0.03, 0.07, 0.08, C.steel, 0, -0.02, -0.13);
+    bolt.box(0.04, 0.012, 0.016, C.edge, 0.036, 0.05, -0.02);
     return { main: m, mag, bolt };
   },
   pistol() {
@@ -97,7 +108,7 @@ const vmGeo = w => memo('vm' + w, () => { const p = parts[w](), o = {}; for (con
 
 // ---- character: a ball with a smaller ball for a head, weapon floating at its right side ----
 const BY = 0.64, BR = 0.48, HY = 1.42, HR = 0.3, PIV = 1.0;   // body and head centres + radii (hit shapes: P.rayBody), weapon pivot
-const hold = { ak: [0.42, 0.0, -0.42], pistol: [0.42, 0.02, -0.42], knife: [0.44, 0.0, -0.4] }, GS = 1.12;
+const hold = { sniper: [0.42, 0.0, -0.36], ak: [0.42, 0.0, -0.42], pistol: [0.42, 0.02, -0.42], knife: [0.44, 0.0, -0.4] }, GS = 1.12;
 const gunGeo = w => memo('gun' + w, () => {
   const b = new Build(), p = parts[w](), m = new T.Matrix4().compose(V(...hold[w]), new T.Quaternion().setFromEuler(new T.Euler(w === 'knife' ? 0.45 : 0, 0, 0)), V(GS, GS, GS));
   for (const q in p) b.join(p[q], m); return b.geo();
@@ -112,7 +123,7 @@ function makeCharacter(color) {
   const mk = (geo, m, y, par = root) => { const o = new T.Mesh(geo, m); o.position.y = y; o.castShadow = o.receiveShadow = true; par.add(o); return o; };
   group.add(root);
   const body = mk(g.body, bodyMat, BY), head = mk(g.head, bodyMat, HY), arms = new T.Group(); arms.position.y = PIV; root.add(arms);
-  const guns = {}; for (const w of ['ak', 'pistol', 'knife']) { guns[w] = mk(gunGeo(w), gunMat, 0, arms); guns[w].visible = w === 'ak'; }
+  const guns = {}; for (const w of ['ak', 'pistol', 'knife', 'sniper']) { guns[w] = mk(gunGeo(w), gunMat, 0, arms); guns[w].visible = w === 'ak'; }
   let cur = 'ak', cr = 0, kick = 0, mel = 0, rel = 0, dash = 0, dead = -1, t = Math.random() * 9, drop = 0, was = true;
   const lean = V(0, 0, 0), tmp = V(0, 0, 0), fall = [body, head, arms].map((o, i) => ({ o, v: V(0, 0, 0), r: [BR, HR, 0.06][i] }));
   function reset() {
@@ -165,15 +176,15 @@ const spriteMat = extra => {
 };
 
 // ---- first person ----
-const HIP = { ak: { p: [0.195, -0.205, -0.48], r: [0.02, 0.07, 0.03] }, pistol: { p: [0.135, -0.13, -0.38], r: [0.03, 0.09, 0.02] }, knife: { p: [0.2, -0.17, -0.38], r: [0.75, 0.5, -1.15] } };
-const ADS = { ak: -0.31, pistol: -0.44 };
+const HIP = { sniper: { p: [0.2, -0.21, -0.46], r: [0.02, 0.07, 0.03] }, ak: { p: [0.195, -0.205, -0.48], r: [0.02, 0.07, 0.03] }, pistol: { p: [0.135, -0.13, -0.38], r: [0.03, 0.09, 0.02] }, knife: { p: [0.2, -0.17, -0.38], r: [0.75, 0.5, -1.15] } };
+const ADS = { sniper: -0.34, ak: -0.31, pistol: -0.44 };
 function makeViewmodel(camera) {
   const group = new T.Group(); camera.add(group);
   const O = {}, starMat = new T.MeshBasicMaterial({ map: softTex(), color: 0xffdfae, transparent: true, fog: false, depthWrite: false, blending: T.AdditiveBlending });
   // The gun is drawn after everything else with a fresh depth buffer, so it never pokes into walls.
   const wipe = new T.Mesh(new T.BufferGeometry().setAttribute('position', new T.Float32BufferAttribute([0, 0, 0, 0, 0, 0, 0, 0, 0], 3)), new T.MeshBasicMaterial({ transparent: true, colorWrite: false, depthWrite: false, depthTest: false }));
   wipe.frustumCulled = false; wipe.renderOrder = 9000; wipe.onBeforeRender = r => { r.state.buffers.depth.setMask(true); r.clearDepth(); }; group.add(wipe);
-  for (const w of ['ak', 'pistol', 'knife']) {
+  for (const w of ['ak', 'pistol', 'knife', 'sniper']) {
     const o = O[w] = { g: new T.Group() }, geo = vmGeo(w); group.add(o.g); o.g.visible = false;
     for (const k in geo) { const m = o[k] = new T.Mesh(geo[k], viewMat); m.frustumCulled = false; m.renderOrder = 9001; o.g.add(m); }
     o.tip = new T.Object3D(); o.tip.position.set(...TIP[w]); o.g.add(o.tip);
@@ -210,7 +221,7 @@ function makeViewmodel(camera) {
       if (o.star) { o.star.visible = flash > 0; o.bolt.position.z = slide * (cur === 'ak' ? 0.075 : 0.034); } flash -= dt;
       // reload: tilt, mag out, mag in, rack
       if (rt >= 0) {
-        rt += dt / rd; const q = Math.min(1, rt), k = span(q, 0, 0.14) * (1 - span(q, 0.86, 1)), dn = span(q, 0.16, 0.34) * (1 - span(q, 0.4, 0.58)), ak = cur === 'ak', rack = span(q, 0.7, 0.77) * (1 - span(q, 0.78, 0.82));
+        rt += dt / rd; const q = Math.min(1, rt), k = span(q, 0, 0.14) * (1 - span(q, 0.86, 1)), dn = span(q, 0.16, 0.34) * (1 - span(q, 0.4, 0.58)), ak = cur !== 'pistol', rack = span(q, 0.7, 0.77) * (1 - span(q, 0.78, 0.82));
         px -= k * 0.05; py += k * (ak ? 0.055 : 0.035); rx += k * 0.24 - rack * 0.06; rz -= k * (ak ? 0.38 : 0.3); ry += k * 0.16;
         o.mag.position.set(-dn * 0.05, -dn * 0.34, dn * 0.1); o.mag.rotation.x = dn * 0.5; o.mag.visible = !(q > 0.33 && q < 0.4);
         if (rack) o.bolt.position.z = rack * (ak ? 0.075 : 0.034);
