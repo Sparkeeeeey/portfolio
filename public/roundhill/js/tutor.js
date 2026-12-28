@@ -30,7 +30,7 @@ floor(42.9, 49); sides(44, 73, 5, 'stone'); sign(45, 'DASH'); pit(49, 56); floor
 // 6 flat: a slot under a wall
 floor(72.5, 97.5); sides(73, 84); sign(74, 'GO FLAT'); across(76.5, 80, .75, 5, 'concrete', { tall: 1 });
 // 7 super jump
-sides(84, 90, 6.5, 'stone'); sign(82, 'SUPER JUMP'); across(86.5, 88, 0, 4.8, 'concrete');
+sides(84, 90, 6.5, 'stone'); sign(82, 'SUPER JUMP'); across(86.5, 88, 0, 3.9, 'concrete');
 // 8 team jump
 sides(90, 100, 11); sign(91, 'TEAM JUMP'); across(96, 97.5, 0, 9, 'stone');
 // 9 to 15 shooting range
@@ -72,7 +72,7 @@ function make(api) {
     { name: 'Dash', text: 'Press {dash} to dash, even in the air. Run, jump, then dash to clear this gap.', ...past(56.3) },
     { name: 'Double dash', text: 'You carry two dashes. Run, jump, dash, then dash again. In a match each one takes 9 seconds to come back.', ...past(72.8) },
     { name: 'Go flat', text: 'Hold {crouch} to go flat as a pancake and slide under the wall. Flat also hides you behind low cover.', ...past(80.6) },
-    { name: 'Super jump', text: 'Go flat with {crouch}, then press {jump}. Hold {fwd} in the air to sail over the wall. It is ready again after 3 seconds.', ...past(88.4) },
+    { name: 'Super jump', text: 'Go flat with {crouch}, then press {jump}. Hold {fwd} in the air to get over the wall. It takes you up one floor and is ready again after 3 seconds.', ...past(88.4) },
     { name: 'Team jump', text: 'Two flat players stacked up fly almost twice as high. Walk onto your flat teammate, go flat with {crouch}, press {jump}, and hold {fwd}.', begin() { clear(); dummy('pal', 0, 94, { team: 0, name: 'Teammate', pal: true, face: 0 }); }, ...past(97.9) },
     { name: 'Shoot', text: 'Shoot with {fire}. Stop moving first, because running makes you miss. Knock out the 3 dummies.', ...drill([[-1.8, 107], [1.9, 109], [0, 112]], w => w !== 'knife' && w !== 'nade', 'Use your gun for this one') },
     { name: 'Reload', text: 'You reload by yourself when the gun is empty. Press {reload} to do it early.', begin() { clear(); const e = me(), w = e.weapon; if (!GUN[w].melee) e.mag[w] = Math.min(e.mag[w], GUN[w].mag - 4); }, done: () => { const e = me(), w = GUN[e.weapon]; return !w.melee && !e.reloading && e.mag[e.weapon] >= w.mag; } },
