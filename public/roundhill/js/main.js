@@ -9,7 +9,7 @@ const COLORS = ['#d8452e', '#2f7fd6', '#f0a81e', '#8a4fd0', '#e8468f', '#18b3c4'
 // Colours are relative to whoever is looking: you and your team are blue, every enemy is red
 const BLUE = '#2f7fd6', RED = '#d8452e', sideC = t => !me || t === me.team ? BLUE : RED;
 const RULES = { ffa: { name: 'Free for all', time: 300 }, koth: { name: 'King of the Hill', time: 300, move: 45 } };
-const CAP = 12, HP = 100, SH = 50, DASH_CD = 9, DASHES = 2, REST = 8, REGEN = 3, BOTS = { ffa: 9, koth: 8 }, FULL = 10, // free for all: bots fill the match up to 10 players, each person takes a bot's place. King of the Hill: 4 bots a team
+const CAP = 12, HP = 100, SH = 50, DASH_CD = 9, DASHES = 2, REST = 8, REGEN = 3, BOTS = { ffa: 9, koth: 8 }, GOAL = 15, FULL = 10, // free for all: bots fill the match up to 10 players, each person takes a bot's place. King of the Hill: 4 bots a team
   MOST = 14, SKILL = { off: 0, easy: .2, normal: .48, hard: .8 }, HOP_STEP = .8, HOP_MAX = 7.2, SUPER = 12.9, SQUASH = .15, LEAP_CD = 3, TEAM = 20.4;
 
 /* ---------- settings ---------- */
@@ -85,7 +85,7 @@ const match = { id: 0, mode: 'ffa', left: 0, ph: 'play', z: 0, zt: 0, sc: [0, 0]
 let evenT = 0, host = false, hostGone = 0, acc = 0, evS = [], evH = [], seq = 1, joinT = 0; const seen = new Map();
 const pushS = a => { evS.push([seq++, ...a]); if (evS.length > 18) evS.shift(); }, pushH = a => { evH.push([seq++, ...a]); if (evH.length > 14) evH.shift(); };
 function fresh() { Object.assign(match, { id: match.id + 1, left: RULES[match.mode].time, ph: 'play', z: 0, zt: RULES.koth.move, sc: [0, 0], own: -1 }); reset(); }
-function reset() { nades.length = 0; G.smokes.length = 0; if (host) match.pk = []; for (const e of ents.values()) { e.kills = 0; e.deaths = 0; e.run = 0; e.powT = 0; if (e.mine) spawn(e); } $('end').hidden = true; feed.textContent = ''; if (playing) say(RULES[match.mode].name, match.mode === 'ffa' ? '5 minutes. Most kills wins.' : 'Hold the ring. Most points in 5 minutes wins.', 3); }
+function reset() { nades.length = 0; G.smokes.length = 0; if (host) match.pk = []; for (const e of ents.values()) { e.kills = 0; e.deaths = 0; e.run = 0; e.powT = 0; if (e.mine) spawn(e); } $('end').hidden = true; feed.textContent = ''; if (playing) say(RULES[match.mode].name, match.mode === 'ffa' ? `First to ${GOAL} kills, or most kills after 5 minutes.` : 'Hold the ring. Most points in 5 minutes wins.', 3); }
 const leader = () => [...ents.values()].sort((a, b) => b.kills - a.kills || a.deaths - b.deaths)[0];
 const humans = () => [...ents.values()].filter(e => !e.bot);
 // Bots belong to the match, not to one player: anyone can change them, whoever runs the match carries it out
@@ -113,7 +113,8 @@ function hostTick(dt) {
     if (match.own === 0 || match.own === 1) match.sc[match.own] += dt;
     match.zt -= dt; if (match.zt <= 0) { match.zt = R.move; match.z = (match.z + 1) % MAP.zones.length; match.own = -1; }
   }
-  if (match.left <= 0) { match.ph = 'end'; match.left = 9; }
+  if (match.left <= 0 || match.mode === 'ffa' && match.ph === 'play' && match.left < R.time - 5 && leader().kills >= GOAL) { // free for all: time is up, or somebody got there first. The first seconds are skipped: last round's score can still be on its way
+    match.ph = 'end'; match.left = 9; }
 }
 let shownEnd = 0;
 function endScreen() {
@@ -583,7 +584,7 @@ function hud(dt) {
   $('dash').className = 'n' + me.dashN; $('dashf').style.transform = `scaleY(${me.dashN === DASHES ? 1 : (1 - me.dashCd / DASH_CD).toFixed(2)})`; txt('dasht', me.dashN ? dashKey : Math.ceil(me.dashCd));
   $('nade').className = me.nadeCd > 0 && !me.spare ? '' : 'on'; { const c = me.spare + (me.nadeCd <= 0 ? 1 : 0); txt('naden', c > 1 ? 'x' + c : ''); } $('nadef').style.transform = `scaleY(${(1 - me.nadeCd / W.nade.cd).toFixed(2)})`; { const c = !!me.cook && me.alive; if ($('charge').hidden === c) $('charge').hidden = !c; if (c) $('chargef').style.transform = `scaleX(${me.power.toFixed(2)})`; } $('leapb').className = me.leapCd > 0 ? '' : 'on'; $('leapf').style.transform = `scaleX(${(1 - me.leapCd / LEAP_CD).toFixed(2)})`; txt('leapt', me.leapCd > 0 ? 'Super jump ' + Math.ceil(me.leapCd) : pal(me) ? 'Team jump ready' : me.on && !me.crouch ? 'Go flat, then jump' : 'Super jump'); txt('nadet', me.nadeCd > 0 && !me.spare ? Math.ceil(me.nadeCd) : nadeKey);
   const t = Math.max(0, match.left | 0); txt('clock', match.ph === 'end' ? '0:00' : (t / 60 | 0) + ':' + String(t % 60).padStart(2, '0'));
-  if (match.mode === 'ffa') { const l = [...ents.values()].filter(e => e !== me).sort((a, b) => b.kills - a.kills)[0]; txt('sa', me.kills); txt('sb', l ? l.kills : 0); txt('la', 'You'); txt('lb', l ? l.name : ''); $('sa').style.background = css(me); $('sb').style.background = l ? css(l) : '#555'; txt('sub', 'Most kills'); }
+  if (match.mode === 'ffa') { const l = [...ents.values()].filter(e => e !== me).sort((a, b) => b.kills - a.kills)[0]; txt('sa', me.kills); txt('sb', l ? l.kills : 0); txt('la', 'You'); txt('lb', l ? l.name : ''); $('sa').style.background = css(me); $('sb').style.background = l ? css(l) : '#555'; txt('sub', 'First to ' + GOAL); }
   else { const m = me.team, s = match.sc; txt('sa', s[m] | 0); txt('sb', s[1 - m] | 0); txt('la', 'Your team'); txt('lb', 'Enemies'); $('sa').style.background = BLUE; $('sb').style.background = RED; txt('sub', match.own === 2 ? 'Contested' : match.own < 0 ? 'Ring is open' : (match.own === m ? 'Your team holds it' : 'Enemies hold it')); }
   if (ents.size < 2 && match.ph === 'play') { txt('sub', 'Waiting for players'); txt('lb', ''); }
   // crosshair: gap follows the real spread
@@ -668,7 +669,7 @@ async function start() {
   let col = 0; while (cols.has(col) && col < 7) col++;
   me = mk('me', { mine: true, main: MAIN.includes(set.gun) ? set.gun : 'ak', name: set.name, color: col, team: c[0] > c[1] ? 1 : 0 }); if (hero) hero.group.visible = false;
   storeOn = false; $('store').hidden = true; labels();
-  playing = true; spawn(me); camY = me.y; document.body.className = 'in'; b.disabled = false; b.textContent = 'Play'; pause(!locked); say(RULES[match.mode].name, match.mode === 'ffa' ? '5 minutes. Most kills wins.' : 'Your team is blue, enemies are red. Hold the ring.', 3.5);
+  playing = true; spawn(me); camY = me.y; document.body.className = 'in'; b.disabled = false; b.textContent = 'Play'; pause(!locked); say(RULES[match.mode].name, match.mode === 'ffa' ? `First to ${GOAL} kills, or most kills after 5 minutes.` : 'Your team is blue, enemies are red. Hold the ring.', 3.5);
 }
 async function quit() { playing = false; if (tut) endTut(); fallen = null; if (ghost) ghost.group.visible = false; storeOn = false; scoped = false; $('store').hidden = $('scope').hidden = $('charge').hidden = true; nades.length = 0; G.smokes.length = 0; nadeTick(1); match.pk = []; pickM.forEach(g => g.visible = false); for (const e of [...ents.values()]) drop(e); me = null; document.body.className = ''; for (const i of ['pause', 'dead', 'end', 'board', 'say']) $(i).hidden = true; if (document.pointerLockElement) document.exitPointerLock(); free = locked = false; feed.textContent = ''; await Net.leave(); }
 /* ---------- tutorial: see js/tutor.js for the course and its lessons ---------- */
