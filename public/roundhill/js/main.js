@@ -1,16 +1,16 @@
 // The game: input, movement, gunplay, modes, sync, HUD.
 {
-const { P, W, MAP, Art, Sfx, Net } = G, $ = id => document.getElementById(id), WN = ['ak', 'pistol', 'knife', 'sniper'], MAIN = ['ak', 'sniper'], AMMO = ['ak', 'sniper', 'pistol'];
+const { P, W, MAP, Art, Sfx, Net, Bots } = G, $ = id => document.getElementById(id), WN = ['ak', 'pistol', 'knife', 'sniper'], MAIN = ['ak', 'sniper'], AMMO = ['ak', 'sniper', 'pistol'];
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v, lerp = (a, b, t) => a + (b - a) * t, rnd = Math.random, now = () => performance.now() / 1000;
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), num = (v, d = 0) => Number.isFinite(v) ? v : d, r2 = v => Math.round(v * 100) / 100, r3 = v => Math.round(v * 1000) / 1000;
 const COLORS = ['#d8452e', '#2f7fd6', '#f0a81e', '#8a4fd0', '#e8468f', '#18b3c4', '#f2f2ee', '#3b3f8f'];
 // Colours are relative to whoever is looking: you and your team are blue, every enemy is red
 const BLUE = '#2f7fd6', RED = '#d8452e', sideC = t => !me || t === me.team ? BLUE : RED;
-const RULES = { ffa: { name: 'Free for all', goal: 20, time: 360 }, koth: { name: 'King of the Hill', goal: 100, time: 480, move: 45 } };
-const CAP = 12, HP = 100, SH = 50, DASH_CD = 9, DASHES = 2, REST = 8, REGEN = 3, HOP_STEP = .8, HOP_MAX = 7.2;
+const RULES = { ffa: { name: 'Free for all', goal: 20, time: 360, fill: 6 }, koth: { name: 'King of the Hill', goal: 100, time: 480, fill: 8, move: 45 } };
+const CAP = 12, HP = 100, SH = 50, DASH_CD = 9, DASHES = 2, REST = 8, REGEN = 3, SKILL = { off: 0, easy: .2, normal: .48, hard: .8 }, HOP_STEP = .8, HOP_MAX = 7.2;
 
 /* ---------- settings ---------- */
-const set = { name: '', sens: 0.45, fov: 103, vol: 0.7, gfx: 'low', gun: 'ak', mode: 'ffa', xType: 'cross', xColor: '#7dffb2', xSize: 7, xThick: 2, xGap: 3, xAlpha: 1, xOut: 'on', xMove: 'on', binds: {} };
+const set = { name: '', sens: 0.45, fov: 103, vol: 0.7, gfx: 'low', bots: 'normal', gun: 'ak', mode: 'ffa', xType: 'cross', xColor: '#7dffb2', xSize: 7, xThick: 2, xGap: 3, xAlpha: 1, xOut: 'on', xMove: 'on', binds: {} };
 try { Object.assign(set, JSON.parse(localStorage.getItem('roundhill') || '{}')); } catch {}
 // action: [label, default key]. Mouse buttons are Mouse0-4; the wheel is WheelUp / WheelDown.
 const ACTS = { fwd: ['Forward', 'KeyW'], back: ['Back', 'KeyS'], left: ['Left', 'KeyA'], right: ['Right', 'KeyD'], jump: ['Jump', 'Space'], crouch: ['Crouch', 'KeyC'], walk: ['Walk quietly', 'ShiftLeft'], dash: ['Dash', 'KeyE'], fire: ['Shoot', 'Mouse0'], ads: ['Aim, heavy swing', 'Mouse2'], nade: ['Grenade, hold for distance', 'KeyG'], reload: ['Reload', 'KeyR'], store: ['Store', 'KeyB'], ak: ['Main gun', 'Digit1'], pistol: ['Sidearm', 'Digit2'], knife: ['Club', 'Digit3'], last: ['Last weapon', 'KeyQ'], scores: ['Scores', 'Tab'] };
@@ -64,14 +64,35 @@ function spawn(e) {
 }
 
 /* ---------- match ---------- */
-const match = { id: 0, mode: 'ffa', left: 0, ph: 'play', z: 0, zt: 0, sc: [0, 0], own: -1, pk: [] };
+const match = { id: 0, mode: 'ffa', left: 0, ph: 'play', z: 0, zt: 0, sc: [0, 0], own: -1, pk: [], bl: 'normal' };
 let evenT = 0, host = false, hostGone = 0, acc = 0, evS = [], evH = [], seq = 1, joinT = 0; const seen = new Map();
 const pushS = a => { evS.push([seq++, ...a]); if (evS.length > 10) evS.shift(); }, pushH = a => { evH.push([seq++, ...a]); if (evH.length > 14) evH.shift(); };
 function fresh() { Object.assign(match, { id: match.id + 1, left: RULES[match.mode].time, ph: 'play', z: 0, zt: RULES.koth.move, sc: [0, 0], own: -1 }); reset(); }
 function reset() { nades.length = 0; if (host) match.pk = []; for (const e of ents.values()) { e.kills = 0; e.deaths = 0; if (e.mine) spawn(e); } $('end').hidden = true; feed.textContent = ''; if (playing) say(RULES[match.mode].name, match.mode === 'ffa' ? 'First to 20 kills' : 'Hold the ring. First team to 100', 3); }
 const leader = () => [...ents.values()].sort((a, b) => b.kills - a.kills || a.deaths - b.deaths)[0];
+const humans = () => [...ents.values()].filter(e => !e.bot);
+// Bots belong to the match, not to one player: anyone can change them, whoever runs the match carries it out
+function setBots(v, tell = true) {
+  if (!(v in SKILL)) return; set.bots = v; save(); if (!playing) return; if (host) useBots(v); else if (tell) pushH(['b', v]);
+}
+function useBots(v) { if (match.bl === v) return; match.bl = v; for (const e of ents.values()) if (e.bot && e.brain) e.brain.skill = SKILL[v]; botNews(); }
+function botNews() { say('', match.bl === 'off' ? 'Bots turned off' : 'Bots set to ' + match.bl, 2.2); }
 function hostTick(dt) {
-  const R = RULES[match.mode]; if (match.ph === 'play' && ents.size < 2) return; // alone: the clock and scoring wait for someone to join
+  const R = RULES[match.mode], hs = humans(), bots = [...ents.values()].filter(e => e.bot), want = match.bl === 'off' ? 0 : Math.max(0, R.fill - hs.length);
+  if (bots.length > want) { // a person took a place: remove a bot from the fuller team, weakest score first
+    const c = [0, 0]; for (const e of ents.values()) c[e.team]++; const big = c[0] > c[1] ? 0 : 1;
+    drop(bots.sort((a, b) => (match.mode === 'koth' ? (b.team === big) - (a.team === big) : 0) || a.kills - b.kills)[0]);
+  }
+  else if (bots.length < want) {
+    let i = 0; while (ents.has('b' + i)) i++;
+    const used = new Set(bots.map(b => b.ni)); let ni = 0; do ni = rnd() * Bots.names.length | 0; while (used.has(ni));
+    const all = [...ents.values()], t0 = all.filter(e => e.team === 0).length;
+    const b = mk('b' + i, { bot: true, mine: true, ni, name: Bots.names[ni], color: i + 1, team: t0 * 2 > all.length ? 1 : 0, brain: Bots.newBrain(clamp(SKILL[match.bl] + (rnd() - .5) * .2, 0, 1)) }); spawn(b);
+  } else if (match.mode === 'koth') { // keep teams even with bots
+    const c = [0, 0]; for (const e of ents.values()) c[e.team]++; const big = c[0] > c[1] ? 0 : 1;
+    if (c[big] - c[1 - big] > 1) { const b = bots.find(b => b.team === big); if (b) { b.team = 1 - big; spawn(b); } }
+  }
+  if (match.ph === 'play' && ents.size < 2) return; // alone: the clock and scoring wait for someone to join
   match.left -= dt;
   if (match.ph === 'end') { if (match.left <= 0) fresh(); return; }
   if (match.mode === 'koth') {
@@ -254,8 +275,8 @@ function step(e, i, dt) {
     // Bunny hopping: a jump pressed up to 0.12 s early still counts, holding jump repeats it, and a hop on landing skips ground grip.
     e.jumpT = i.jump ? .12 : Math.max(0, (e.jumpT || 0) - dt);
     if (e.jumpT > 0 && e.ground && !stop) { e.vy = 6.9; e.ground = false; e.jumpT = 0; Sfx.play('jump', e === me ? null : e, .5); }
-    if (e.ground) {
-      const a = (l > .05 ? (back ? 150 : 95) : 70) * dt; if (al > 0) { const k = Math.min(1, a / al); e.vx += ax * k; e.vz += az * k; }
+    if (e.ground || e.bot) {
+      const a = (e.bot ? (e.ground ? 27 : 8) : l > .05 ? (back ? 150 : 95) : 70) * dt; if (!(!e.ground && l < .05) && al > 0) { const k = Math.min(1, a / al); e.vx += ax * k; e.vz += az * k; }
     } else if (l > .05) { // in the air, speed is only gained by steering across your direction of travel
       const n = Math.hypot(wx, wz), ux = wx / n, uz = wz / n, sp = Math.hypot(e.vx, e.vz), cur = e.vx * ux + e.vz * uz, slow = sp < top * .75, add = Math.min(top, slow ? top * .75 : HOP_STEP) - cur;
       if (add > 0) { const g = Math.min(add, (slow ? 16 : 60) * dt); e.vx += ux * g; e.vz += uz * g; }
@@ -272,7 +293,7 @@ function step(e, i, dt) {
   if (e.reloading) { e.relT -= dt; if (e.relT <= 0) { e.mag[e.weapon] = w.mag; e.reloading = false; if (e === me) Sfx.play('reloadEnd', null); } }
   const dry = !w.melee && e.mag[e.weapon] <= 0, canRel = !w.melee && !e.reloading && !e.equipT && e.mag[e.weapon] < w.mag;
   if (canRel && (i.reload || (dry && !i.fire))) { e.reloading = true; e.relT = w.reload; if (e === me) vm.reload(w.reload); Sfx.play('reload', e === me ? null : e, .7); }
-  const press = (i.fire || (w.melee && i.alt)) && (w.auto || !e.trig || w.melee);
+  const press = (i.fire || (w.melee && i.alt)) && (w.auto || !e.trig || w.melee || e.bot);
   if (press && !stop && e.fireT <= 0 && !e.equipT && !e.reloading && e.dashT <= 0 && !e.cook) {
     if (w.melee) { const alt = !!i.alt && !i.fire; stab(e, alt); e.fireT = alt ? w.altGap : w.gap; }
     else if (dry) { if (!e.trig && e === me) Sfx.play('empty', null); }
@@ -315,6 +336,7 @@ function hear(peer, p) {
   for (const v of S) if (Array.isArray(v) && v[0] > s.n) { const e = ents.get(v[1]), wn = WN[v[2]]; if (!e || e.mine || !wn) continue; if (wn === 'knife') { e.model && e.model.melee(); Sfx.play('knife', e); } else shotFx(e, wn, { x: num(v[3]), y: num(v[4]), z: num(v[5]) }); }
   for (const v of H) if (Array.isArray(v) && v[0] > s.n) {
     if (v[1] === 'h') { const e = ents.get(v[2]); if (e && e.mine && e.life === v[7] && ents.has(v[3])) damage(e, clamp(num(v[4]), 0, 160), v[3], String(v[5]), String(v[6])); }
+    else if (v[1] === 'b') { if (host && v[2] in SKILL) useBots(v[2]); }
     else if (v[1] === 't') taken.add(v[2]);
     else if (v[1] === 'g') { const e = ents.get(v[2]), g = v.slice(3, 9).map(x => clamp(num(x), -60, 60)); if (e && !e.mine && g.length === 6) { launch(e.id, { x: g[0], y: g[1], z: g[2] }, { x: g[3], y: g[4], z: g[5] }); Sfx.play('throw', e); } }
     else if (v[1] === 'k') { const e = ents.get(v[2]); if (e && !e.mine) onKill(v[2], v[3], String(v[4]), String(v[5])); }
@@ -322,7 +344,8 @@ function hear(peer, p) {
   s.n = Math.max(s.n, top);
 }
 function takeMatch(m) {
-  if (!m || typeof m !== 'object') return; const id = m.id | 0, mode = m.mode === 'koth' ? 'koth' : 'ffa', fresh = id !== match.id || mode !== match.mode; match.mode = mode;
+  if (!m || typeof m !== 'object') return; if (typeof m.bl === 'string' && m.bl in SKILL && m.bl !== match.bl) { const first = !match.id; match.bl = m.bl; if (!first) botNews(); }
+  const id = m.id | 0, mode = m.mode === 'koth' ? 'koth' : 'ffa', fresh = id !== match.id || mode !== match.mode; match.mode = mode;
   Object.assign(match, { id, left: num(m.left), ph: m.ph === 'end' ? 'end' : 'play', z: clamp(m.z | 0, 0, MAP.zones.length - 1), zt: num(m.zt), sc: [num(m.sc && m.sc[0]), num(m.sc && m.sc[1])], own: num(m.own, -1), pk: (Array.isArray(m.pk) ? m.pk : []).slice(0, PICKS).filter(p => Array.isArray(p) && p.length === 4 && p.every(Number.isFinite)) }); if (fresh) reset();
 }
 function sync(dt) {
@@ -330,29 +353,30 @@ function sync(dt) {
   let hp = null; for (const p of others) if (p.presence.m && (!hp || p.peer < hp.peer)) hp = p;
   const selfP = ps.find(p => p.sameTab), pid = selfP ? selfP.peer : 'me';
   if (pid !== me.id) { ents.delete(me.id); me.id = pid; ents.set(pid, me); live.add(pid); }
-  if (host && hp && hp.peer < pid) { host = false; Net.send({ m: null }); }
+  if (host && hp && hp.peer < pid) { host = false; for (const e of [...ents.values()]) if (e.bot) drop(e); Net.send({ m: null, b: null }); }
   if (!host && !hp) { hostGone += dt; const first = others.filter(p => p.presence.a && !p.presence.idle).every(p => num(p.presence.j) > joinT || (num(p.presence.j) === joinT && p.peer > pid));
-    if ((hostGone > (T - startT < 3 && others.length ? 1.6 : .5) || !others.length) && first && !document.hidden) { host = true; if (!match.id) fresh(); } } else hostGone = 0;
+    if ((hostGone > (T - startT < 3 && others.length ? 1.6 : .5) || !others.length) && first && !document.hidden) { host = true; for (const e of ents.values()) if (e.bot) { e.mine = true; e.brain = Bots.newBrain(SKILL[match.bl] || .5); for (const w of AMMO) e.mag[w] = W[w].mag; } if (!match.id) fresh(); } } else hostGone = 0;
   for (const p of others) {
     const q = p.presence; if (!q.a || q.idle) continue; live.add(p.peer); let e = ents.get(p.peer);
     if (!e) e = mk(p.peer);
     e.name = String(q.n || 'Player').slice(0, 14); const c = num(q.c) | 0; e.color = Math.abs(c) % COLORS.length;
     if (e.src !== q.a) { e.src = q.a; dec(e, q.a); }
-    if (p === hp && !host) { takeMatch(q.m); }
+    if (p === hp && !host) { takeMatch(q.m);
+      for (const b of Array.isArray(q.b) ? q.b.slice(0, 10) : []) { if (!Array.isArray(b) || !/^b\d+$/.test(b[0])) continue; live.add(b[0]); const x = ents.get(b[0]) || mk(b[0], { bot: true }); x.ni = Math.abs(b[1] | 0) % Bots.names.length; x.name = Bots.names[x.ni]; x.color = Math.abs(b[2] | 0); if (x.src !== q.b) { x.src = q.b; dec(x, b.slice(3)); } } }
     hear(p.peer, q);
   }
-  for (const e of [...ents.values()]) if (!live.has(e.id)) drop(e);
+  for (const e of [...ents.values()]) if (!live.has(e.id) && !(e.bot && (host || !hp))) drop(e);
   for (const k of [...seen.keys()]) if (!others.some(p => p.peer === k)) seen.delete(k);
-  if (match.mode === 'koth' && (evenT += dt) > 1.5) { evenT = 0;
+  if (match.mode === 'koth' && humans().length === ents.size && (evenT += dt) > 1.5) { evenT = 0;
     const n = [0, 0]; for (const e of ents.values()) n[e.team]++;
     if (n[me.team] - n[1 - me.team] > 1 && others.every(p => { const e = ents.get(p.peer); return !e || e.team !== me.team || num(p.presence.j) < joinT || (num(p.presence.j) === joinT && p.peer < pid); })) { me.team = 1 - me.team; spawn(me); say('Teams evened up', 'You switched sides. Your team is still blue.', 3); }
   }
   acc += dt; if (acc > .045) { acc = 0;
     const o = { n: set.name, c: me.color, j: joinT, a: enc(me), s: evS.slice(), h: evH.slice(), idle: null };
-    if (host) { o.m = { id: match.id, mode: match.mode, left: r2(match.left), ph: match.ph, z: match.z, zt: r2(match.zt), sc: match.sc.map(r2), own: match.own, pk: match.pk }; }
+    if (host) { o.m = { id: match.id, mode: match.mode, left: r2(match.left), ph: match.ph, z: match.z, zt: r2(match.zt), sc: match.sc.map(r2), own: match.own, pk: match.pk, bl: match.bl }; o.b = [...ents.values()].filter(e => e.bot).map(e => [e.id, e.ni, e.color, ...enc(e)]); }
     Net.send(o); }
 }
-document.addEventListener('visibilitychange', () => { if (!playing) return; if (document.hidden && Net.online) { host = false; Net.send({ idle: 1, m: null }); } });
+document.addEventListener('visibilitychange', () => { if (!playing) return; if (document.hidden && Net.online) { host = false; Net.send({ idle: 1, m: null, b: null }); } });
 
 /* ---------- input ---------- */
 const keys = { ads: false }, look = { yaw: 0, pitch: 0 }, edge = {}; let locked = false, free = false, sway = [0, 0];
@@ -428,7 +452,7 @@ const hurts = [], hurtEl = [0, 1, 2, 3].map(() => { const i = document.createEle
 const ROWS = [...Array(14)].map(() => { const li = document.createElement('li'), i = document.createElement('i'), n = document.createElement('span'), k = document.createElement('b'); li.append(i, n, k); li.hidden = true; $('list').append(li); return { li, i, n, k }; });
 function drawList() {
   const l = [...ents.values()].sort((a, b) => b.kills - a.kills || a.deaths - b.deaths || (a.id < b.id ? -1 : 1));
-  ROWS.forEach((r, x) => { const e = l[x]; r.li.hidden = !e; if (!e) return; const c = css(e); if (r.c !== c) r.i.style.background = r.c = c; txt(r.n, e.name + (e === me ? ' (you)' : '')); txt(r.k, e.kills); r.li.className = (e === me ? 'me' : ''); });
+  ROWS.forEach((r, x) => { const e = l[x]; r.li.hidden = !e; if (!e) return; const c = css(e); if (r.c !== c) r.i.style.background = r.c = c; txt(r.n, e.name + (e.bot ? ' (bot)' : e === me ? ' (you)' : '')); txt(r.k, e.kills); r.li.className = (e === me ? 'me' : '') + (e.bot ? ' bot' : ''); });
 }
 function board(on) { $('board').hidden = !on; if (on) drawBoard(); }
 function drawBoard() {
@@ -465,7 +489,7 @@ function hud(dt) {
   { const v = me.alive ? (clamp((60 - me.hp) / 60, 0, 1) * .6 + clamp(.3 - (T - me.hurtAt), 0, .3) * .6).toFixed(2) : '0.00'; if (v !== vigV) $('vig').style.opacity = vigV = v; }
   if (!me.alive) txt('back', Math.max(0, Math.ceil(2.6 - (T - me.deadAt))));
   const zm = $('zm'); if (match.mode === 'koth') { const z = MAP.zones[match.z]; proj.set(z.x, z.y + 2.4, z.z).project(cam); const beh = proj.z > 1; let x = (proj.x * (beh ? -1 : 1) * .5 + .5) * innerWidth, y = beh ? innerHeight * .82 : (-proj.y * .5 + .5) * innerHeight; if (beh) x = proj.x < 0 ? innerWidth - 60 : 60; zm.hidden = false; zm.style.transform = `translate(${clamp(x, 50, innerWidth - 50)}px,${clamp(y, 110, innerHeight - 130)}px) translate(-50%,-50%)`; zm.style.background = match.own === 0 || match.own === 1 ? sideC(match.own) : '#10161a'; txt('zd', Math.round(Math.hypot(z.x - me.x, z.z - me.z)) + ' m'); txt('zn', z.name); } else zm.hidden = true;
-  if (hudN++ % (set.gfx === 'high' ? 4 : 8) === 0) minimap(); if (hudN % 15 === 0) { drawList(); if (!$('board').hidden) drawBoard(); const c = MAP.callouts.find(c => me.x >= c.x0 && me.x <= c.x1 && me.z >= c.z0 && me.z <= c.z1); txt('place', c ? c.name : MAP.name); txt('net', Net.online ? `${ents.size} playing, ${Net.info().here} connected` : 'Offline'); }
+  if (hudN++ % (set.gfx === 'high' ? 4 : 8) === 0) minimap(); if (hudN % 15 === 0) { drawList(); if (!$('board').hidden) drawBoard(); const c = MAP.callouts.find(c => me.x >= c.x0 && me.x <= c.x1 && me.z >= c.z0 && me.z <= c.z1); txt('place', c ? c.name : MAP.name); txt('net', Net.online ? `${humans().length} playing, ${Net.info().here} connected` : 'Offline'); }
 }
 
 /* ---------- names over friends ---------- */
@@ -479,7 +503,11 @@ function tick(dt) {
   sync(dt); if (host) hostTick(dt);
   noises = noises.filter(n => T - n.t < 3); const n = Math.max(1, Math.ceil(dt / .018)), h = dt / n, inp = input(), all = [...ents.values()];
   const zone = match.mode === 'koth' ? MAP.zones[match.z] : null;
-  for (let k = 0; k < n; k++) for (const e of all) if (e.mine && ents.has(e.id)) step(e, inp, h), e === me && (inp.nade = inp.dash = inp.weapon = inp.reload = null, inp.jump = keys.jump, inp.fire = keys.fire, inp.alt = keys.ads);
+  for (const e of all) if (e.mine && e.bot) {
+    if (e.alive) { const w = { ents: all.filter(o => o === e || (foe(e, o) && o.safeT <= 0)), mode: match.mode, zone, time: T, noises: noises.filter(q => { const o = ents.get(q.id); return o && foe(e, o); }) }; try { e.inp = Bots.think(e.brain, e, w, dt) || {}; } catch (err) { if (!G.botErr) console.error(G.botErr = err); e.inp = { yaw: e.yaw, pitch: e.pitch }; } }
+    if (!Number.isFinite(e.inp && e.inp.yaw)) e.inp = { yaw: e.yaw, pitch: 0 };
+  }
+  for (let k = 0; k < n; k++) for (const e of all) if (e.mine && ents.has(e.id)) step(e, e === me ? inp : e.inp || { yaw: e.yaw, pitch: 0 }, h), e === me && (inp.nade = inp.dash = inp.weapon = inp.reload = null, inp.jump = keys.jump, inp.fire = keys.fire, inp.alt = keys.ads);
   nadeTick(dt); pickTick(dt);
   for (const e of all) { if (!e.mine) glide(e, dt); feet(e, dt); if (T - e.shotAt < .1) e.loud = T; }
   for (const q of noises) if (T - q.t < .05) { const o = ents.get(q.id); if (o) o.loud = T; }
@@ -515,7 +543,7 @@ async function start() {
   if (!on) txt('status', WHY[Net.why] || WHY.failed);
   if (!on && !aloneOk) { aloneOk = true; b.disabled = false; b.textContent = 'Play alone'; $('status').className = 'bad'; $('status').scrollIntoView({ block: 'nearest' }); if (document.pointerLockElement) document.exitPointerLock(); free = locked = false; return; }
   aloneOk = false; $('status').className = '';
-  for (const e of [...ents.values()]) drop(e); seen.clear(); evS = []; evH = []; host = false; hostGone = 0; joinT = Date.now(); taken.clear(); Object.assign(match, { id: 0, pk: [], mode: lobbyMode(), sc: [0, 0], ph: 'play', own: -1, z: 0, left: 0 }); lastZ = -1; T = 0; startT = 0;
+  for (const e of [...ents.values()]) drop(e); seen.clear(); evS = []; evH = []; host = false; hostGone = 0; joinT = Date.now(); taken.clear(); Object.assign(match, { id: 0, pk: [], bl: set.bots in SKILL ? set.bots : 'normal', mode: lobbyMode(), sc: [0, 0], ph: 'play', own: -1, z: 0, left: 0 }); lastZ = -1; T = 0; startT = 0;
   const c = [0, 0], cols = new Set(); for (const p of Net.peers()) if (!p.sameTab && p.presence.a) { c[p.presence.a[12] ? 1 : 0]++; cols.add(p.presence.c); }
   let col = 0; while (cols.has(col) && col < 7) col++;
   me = mk('me', { mine: true, main: MAIN.includes(set.gun) ? set.gun : 'ak', name: set.name, color: col, team: c[0] > c[1] ? 1 : 0 }); if (hero) hero.group.visible = false;
@@ -524,7 +552,8 @@ async function start() {
 }
 async function quit() { playing = false; storeOn = false; scoped = false; $('store').hidden = $('scope').hidden = $('charge').hidden = true; nades.length = 0; nadeTick(1); match.pk = []; pickM.forEach(g => g.visible = false); for (const e of [...ents.values()]) drop(e); me = null; document.body.className = ''; for (const i of ['pause', 'dead', 'end', 'board', 'say']) $(i).hidden = true; if (document.pointerLockElement) document.exitPointerLock(); free = locked = false; feed.textContent = ''; await Net.leave(); }
 const bind = (id, k, f) => { const e = $(id); e.value = set[k]; const o = e.parentElement.querySelector('output'), show = () => { if (o) o.textContent = set[k]; }; show(); e.addEventListener('input', () => { set[k] = e.type === 'range' || e.type === 'number' ? num(+e.value, set[k]) : e.value; show(); save(); f && f(); }); };
-bind('sens', 'sens'); bind('fov', 'fov'); bind('vol', 'vol', () => Sfx.volume(set.vol)); bind('gfx', 'gfx', () => { resK = 1; size(); });
+bind('sens', 'sens'); bind('fov', 'fov'); bind('vol', 'vol', () => Sfx.volume(set.vol)); for (const id of ['bots', 'botsp']) $(id).addEventListener('change', e => { setBots(e.target.value); showBots(); e.target.blur(); }); function showBots() { const v = playing ? match.bl : set.bots; for (const id of ['bots', 'botsp']) if (document.activeElement !== $(id)) $(id).value = v; } showBots(); setInterval(showBots, 500);
+bind('gfx', 'gfx', () => { resK = 1; size(); });
 for (const k of ['xType', 'xColor', 'xSize', 'xThick', 'xGap', 'xAlpha', 'xOut', 'xMove']) bind(k, k, recross);
 document.querySelectorAll('#swatch button').forEach(b => { b.style.background = b.dataset.c; b.onclick = () => { set.xColor = $('xColor').value = b.dataset.c; save(); recross(); }; });
 // key remapping: click a row, press anything. A key already in use swaps places.
@@ -554,7 +583,7 @@ function linkStatus() {
   else if (linkDone && (!n.settled || Net.err)) { el.className = 'bad'; txt(el, WHY.blocked); } else { el.className = ''; txt(el, 'Connecting to online play'); }
 }
 setInterval(linkStatus, 1000);
-size(); menuCam(0); { // draw everything once now, so nothing has to load mid-fight
+Bots.nav(); size(); menuCam(0); { // draw everything once now, so nothing has to load mid-fight
   const hid = []; scene.traverse(o => { if (!o.visible) { hid.push(o); o.visible = true; } }); renderer.shadowMap.needsUpdate = true; renderer.render(scene, cam); hid.forEach(o => o.visible = false); }
 $('load').remove(); requestAnimationFrame(frame);
 G.dbg = { ents, match, tick, step, start, set, look, keys, edge, cam, renderer, scene, get me() { return me; }, get host() { return host; }, lockOn() { locked = true; pause(false); }, input };
