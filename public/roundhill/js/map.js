@@ -19,7 +19,6 @@ box(8.4, 6.5, 17, 11.5, 0, 3.4, 'stone', { bed: 1 });
 // Things that bend each lane
 box(-13, -18, -10.2, -13.9, 0, 3.4, 'rock');
 box(9.2, 14.4, 11.8, 18, 0, 3.4, 'rock');
-box(-22, 2.4, -19.5, 5, 0, 3.2, 'rock'); box(19.5, -5, 22, -2.4, 0, 3.2, 'rock');
 const hedge = (x0, z0, x1, z1, h) => box(x0, z0, x1, z1, 0, h, 'hedge', h < 2 ? { pen: true } : 0);
 
 // One wall either side of the middle, open the rest of the way
@@ -38,9 +37,12 @@ const ramp = (x0, z0, x1, z1, h, dir, top) => box(x0, z0, x1, z1, 0, h, 'stone',
 // North-west pass and south-east pass: the lane climbs over a hump
 ramp(-17, -13.9, -14, -11, 1.2, 'x+'); rise(-14, -13.9, -10.9, -11, 1.2); ramp(-10.9, -13.9, -8.4, -11, 1.2, 'x-');
 ramp(8.4, 11.5, 10.9, 14.4, 1.2, 'x+'); rise(10.9, 11.5, 13.6, 14.4, 1.2); ramp(13.6, 11.5, 16.4, 14.4, 1.2, 'x-');
-// Side lanes roll over a low ridge
-ramp(-22, 5, -17, 7, .95, 'z+', 'turf'); rise(-22, 7, -17, 9.8, .95, 'turf'); ramp(-22, 9.8, -17, 12, .95, 'z-', 'turf');
-ramp(17, -12, 22, -9.8, .95, 'z+', 'turf'); rise(17, -9.8, 22, -7, .95, 'turf'); ramp(17, -7, 22, -5, .95, 'z-', 'turf');
+// Large ramps along the map's west and east edges, one up to the roof of each corner building, with a landing at the top. The lane runs past outside
+for (const q of [1, -1]) {
+  const up = (z0, z1, h, d) => { const x0 = Math.min(17 * q, 19.3 * q), x1 = Math.max(17 * q, 19.3 * q); box(x0, Math.min(z0, z1), x1, Math.max(z0, z1), 0, h, 'stone', d ? { ramp: d } : { rise: 1 }); };
+  up(-1 * q, -8 * q, 3.8, q > 0 ? 'z-' : 'z+'); up(-8 * q, q > 0 ? -11 : 11.5, 3.8);
+  up(16.6 * q, 10 * q, 3.4, q > 0 ? 'z-' : 'z+'); up(10 * q, q > 0 ? 6.5 : -6, 3.4);
+}
 // Two banks look over the middle, two ramps each
 rise(-12.4, 3.4, -9.6, 6.5, 1.1, 'turf'); ramp(-9.6, 3.9, -7.4, 6.5, 1.1, 'x-'); ramp(-12.4, 1.1, -10, 3.4, 1.1, 'z+');
 rise(9.6, -6, 12.4, -2.9, 1.1, 'turf'); ramp(7.4, -6, 9.6, -3.9, 1.1, 'x+'); ramp(10, -2.9, 12.4, -.6, 1.1, 'z-');
@@ -57,9 +59,8 @@ rock(0, -2.3, 2.5, 2.3, 2.1);
 crate(-7.6, 1.6, 1.4); crate(-6.4, 1.95, 1); crate(-7.55, 1.55, .85, 1.4);
 hedge(5.2, 2.7, 7.6, 3.6, 1.1); box(5.4, -2.4, 8, -1.8, 0, 1.05, 'stone');
 crate(5.4, -14.9, 1.5); crate(5.3, -16.175, 1.05); crate(5.45, -14.88, 1.25, 1.5);
-rock(16.3, -13.4, 1.5, 1.1, 1.1); crate(-18.4, -14, 1.4);
-box(4.4, 15.5, 6.8, 16.1, 0, 1, 'stone'); rock(-7.2, 16.6, 1.5, 1.1, 1.05); crate(18.4, 15.6, 1.4);
-crate(-18.1, -8, 1.5); crate(-18, -6.725, 1.05); crate(18.1, 7, 1.5); crate(18, 8.275, 1.05);
+rock(16.3, -13.4, 1.5, 1.1, 1.1);
+box(4.4, 15.5, 6.8, 16.1, 0, 1, 'stone'); rock(-7.2, 16.6, 1.5, 1.1, 1.05);
 rock(-15.2, .6, 1.3, 1, 1.1); hedge(14.4, -2, 15.3, .4, 1.1);
 
 // Upper level: decks and rooms 3.4 to 4.3 m up, reached by super jump. One walkway crosses the middle
@@ -107,11 +108,19 @@ const gable = (x0, z0, x1, z1, y, h, hex = '#e8dfc9', tile = 0) => { const m = (
 gable(8.5, -11.1, 16.1, -5.9, 6.3, 1.3, '#e9cf98', '#d08a68'); gable(-16.1, 6.4, -8.9, 11.6, 6.3, 1.3); chimney(14.6, -9.6, 6.5, 8.2); chimney(-14.6, 10.1, 6.5, 8.2);
 // ground floor fronts of those two
 foot(6.6, -11, 17, -6); corners(6.6, -11, 17, -6, 0, 3.68); foot(-17, 6.5, -7.5, 11.5); corners(-17, 6.5, -7.5, 11.5, 0, 3.68);
-door('z', 6.6, -1, -8.5, '#3f6b52'); for (const z of [-10, -7]) pane('z', 6.6, -1, z, .8, 1.15, 2.35); for (const x of [8.1, 10.9, 15]) pane('x', -6, 1, x, 1, 1.45, 2.65, '#3f6b52'); for (const x of [8.4, 15]) pane('x', -11, -1, x, 1, 1.2, 2.4, '#3f6b52'); for (const z of [-9.7, -7.3]) pane('z', 17, 1, z, .9, 1.45, 2.65, '#3f6b52');
-door('z', -7.5, 1, 9, '#7a4b2c'); for (const z of [7.4, 10.6]) pane('z', -7.5, 1, z, .8, 1.15, 2.35); for (const x of [-8.7, -11, -15.4]) pane('x', 6.5, -1, x, 1, 1.45, 2.65, '#7a4b2c'); for (const x of [-8.7, -14.8]) pane('x', 11.5, 1, x, 1, 1.45, 2.65, '#7a4b2c'); for (const z of [7.7, 10.3]) pane('z', -17, -1, z, .9, 1.45, 2.65, '#7a4b2c');
+door('z', 6.6, -1, -8.5, '#3f6b52'); for (const z of [-10, -7]) pane('z', 6.6, -1, z, .8, 1.15, 2.35); for (const x of [8.1, 10.9, 15]) pane('x', -6, 1, x, 1, 1.45, 2.65, '#3f6b52'); for (const x of [8.4, 15]) pane('x', -11, -1, x, 1, 1.2, 2.4, '#3f6b52'); 
+door('z', -7.5, 1, 9, '#7a4b2c'); for (const z of [7.4, 10.6]) pane('z', -7.5, 1, z, .8, 1.15, 2.35); for (const x of [-8.7, -11, -15.4]) pane('x', 6.5, -1, x, 1, 1.45, 2.65, '#7a4b2c'); for (const x of [-8.7, -14.8]) pane('x', 11.5, 1, x, 1, 1.45, 2.65, '#7a4b2c');
 // the pavilion and South Rise get theirs on posts, so the decks below stay open on every side
 const cover = (x0, z0, x1, z1, y, top, h, px, e = .35) => { for (const x of px) for (const z of [z0 + .3, z1 - .3]) post(x, z, y, top - .2, .15); slabAt(x0 - e, z0 - e, x1 + e, z1 + e, top - .2, top); gable(x0 - e, z0 - e, x1 + e, z1 + e, top, h); };
 cover(-6.5, -11.9, 4.5, -5.1, 3.55, 6.75, 1.7, [-6.2, -2.4, 4.2]); cover(-5, 7, 6, 11, 4.25, 7.45, 1.15, [-4.7, 5.7]);
+// Railings right round both wooden decks, with a gap for the walkway and one each side to jump across from the next roof
+const railing = (x0, z0, x1, z1, y, gate, mid) => {
+  const k = .16, rail = (a, b, c, d) => { slabAt(a, b, c, d, y, y + .95); dress('wood', a - .04, y + .95, b - .04, c + .04, y + 1.03, d + .04, BEAM); };
+  for (const [z, open] of [[z0, gate < 0], [z1 - k, gate > 0]]) if (open) { rail(x0, z, -1.16, z + k); rail(1.16, z, x1, z + k); } else rail(x0, z, x1, z + k);
+  for (const x of [x0, x1 - k]) { rail(x, z0 + k, x + k, mid - .9); rail(x, mid + .9, x + k, z1 - k); }
+  for (const [ax, c, n, a, b] of [['x', z0, -1, x0, x1], ['x', z1, 1, x0, x1], ['z', x0, -1, z0, z1], ['z', x1, 1, z0, z1]]) bar(ax, c, n, a - .06, b + .06, y - .3, y + .03, .07, BEAM, 'wood');
+};
+railing(-6.5, -11.9, 4.5, -5.1, 3.55, 1, -8.5); railing(-5, 7, 6, 11, 4.25, -1, 9);
 // two steps up to the roofs for anyone without a super jump ready
 box(-13.5, -12.3, -12.2, -11, 1.2, 2.4, 'crate', { pen: true }); box(11.9, 11.5, 13.2, 12.8, 1.2, 2.4, 'crate', { pen: true });
 
