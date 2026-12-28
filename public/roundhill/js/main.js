@@ -1,6 +1,7 @@
 // The game: input, movement, gunplay, modes, sync, HUD.
 {
-const { P, W, MAP, Art, Sfx, Net, Bots } = G, $ = id => document.getElementById(id), WN = ['ak', 'pistol', 'knife', 'sniper', 'shotgun'], MAIN = ['ak', 'sniper', 'shotgun'], AMMO = ['ak', 'sniper', 'shotgun', 'pistol'];
+let MAP = G.MAP, tut = null; // tut: the running tutorial, if any
+const { P, W, Art, Sfx, Net, Bots } = G, $ = id => document.getElementById(id), WN = ['ak', 'pistol', 'knife', 'sniper', 'shotgun'], MAIN = ['ak', 'sniper', 'shotgun'], AMMO = ['ak', 'sniper', 'shotgun', 'pistol'];
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v, lerp = (a, b, t) => a + (b - a) * t, rnd = Math.random, now = () => performance.now() / 1000;
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), num = (v, d = 0) => Number.isFinite(v) ? v : d, r2 = v => Math.round(v * 100) / 100, r3 = v => Math.round(v * 1000) / 1000;
 const COLORS = ['#d8452e', '#2f7fd6', '#f0a81e', '#8a4fd0', '#e8468f', '#18b3c4', '#f2f2ee', '#3b3f8f'];
@@ -60,8 +61,8 @@ function mk(id, o = {}) {
   ents.set(id, e); return e;
 }
 function drop(e) { if (e.tag) { e.tag.material.map.dispose(); e.tag.material.dispose(); e.tag = null; } if (e.bar) { scene.remove(e.bar); e.bar = null; } if (e.model) { scene.remove(e.model.group); e.model.dispose(); e.model = null; } ents.delete(e.id); }
-const css = e => e === me || (match.mode === 'koth' && me && e.team === me.team) ? BLUE : RED;
-const foe = (a, b) => a !== b && (match.mode === 'ffa' || a.team !== b.team);
+const css = e => e === me || ((match.mode === 'koth' || tut) && me && e.team === me.team) ? BLUE : RED;
+const foe = (a, b) => a !== b && (match.mode === 'ffa' && !tut || a.team !== b.team);
 function dress(e) { const c = css(e); if (e.model && e.tint === c) return; if (e.model) { scene.remove(e.model.group); e.model.dispose(); } e.model = Art.makeCharacter(c); e.tint = c; e.model.group.traverse(o => { if (o.isMesh) o.castShadow = true; }); scene.add(e.model.group); e.model.group.visible = false; }
 function spawn(e) {
   let best = null, bs = -1e9;
@@ -133,7 +134,7 @@ function damage(v, dmg, by, part, w) {
 function onKill(vid, by, w, part) {
   const v = ents.get(vid), a = ents.get(by); if (!v) return;
   if (v.mine) { v.deaths++; v.reloading = false; }
-  v.alive = false; v.deadAt = T; v.hp = 0;
+  v.alive = false; v.deadAt = T; v.hp = 0; if (tut) tut.kill(v, a, w, part);
   if (v.model && v !== me) { const d = a ? { x: v.x - a.x, y: 0, z: v.z - a.z } : { x: 0, y: 0, z: 1 }, l = Math.hypot(d.x, d.z) || 1; v.model.die({ x: d.x / l, y: 0, z: d.z / l }); }
   fx.steam({ x: v.x, y: v.y + 1.2, z: v.z }, true); Sfx.play(v === me ? 'fah' : 'death', v === me ? null : v);
   if (a && a !== v && a.mine) { a.kills++; a.streak++; if (a.streak % 2 === 0 && a.dashN < DASHES && ++a.dashN === DASHES) a.dashCd = 0; }
@@ -307,7 +308,7 @@ function fling(e, v) { e.leapCd = LEAP_CD; e.vy = v; e.ground = false; e.jumpT =
 const leapFx = e => { fx.steam({ x: e.x, y: e.y + .15, z: e.z }, true); const p = e === me ? null : e; Sfx.play('jump', p, 1); Sfx.play('dash', p, .7); };
 /* ---------- one step of one fighter: same rules for everyone ---------- */
 function step(e, i, dt) {
-  if (!e.alive) { if (T - e.deadAt > 2.6 && match.ph === 'play') spawn(e); return; }
+  if (!e.alive) { if (e.dummy || e.rival) return; if (T - e.deadAt > 2.6 && match.ph === 'play') spawn(e); return; }
   e.yaw = i.yaw; e.pitch = clamp(i.pitch, -1.5, 1.5); const w = W[e.weapon]; let stop = match.ph !== 'play';
   for (const k of ['fireT', 'equipT', 'dashCd', 'nadeCd', 'safeT', 'leapCd']) e[k] = Math.max(0, e[k] - dt);
   if (e.dashN < DASHES && e.dashCd <= 0) { e.dashN++; e.dashCd = e.dashN < DASHES ? DASH_CD : 0; }
@@ -461,9 +462,9 @@ function lock() { Sfx.init(); if (free) { locked = true; pause(false); return; }
 let rawTry = false; const rawMode = m => txt('raw', m === 'on' ? 'Raw mouse input is on: no acceleration.' : 'This browser refused raw input, so your system\'s mouse acceleration still applies. On Windows, turn off Enhance pointer precision.');
 function noLock(e) { if (e && /exit|SecurityError/i.test(e.name + e.message) && performance.now() - unl < 1800) { $('ptip').textContent = 'One second, then click again.'; return; } free = true; locked = true; pause(false); say('', 'Mouse capture is blocked in this browser. Try Chrome or Edge.', 5); }
 let unl = -9999;
-document.addEventListener('pointerlockchange', () => { locked = document.pointerLockElement === canvas; if (!locked) { unl = performance.now(); for (const k in keys) keys[k] = false; if (playing && !storeOn) pause(true); } else pause(false); });
+document.addEventListener('pointerlockchange', () => { locked = document.pointerLockElement === canvas; if (!locked) { unl = performance.now(); for (const k in keys) keys[k] = false; if (playing && !storeOn && $('tutend').hidden) pause(true); } else pause(false); });
 document.addEventListener('pointerlockerror', () => { if (!rawTry) noLock(); });
-const pause = on => { $('pause').hidden = !on || !playing; if (on) $('ptip').textContent = 'The match keeps going while you are here.'; };
+const pause = on => { $('pause').hidden = !on || !playing; if (on) $('ptip').textContent = tut ? 'The tutorial waits for you.' : 'The match keeps going while you are here.'; };
 document.addEventListener('mousemove', e => { if (!playing || !locked || !me.alive) return; const mx = clamp(e.movementX, -2000, 2000), my = clamp(e.movementY, -2000, 2000), k = set.sens * .07 * Math.PI / 180 / lerp(1, W[me.weapon].adsZoom || 1, me.ads); look.yaw -= mx * k; look.pitch = clamp(look.pitch - my * k, -1.5, 1.5); sway[0] += mx; sway[1] += my; });
 const WHEEL = /^Wheel/;
 function press(c) { for (const a of actsOf(c)) {
@@ -597,15 +598,16 @@ function frame() {
 }
 function tick(dt) {
   T += dt; world3 && world3.update && world3.update(dt, T); fx.update(dt); if (!playing) return menuCam(dt);
-  sync(dt); if (host) hostTick(dt);
+  if (tut) { if (!$('pause').hidden || !$('tutend').hidden) return; } else { sync(dt); if (host) hostTick(dt); }
   noises = noises.filter(n => T - n.t < 3); const n = Math.max(1, Math.ceil(dt / .018)), h = dt / n, inp = input(), all = [...ents.values()];
-  const zone = match.mode === 'koth' ? MAP.zones[match.z] : null;
+  const zone = tut ? tut.ring : match.mode === 'koth' ? MAP.zones[match.z] : null;
   for (const e of all) if (e.mine && e.bot) {
+    if (e.dummy) { e.inp = tut.input(e); continue; }
     if (e.alive) { const w = { ents: all.filter(o => o === e || (foe(e, o) && o.safeT <= 0)), mode: match.mode, zone, time: T, noises: noises.filter(q => { const o = ents.get(q.id); return o && foe(e, o); }) }; try { e.inp = Bots.think(e.brain, e, w, dt) || {}; } catch (err) { if (!G.botErr) console.error(G.botErr = err); e.inp = { yaw: e.yaw, pitch: e.pitch }; } }
     if (!Number.isFinite(e.inp && e.inp.yaw)) e.inp = { yaw: e.yaw, pitch: 0 };
   }
   for (let k = 0; k < n; k++) for (const e of all) if (e.mine && ents.has(e.id)) step(e, e === me ? inp : e.inp || { yaw: e.yaw, pitch: 0 }, h), e === me && (inp.nade = inp.dash = inp.weapon = inp.reload = null, inp.jump = keys.jump, inp.fire = keys.fire, inp.alt = keys.ads);
-  nadeTick(dt); pickTick(dt);
+  nadeTick(dt); pickTick(dt); if (tut) tutTick(dt);
   for (const e of all) { if (!e.mine) glide(e, dt); feet(e, dt); if (T - e.shotAt < .1) e.loud = T; }
   for (const q of noises) if (T - q.t < .05) { const o = ents.get(q.id); if (o) o.loud = T; }
   for (const e of ents.values()) {
@@ -651,7 +653,29 @@ async function start() {
   storeOn = false; $('store').hidden = true; labels();
   playing = true; spawn(me); camY = me.y; document.body.className = 'in'; b.disabled = false; b.textContent = 'Play'; pause(!locked); say(RULES[match.mode].name, match.mode === 'ffa' ? '5 minutes. Most kills wins.' : 'Your team is blue, enemies are red. Hold the ring.', 3.5);
 }
-async function quit() { playing = false; fallen = null; if (ghost) ghost.group.visible = false; storeOn = false; scoped = false; $('store').hidden = $('scope').hidden = $('charge').hidden = true; nades.length = 0; G.smokes.length = 0; nadeTick(1); match.pk = []; pickM.forEach(g => g.visible = false); for (const e of [...ents.values()]) drop(e); me = null; document.body.className = ''; for (const i of ['pause', 'dead', 'end', 'board', 'say']) $(i).hidden = true; if (document.pointerLockElement) document.exitPointerLock(); free = locked = false; feed.textContent = ''; await Net.leave(); }
+async function quit() { playing = false; if (tut) endTut(); fallen = null; if (ghost) ghost.group.visible = false; storeOn = false; scoped = false; $('store').hidden = $('scope').hidden = $('charge').hidden = true; nades.length = 0; G.smokes.length = 0; nadeTick(1); match.pk = []; pickM.forEach(g => g.visible = false); for (const e of [...ents.values()]) drop(e); me = null; document.body.className = ''; for (const i of ['pause', 'dead', 'end', 'board', 'say']) $(i).hidden = true; if (document.pointerLockElement) document.exitPointerLock(); free = locked = false; feed.textContent = ''; await Net.leave(); }
+/* ---------- tutorial: see js/tutor.js for the course and its lessons ---------- */
+let course = null, coachAt = 0, wasGun = null;
+const chips = (el, text) => el.replaceChildren(...text.split(/(\{\w+\})/).filter(Boolean).map(s => { const m = s.match(/^\{(\w+)\}$/); if (!m) return document.createTextNode(s); const k = document.createElement('kbd'); k.textContent = keyName(set.binds[m[1]]); return k; }));
+function startTut() {
+  if (playing || $('play').disabled) return; Sfx.init(); Sfx.volume(set.vol); Sfx.warm(); document.activeElement && document.activeElement.blur(); set.name = $('name').value.trim().slice(0, 14) || 'Player'; save(); lock();
+  for (const e of [...ents.values()]) drop(e); seen.clear(); evS = []; evH = []; host = false; taken.clear(); Object.assign(match, { id: 1, pk: [], bl: 'off', mode: 'ffa', sc: [0, 0], ph: 'play', own: -1, z: 0, left: 999 }); lastZ = lastOwn = -1; T = 0; startT = 0;
+  if (!course) { course = world3.course(G.Tutor); size(); } MAP = G.MAP = G.Tutor.MAP; course.show(true); if (hero) hero.group.visible = false;
+  tut = G.Tutor.make({
+    me: () => me, mk, drop, ents, W, sound: (n, v) => Sfx.play(n, null, v), tip: s => { txt('coacht', s); $('coacht').hidden = !s; }, count: s => txt('coachc', s), picks: l => { match.pk = l; },
+    heard: (e, r) => noises.some(q => T - q.t < .1 && q.id === me.id && Math.hypot(q.x - e.x, q.z - e.z) < r),
+    move(x, z) { Object.assign(me, { x, y: 0, z, vx: 0, vy: 0, vz: 0, dashT: 0, dashN: DASHES, leap: false, ground: true }); look.yaw = 0; look.pitch = 0; camY = 0; },
+    rival(id, x, z) { return mk(id, { bot: true, mine: true, rival: true, team: 1, name: id === 'x0' ? 'Pebble' : 'Gumball', color: 1, x, y: 0, z, yaw: Math.PI, alive: true, life: 1, mag: { ak: W.ak.mag, pistol: W.pistol.mag }, brain: Bots.newBrain(SKILL.easy) }); },
+    show(k, n, name, text) { txt('coachn', `Step ${k + 1} of ${n}`); txt('coachh', name); chips($('coachp'), text); $('coachb').style.width = k / n * 100 + '%'; },
+    finish(t, falls) { set.tut = 1; save(); newHere(); $('coachb').style.width = '100%'; txt('tutt', `You finished in ${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')} with ${falls} ${falls === 1 ? 'fall' : 'falls'}. You know every move now.`); chips($('tutk'), 'In a match, {store} opens the store and {scores} shows the scores.'); $('tutend').hidden = false; for (const k in keys) keys[k] = false; Sfx.play('win', null); if (document.pointerLockElement) document.exitPointerLock(); locked = false; $('pause').hidden = true; $('tutplay').focus(); },
+  });
+  wasGun = set.gun; me = mk('me', { mine: true, main: 'ak', name: set.name, color: 0, team: 0 }); storeOn = false; $('store').hidden = true; labels();
+  Bots.nav(); playing = true; document.body.className = 'in tut'; spawn(me); me.safeT = 0; me.far = 0; camY = 0; tut.start(); txt('coacht', ''); $('coacht').hidden = true; pause(!locked);
+}
+function tutTick(dt) { tut.tick(dt); if (!tut || !$('tutend').hidden) return; match.own = tut.ring ? tut.own : -1; tut.gateTick(dt, (id, k) => course.gate(id, k)); course.follow(me.z); }
+function endTut() { tut.stop(); tut = null; course.show(false); MAP = G.MAP = PARK; match.id = 0; match.own = -1; $('tutend').hidden = true; if (wasGun) { set.gun = wasGun; save(); } }
+const PARK = G.MAP, newHere = () => { $('tutnew').hidden = !!set.tut; };
+$('tutb').onclick = startTut; $('tutskip').onclick = () => { lock(); tut && tut.skip(); }; $('tutplay').onclick = async () => { await quit(); start(); }; $('tutagain').onclick = async () => { await quit(); startTut(); }; $('tutmenu').onclick = quit; newHere();
 const bind = (id, k, f) => { const e = $(id); e.value = set[k]; const o = e.parentElement.querySelector('output'), show = () => { if (o) o.textContent = set[k]; }; show(); e.addEventListener('input', () => { set[k] = e.type === 'range' || e.type === 'number' ? num(+e.value, set[k]) : e.value; show(); save(); f && f(); }); };
 bind('sens', 'sens'); bind('fov', 'fov'); bind('vol', 'vol', () => Sfx.volume(set.vol)); for (const id of ['bots', 'botsp']) $(id).addEventListener('change', e => { setBots(e.target.value); showBots(); e.target.blur(); }); function showBots() { const v = playing ? match.bl : set.bots; for (const id of ['bots', 'botsp']) if (document.activeElement !== $(id)) $(id).value = v; } showBots(); setInterval(showBots, 500);
 // sounds: pick how guns sound on your side, and try every sound in the game

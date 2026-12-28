@@ -10,7 +10,7 @@ const yawTo = (dx, dz) => Math.atan2(-dx, -dz);
 // ---------- navigation ----------
 let nav = null;
 function buildNav() {
-  const m = G.MAP, b = m.bounds, P = G.P;
+  const m = G.MAP, b = m.navBounds || m.bounds, P = G.P;
   const nx = Math.ceil((b.x1 - b.x0) / CELL), nz = Math.ceil((b.z1 - b.z0) / CELL);
   // Boxes near each cell, so walk tests never scan the whole map
   const near = Array.from({ length: nx * nz }, () => []), pad = 0.45;
@@ -62,12 +62,12 @@ function buildNav() {
     return best;
   };
   // Only keep what can be reached from a spawn
-  const open = []; for (const s of m.spawns) { const n = nearest(s.x, s.y, s.z, true); if (n && !n.ok) { n.ok = true; open.push(n); } }
+  const open = []; for (const s of m.nav || m.spawns) { const n = nearest(s.x, s.y, s.z, true); if (n && !n.ok) { n.ok = true; open.push(n); } }
   while (open.length) { const n = open.pop(); for (let k = 0; k < n.links.length; k += 2) if (!n.links[k].ok) { n.links[k].ok = true; open.push(n.links[k]); } }
-  nav = { map: m, N, ok: N.filter(n => n.ok), nearest, walk, g: new Float32Array(N.length), from: new Int32Array(N.length), mark: new Int32Array(N.length), run: 0 };
+  nav = m.net = { map: m, N, ok: N.filter(n => n.ok), nearest, walk, g: new Float32Array(N.length), from: new Int32Array(N.length), mark: new Int32Array(N.length), run: 0 };
   return nav;
 }
-const getNav = () => nav && nav.map === G.MAP ? nav : buildNav();
+const getNav = () => nav && nav.map === G.MAP ? nav : nav = G.MAP.net || buildNav();
 
 // A* with a binary heap. `lane` is a small random field so bots do not all take one route.
 function search(V, a, b, lane) {
