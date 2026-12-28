@@ -2,9 +2,9 @@
 
 A small browser arena shooter. Everyone who opens the page and presses Play joins the same lobby. Bots join in (four per team, or four in free for all), and anyone can change or switch them off.
 
-Static files only: turn on GitHub Pages for the branch and open the page. Players connect browser to browser through [PeerJS](https://peerjs.com), so players in a match can see each other's IP address.
+Static files only: turn on GitHub Pages for the branch and open the page. Everyone meets in one channel on the free public relay [itty.ws](https://ittysockets.com), and browsers that can reach each other also connect directly (WebRTC). Names and game moves pass through that relay, and players can see each other's IP address. If itty.ws is down, nobody new can join.
 
-Uses three.js and PeerJS (both MIT, in `lib/`).
+Uses three.js (MIT, in `lib/`).
 
 After changing any file, run `python3 stamp.py` here before pushing. It gives the build a new version so players update by themselves.
 

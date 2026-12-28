@@ -309,17 +309,26 @@ function feet(e, dt) { const v = Math.hypot(e.vx, e.vz); if (e.alive && e.ground
 
 /* ---------- sync ---------- */
 const enc = e => [r2(e.x), r2(e.y), r2(e.z), r3(wrap(e.yaw)), r3(e.pitch), (e.crouch ? 1 : 0) | (e.ground ? 2 : 0) | (e.reloading ? 4 : 0) | (e.dashT > 0 ? 8 : 0) | (e.alive ? 16 : 0) | (e.safeT > 0 ? 32 : 0), WN.indexOf(e.weapon), Math.ceil(e.hp), Math.ceil(e.shield), e.kills, e.deaths, e.life, e.team];
-function dec(e, a) {
-  if (!Array.isArray(a)) return; const n = a.map(v => num(v)), t = now(), al = !!(n[5] & 16);
+// Updates arrive unevenly. Each one says when it was sent, so movement is replayed at the pace it really happened,
+// late enough (100 to 400 ms) that the usual unevenness of that player's connection is hidden.
+const clocks = new Map();
+function when(peer, w, at) {
+  const late = at - w; let c = clocks.get(peer); if (!c || Math.abs(late - c.off) > 5) clocks.set(peer, c = { off: late, rough: .04 });
+  c.off = late < c.off ? late : c.off + (late - c.off) * .002; const x = Math.min(.5, late - c.off); c.rough = x > c.rough ? lerp(c.rough, x, .25) : lerp(c.rough, x, .012); return w + c.off;
+}
+function dec(e, a, t = now(), peer = '') {
+  if (!Array.isArray(a)) return; const n = a.map(v => num(v)), al = !!(n[5] & 16);
   if (e.life !== n[11] || !e.snaps.length) { if (e.life !== n[11] && al) { e.snaps.length = 0; e.alive = true; e.model && e.model.reset(); } }
   e.life = n[11]; if (!al && e.alive) { e.alive = false; e.deadAt = T; }
-  e.snaps.push({ t, x: clamp(n[0], -99, 99), y: clamp(n[1], -20, 40), z: clamp(n[2], -99, 99), yaw: n[3], pitch: clamp(n[4], -1.5, 1.5) }); if (e.snaps.length > 12) e.snaps.shift();
+  const pv = e.snaps[e.snaps.length - 1]; if (pv && t <= pv.t) t = pv.t + .001; e.from = peer;
+  e.snaps.push({ t, x: clamp(n[0], -99, 99), y: clamp(n[1], -20, 40), z: clamp(n[2], -99, 99), yaw: n[3], pitch: clamp(n[4], -1.5, 1.5) }); if (e.snaps.length > 24) e.snaps.shift();
   e.crouch = !!(n[5] & 1); e.ground = !!(n[5] & 2); e.reloading = !!(n[5] & 4);
   if (n[5] & 8 && !e.wasDash) { fx.dash({ x: e.x, y: e.y + .9, z: e.z }, { x: 0, y: 0, z: 0 }); Sfx.play('dash', e); } e.wasDash = !!(n[5] & 8); e.dashT = e.wasDash ? .1 : 0;
   e.weapon = WN[n[6]] || 'ak'; e.hp = clamp(n[7], 0, HP); e.shield = clamp(n[8], 0, SH); e.kills = n[9] | 0; e.deaths = n[10] | 0; e.team = n[12] ? 1 : 0; e.safeT = n[5] & 32 ? 1 : 0;
 }
-function glide(e, dt) { // show others 100 ms late, between two known positions
-  const s = e.snaps, t = now() - .1; if (!s.length) return; let a = s[0], b = s[s.length - 1];
+function glide(e, dt) { // show others slightly in the past, between two known positions
+  const c = clocks.get(e.from), want = clamp(.06 + (c ? c.rough : .04) * 1.15, .1, .4); e.back = e.back === undefined ? want : e.back + clamp(want - e.back, -dt * .08, dt * .3);
+  const s = e.snaps, t = now() - e.back; if (!s.length) return; let a = s[0], b = s[s.length - 1];
   for (let i = s.length - 1; i > 0; i--) if (s[i - 1].t <= t) { a = s[i - 1]; b = s[i]; break; }
   const k = b.t > a.t ? clamp((t - a.t) / (b.t - a.t), 0, 1) : 1, x = lerp(a.x, b.x, k), z = lerp(a.z, b.z, k), y = lerp(a.y, b.y, k);
   if (dt > 0) { e.vx = lerp(e.vx, clamp((x - e.x) / dt, -28, 28), .35); e.vz = lerp(e.vz, clamp((z - e.z) / dt, -28, 28), .35); }
@@ -355,13 +364,13 @@ function sync(dt) {
     const q = p.presence; if (!q.a || q.idle) continue; live.add(p.peer); let e = ents.get(p.peer);
     if (!e) e = mk(p.peer);
     e.name = String(q.n || 'Player').slice(0, 14); const c = num(q.c) | 0; e.color = Math.abs(c) % COLORS.length;
-    if (e.src !== q.a) { e.src = q.a; dec(e, q.a); }
+    const got = p.q ? p.q.splice(0) : []; for (const g of got) { g.t = when(p.peer, g.w, g.at); dec(e, g.a, g.t, p.peer); }
     if (p === hp && !host) { takeMatch(q.m);
-      for (const b of Array.isArray(q.b) ? q.b.slice(0, 10) : []) { if (!Array.isArray(b) || !/^b\d+$/.test(b[0])) continue; live.add(b[0]); const x = ents.get(b[0]) || mk(b[0], { bot: true }); x.ni = Math.abs(b[1] | 0) % Bots.names.length; x.name = Bots.names[x.ni]; x.color = Math.abs(b[2] | 0); if (x.src !== q.b) { x.src = q.b; dec(x, b.slice(3)); } } }
+      for (const b of Array.isArray(q.b) ? q.b.slice(0, 10) : []) { if (!Array.isArray(b) || !/^b\d+$/.test(b[0])) continue; live.add(b[0]); const x = ents.get(b[0]) || mk(b[0], { bot: true }); x.ni = Math.abs(b[1] | 0) % Bots.names.length; x.name = Bots.names[x.ni]; x.color = Math.abs(b[2] | 0); for (const g of got) { const y = Array.isArray(g.b) && g.b.find(v => Array.isArray(v) && v[0] === b[0]); if (y) dec(x, y.slice(3), g.t, p.peer); } } }
     hear(p.peer, q);
   }
   for (const e of [...ents.values()]) if (!live.has(e.id) && !(e.bot && (host || !hp))) drop(e);
-  for (const k of [...seen.keys()]) if (!others.some(p => p.peer === k)) seen.delete(k);
+  for (const k of [...seen.keys()]) if (!others.some(p => p.peer === k)) { seen.delete(k); clocks.delete(k); }
   if (match.mode === 'koth' && (evenT += dt) > 1.5) { evenT = 0;
     const n = [0, 0]; for (const e of humans()) n[e.team]++;
     if (n[me.team] - n[1 - me.team] > 1 && others.every(p => { const e = ents.get(p.peer); return !e || e.team !== me.team || num(p.presence.j) < joinT || (num(p.presence.j) === joinT && p.peer < pid); })) { me.team = 1 - me.team; spawn(me); say('Teams evened up', 'You switched sides. Your team is still blue.', 3); }
@@ -579,7 +588,7 @@ const sheet = $('settings'), openS = (on) => { sheet.hidden = !on; wait = null; 
 let linkDone = false; Net.ready.then(() => { linkDone = true; });
 function linkStatus() {
   if (playing || $('play').disabled || aloneOk) return; const n = Net.info(), el = $('status');
-  if (n.live) { el.className = ''; txt(el, `Connected. ${n.here} ${n.here === 1 ? 'person has' : 'people have'} the game open, ${n.playing} in the match.${G.webLobby && G.webLobby.door ? ' This is a backup lobby: the main one is not answering, so friends may be in the other one. Still trying to reach it.' : ''}`); }
+  if (n.live) { el.className = ''; txt(el, `Connected. ${n.here} ${n.here === 1 ? 'person has' : 'people have'} the game open, ${n.playing} in the match.`); }
   else if (linkDone && (!n.settled || Net.err)) { el.className = 'bad'; txt(el, WHY.blocked); } else { el.className = ''; txt(el, 'Connecting to online play'); }
 }
 setInterval(linkStatus, 1000);
