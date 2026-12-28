@@ -49,7 +49,7 @@ function mk(id, o = {}) {
     fireT: 0, equipT: 0, relT: 0, reloading: false, shots: 0, bloom: 0, shotAt: -9, rp: 0, ry: 0, dashN: DASHES, dashCd: 0, nadeCd: 0, leapCd: 0, dashT: 0, dx: 0, dz: 0, dashReady: true, streak: 0, hurtAt: -9, safeT: 0, deadAt: -9, stepD: 0, ads: 0, trig: false, snaps: [], mine: false, ...o };
   ents.set(id, e); return e;
 }
-function drop(e) { if (e.bar) { scene.remove(e.bar); e.bar = null; } if (e.model) { scene.remove(e.model.group); e.model.dispose(); e.model = null; } ents.delete(e.id); }
+function drop(e) { if (e.tag) { e.tag.material.map.dispose(); e.tag.material.dispose(); e.tag = null; } if (e.bar) { scene.remove(e.bar); e.bar = null; } if (e.model) { scene.remove(e.model.group); e.model.dispose(); e.model = null; } ents.delete(e.id); }
 const css = e => e === me || (match.mode === 'koth' && me && e.team === me.team) ? BLUE : RED;
 const foe = (a, b) => a !== b && (match.mode === 'ffa' || a.team !== b.team);
 function dress(e) { const c = css(e); if (e.model && e.tint === c) return; if (e.model) { scene.remove(e.model.group); e.model.dispose(); } e.model = Art.makeCharacter(c); e.tint = c; e.model.group.traverse(o => { if (o.isMesh) o.castShadow = true; }); scene.add(e.model.group); e.model.group.visible = false; }
@@ -263,13 +263,20 @@ function pickTick(dt) {
 /* ---------- health bars over everyone you can see ---------- */
 const BAR = .86, plane = new THREE.PlaneGeometry(1, 1).translate(.5, 0, 0), flat = (c, o) => new THREE.MeshBasicMaterial({ color: c, fog: false, transparent: true, opacity: o, depthWrite: false }), barMat = [flat('#0b0f11', .85), flat('#5fe06a', 1), flat('#8fd0ff', 1)];
 function barOf(e) { const g = new THREE.Group(); e.bars = barMat.map((m, i) => { const q = new THREE.Mesh(plane, m); q.renderOrder = 20 + i; q.position.z = i * .002; g.add(q); return q; }); e.bars[0].scale.set(BAR + .05, .14, 1); e.bars[0].position.x = -BAR / 2 - .025; g.visible = false; scene.add(g); e.bar = g; }
+// Name over the bar, drawn once per name
+const tagPlane = new THREE.PlaneGeometry(1, 1);
+function tagOf(e) {
+  const key = e.name; if (e.tagK === key) return; e.tagK = key;
+  if (!e.tag) { const c = document.createElement('canvas'); c.width = 384; c.height = 72; const t = new THREE.CanvasTexture(c); t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; t.encoding = THREE.sRGBEncoding; e.tag = new THREE.Mesh(tagPlane, new THREE.MeshBasicMaterial({ map: t, transparent: true, fog: false, depthWrite: false })); e.tag.scale.set(1.76, .33, 1); e.tag.position.set(0, .25, 0); e.tag.renderOrder = 23; e.tag.cv = c; e.bar.add(e.tag); }
+  const g = e.tag.cv.getContext('2d'); g.clearRect(0, 0, 384, 72); g.font = '800 46px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round'; g.lineWidth = 10; g.strokeStyle = 'rgba(10,14,16,.9)'; g.strokeText(e.name, 192, 38, 364); g.fillStyle = '#fff'; g.fillText(e.name, 192, 38, 364); e.tag.material.map.needsUpdate = true;
+}
 let barN = 0;
 function barTick() {
   barN++; let i = 0; const eye = cam.position;
   for (const e of ents.values()) {
     if (e === me) continue; if (!e.bar) barOf(e); const top = e.crouch ? .75 : 1.7;
     if ((barN + i++) % 6 === 0 || e.seeL !== e.life) { e.seeL = e.life; e.see = !foe(me, e) || P.sees(eye, { x: e.x, y: e.y + P.SHAPE(e.crouch).hy, z: e.z }) || P.sees(eye, { x: e.x, y: e.y + P.SHAPE(e.crouch).mid, z: e.z }); }
-    e.bar.visible = e.alive && e.see && me.alive; if (!e.bar.visible) continue;
+    e.bar.visible = e.alive && e.see && me.alive; if (!e.bar.visible) continue; tagOf(e);
     e.bar.position.set(e.x, (e.showY === undefined ? e.y : e.showY) + top, e.z); e.bar.quaternion.copy(cam.quaternion); const d = Math.hypot(e.x - eye.x, e.z - eye.z); e.bar.scale.setScalar(clamp(d / 14, 1, 2) * cam.fov / 70 + .0001);
     const h = Math.max(.0001, e.hp / (HP + SH) * BAR), s = Math.max(.0001, e.shield / (HP + SH) * BAR); e.bars[1].scale.set(h, .09, 1); e.bars[1].position.x = -BAR / 2; e.bars[2].scale.set(s, .09, 1); e.bars[2].position.x = -BAR / 2 + h; e.bars[2].visible = e.shield > 0;
   }

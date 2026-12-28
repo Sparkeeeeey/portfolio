@@ -67,9 +67,9 @@ button{cursor:pointer;font-weight:700}button:hover{background:var(--sun)}:focus-
 <script src="lib/three.min.js"></script>
 <script>
 // Always run the newest version: ask the server which one is live and reload into it, but never in the middle of a match
-{ const BUILD = '95001696', el = document.getElementById('ver'), show = t => { el.textContent = 'Version ' + BUILD + t; };
+{ const BUILD = 'ed89eaa6', el = document.getElementById('ver'), show = t => { el.textContent = 'Version ' + BUILD + t; };
   const check = async () => { if (document.body.className === 'in') return; try { const r = await fetch('version.txt?t=' + Date.now(), { cache: 'no-store' }), v = (await r.text()).trim(); if (!r.ok || !/^[0-9a-f]{8}$/.test(v)) return; if (v === BUILD) return show(', newest'); if (new URLSearchParams(location.search).get('v') === v) return show(', a newer one is on its way'); show(', updating'); location.replace(location.pathname + '?v=' + v); } catch {} };
   show(''); check(); setInterval(check, 30000); }
 </script>
-<script src="js/phys.js?v=95001696"></script><script src="js/map.js?v=95001696"></script><script src="js/art.js?v=95001696"></script><script src="js/sfx.js?v=95001696"></script><script src="js/bots.js?v=95001696"></script><script src="js/webroom.js?v=95001696"></script><script src="js/net.js?v=95001696"></script><script src="js/main.js?v=95001696"></script>
+<script src="js/phys.js?v=ed89eaa6"></script><script src="js/map.js?v=ed89eaa6"></script><script src="js/art.js?v=ed89eaa6"></script><script src="js/sfx.js?v=ed89eaa6"></script><script src="js/bots.js?v=ed89eaa6"></script><script src="js/webroom.js?v=ed89eaa6"></script><script src="js/net.js?v=ed89eaa6"></script><script src="js/main.js?v=ed89eaa6"></script>
 </body></html>
