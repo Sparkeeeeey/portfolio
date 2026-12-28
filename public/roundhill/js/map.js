@@ -4,11 +4,17 @@ window.G = window.G || {};
 /* ------------------------------------------------------------------ layout */
 const B = [], trees = [];
 const box = (x0, z0, x1, z1, y0, y1, mat, o) => { const b = Object.assign({ x0, y0, z0, x1, y1, z1, mat }, o); B.push(b); return b; };
-box(-23, -19, 23, 19, -1, 0, 'ground');
+const EX = 38, EZ = 30; // the playing area reaches this far from the middle
+box(-EX - 1, -EZ - 1, EX + 1, EZ + 1, -1, 0, 'ground');
 
 // Boundary wall
-box(-23, -19, 23, -18, 0, 3.5, 'stone', { tall: 1 }); box(-23, 18, 23, 19, 0, 3.5, 'stone', { tall: 1 });
-box(-23, -18, -22, 18, 0, 3.5, 'stone', { tall: 1 }); box(22, -18, 23, 18, 0, 3.5, 'stone', { tall: 1 });
+box(-EX - 1, -EZ - 1, EX + 1, -EZ, 0, 4, 'stone', { tall: 1 }); box(-EX - 1, EZ, EX + 1, EZ + 1, 0, 4, 'stone', { tall: 1 });
+box(-EX - 1, -EZ, -EX, EZ, 0, 4, 'stone', { tall: 1 }); box(EX, -EZ, EX + 1, EZ, 0, 4, 'stone', { tall: 1 });
+// Garden wall around the old middle, three gates on each side. [from, to] are the solid pieces
+for (const s of [1, -1]) {
+  for (const [a, b] of [[-23, -19.8], [-15.6, -2], [2.4, 14], [18, 23]]) box(Math.min(s * a, s * b), s > 0 ? -19 : 18, Math.max(s * a, s * b), s > 0 ? -18 : 19, 0, 3.5, 'stone');
+  for (const [a, b] of [[-18, -14.6], [-10.8, -5], [0, 14], [17.4, 18]]) box(s > 0 ? -23 : 22, Math.min(s * a, s * b), s > 0 ? -22 : 23, Math.max(s * a, s * b), 0, 3.5, 'stone');
+}
 
 // Four raised beds and slabs that split the lanes
 box(-17, -11, -8.4, -6, 0, 3.4, 'stone', { bed: 1 });
@@ -82,26 +88,105 @@ bridge(-7.5, 8.1, -5, 9.9, 3.8, 4.25, 'x+'); bridge(6, 8.1, 8.4, 9.9, 3.4, 4.25,
 bridge(-8.4, -9.4, -6.5, -7.6, 3.4, 3.55, 'x+'); bridge(4.5, -9.4, 6.6, -7.6, 3.55, 3.8, 'x+');
 // covered passages in the west and east gaps, level with the roofs beside them
 slabAt(-17, -6, -13.24, -1.4, 3.16, 3.4); post(-16.8, -1.6, 0, 3.16); slabAt(13.24, 1.4, 17, 6.5, 3.16, 3.4); post(16.8, 1.6, 0, 3.16);
-// rooms on top of the two concrete buildings: waist-high walls with a gap each side, a ceiling, open to the walkways
+// House dressing: drawn only, never solid. Colours are plain hex, tinted over the light plaster texture
+const TRIM = '#f1ece0', BEAM = '#5a4030', GLASS = '#33505f', deco = [];
+const dress = (mat, x0, y0, z0, x1, y1, z1, hex) => deco.push([mat, Math.min(x0, x1), y0, Math.min(z0, z1), Math.max(x0, x1), y1, Math.max(z0, z1), hex]);
+// a bar lying on a wall face. ax: the way the wall runs, c: where the face is, n: which side is outside, u0 to u1 along it
+const bar = (ax, c, n, u0, u1, y0, y1, d, hex, mat = 'plain') => ax === 'x' ? dress(mat, u0, y0, c, u1, y1, c + n * d, hex) : dress(mat, c, y0, u0, c + n * d, y1, u1, hex);
+const frame = (ax, c, n, u, w, y0, y1, sill = true) => { const a = u - w / 2, b = u + w / 2, k = .1; bar(ax, c, n, a - k, a, y0, y1, .07, TRIM); bar(ax, c, n, b, b + k, y0, y1, .07, TRIM); bar(ax, c, n, a - k, b + k, y1, y1 + .14, .1, TRIM); if (sill) bar(ax, c, n, a - k - .05, b + k + .05, y0 - .1, y0, .15, TRIM); };
+const pane = (ax, c, n, u, w, y0, y1, shut) => { frame(ax, c, n, u, w, y0, y1); bar(ax, c, n, u - w / 2, u + w / 2, y0, y1, .02, GLASS); bar(ax, c, n, u - .025, u + .025, y0, y1, .045, TRIM); bar(ax, c, n, u - w / 2, u + w / 2, (y0 + y1) / 2 - .025, (y0 + y1) / 2 + .025, .045, TRIM);
+  if (shut) for (const q of [-1, 1]) { const m = u + q * (w / 2 + .1 + w * .22); bar(ax, c, n, m - w * .2, m + w * .2, y0 - .02, y1 + .02, .055, shut); } };
+const door = (ax, c, n, u, hex) => { frame(ax, c, n, u, 1.05, 0, 2.1, false); bar(ax, c, n, u - .525, u + .525, 0, 2.1, .03, hex); for (const [a, b] of [[.25, .95], [1.15, 1.9]]) for (const q of [-.25, .25]) bar(ax, c, n, u + q - .17, u + q + .17, a, b, .05, hex); bar(ax, c, n, u + .36, u + .43, 1, 1.07, .09, '#e2b44a'); bar(ax, c, n, u - .8, u + .8, 0, .09, .45, '#b9b2a2'); bar(ax, c, n, u - .85, u + .85, 2.4, 2.5, .6, BEAM); };
+// boards up the corners of a building, a plinth round the foot
+const corners = (x0, z0, x1, z1, y0, y1, hex = TRIM) => { for (const x of [x0, x1]) for (const z of [z0, z1]) { const p = x === x0 ? -1 : 1, q = z === z0 ? -1 : 1; dress('plain', x + p * .05, y0, z + q * .05, x - p * .2, y1, z - q * .02, hex); dress('plain', x + p * .05, y0, z + q * .05, x - p * .02, y1, z - q * .2, hex); } };
+const foot = (x0, z0, x1, z1) => { for (const [n, c] of [[-1, z0], [1, z1]]) bar('x', c, n, x0 - .06, x1 + .06, 0, .3, .06, '#8d877a'); for (const [n, c] of [[-1, x0], [1, x1]]) bar('z', c, n, z0, z1, 0, .3, .06, '#8d877a'); };
+// Upstairs: plaster walls with real window openings and a doorway where doors says so. Sides: n (low z), s, w (low x), e
+const storey = (x0, z0, x1, z1, y, top, hex, doors, w = 1) => {
+  const pl = (a, b, c, d, lo, hi) => box(a, b, c, d, lo, hi, 'plain', { plain: 1, tint: hex }), t = .2, k = .5;
+  for (const x of [x0, x1 - k]) for (const z of [z0, z1 - k]) pl(x, z, x + k, z + k, y, top);
+  for (const [id, ax, c, n, a, b] of [['n', 'x', z0, -1, x0 + k, x1 - k], ['s', 'x', z1 - t, 1, x0 + k, x1 - k], ['w', 'z', x0, -1, z0 + k, z1 - k], ['e', 'z', x1 - t, 1, z0 + k, z1 - k]]) {
+    const go = (p, q, lo, hi) => ax === 'x' ? pl(p, c, q, c + t, lo, hi) : pl(c, p, c + t, q, lo, hi), m = (a + b) / 2, face = n < 0 ? c : c + t; go(a, b, y + 2, top);
+    const span = (p, q) => { go(p, q, y, y + .95); bar(ax, face, n, p, q, y + .93, y + 1.02, .12, TRIM); bar(ax, face, n, p, q, y + 1.95, y + 2.04, .06, TRIM); const u = (p + q) / 2; ax === 'x' ? dress('plain', u - .04, y + .95, c + .04, u + .04, y + 2, c + .16, TRIM) : dress('plain', c + .04, y + .95, u - .04, c + .16, y + 2, u + .04, TRIM); };
+    if (doors.includes(id)) { span(a, m - w - .2); span(m + w + .2, b); go(m - w - .2, m - w, y, y + 2); go(m + w, m + w + .2, y, y + 2); frame(ax, face, n, m, w * 2, y, y + 2, false); } else span(a, b);
+    bar(ax, face, n, a - k, b + k, y - .02, y + .14, .06, BEAM, 'wood');
+  }
+  corners(x0, z0, x1, z1, y, top, BEAM);
+};
+const chimney = (x, z, y0, y1) => { box(x - .4, z - .4, x + .4, z + .4, y0, y1, 'concrete', { plain: 1 }); dress('plain', x - .48, y1 - .16, z - .48, x + .48, y1 + .02, z + .48, '#9a948a'); dress('plain', x - .2, y1, z - .2, x + .2, y1 + .25, z + .2, '#8a4a36'); };
+// rooms on top of the two concrete buildings: a ceiling, a doorway to each walkway
 const loft = (x0, z0, x1, z1, y, open) => {
-  slabAt(x0 - .25, z0 - .25, x1 + .25, z1 + .25, y + 2.3, y + 2.5); for (const x of [x0 + .15, x1 - .15]) for (const z of [z0 + .15, z1 - .15]) post(x, z, y, y + 2.3, .15);
-  const m = (x0 + x1) / 2; for (const z of [z0, z1 - .2]) { slabAt(x0 + .3, z, m - .8, z + .2, y, y + .95); slabAt(m + .8, z, x1 - .3, z + .2, y, y + .95); }
-  const w = open < 0 ? x1 - .2 : x0; slabAt(w, z0 + .3, w + .2, z1 - .3, y, y + 2.3);
+  slabAt(x0 - .25, z0 - .25, x1 + .25, z1 + .25, y + 2.3, y + 2.5); storey(x0, z0, x1, z1, y, y + 2.3, open < 0 ? '#e9cf98' : '#e8e2d2', open < 0 ? 'nsw' : 'nse', .9);
 };
 loft(9, -10.6, 15.6, -6.4, 3.8, -1); loft(-15.6, 6.9, -9.4, 11.1, 3.8, 1);
 // Pitched slate roofs: two slopes meeting at a ridge that runs along x. Solid, and shallow enough to walk over
-const gable = (x0, z0, x1, z1, y, h) => { const m = (z0 + z1) / 2; for (const [a, b, d] of [[z0, m, 'z+'], [m, z1, 'z-']]) box(x0, a, x1, b, y, y + h, 'wood', { ramp: d, top: 'slate', side: 'wood', plain: 1 }); };
-gable(8.5, -11.1, 16.1, -5.9, 6.3, 1.3); gable(-16.1, 6.4, -8.9, 11.6, 6.3, 1.3);
+const gable = (x0, z0, x1, z1, y, h, hex = '#e8dfc9', tile = 0) => { const m = (z0 + z1) / 2; for (const [z, q] of [[z0, -1], [z1, 1]]) dress('wood', x0 - .03, y - .16, z, x1 + .03, y + .05, z + q * .07, BEAM); dress('slate', x0, y + h - .05, m - .16, x1, y + h + .07, m + .16, tile || '#c9ced4'); for (const [x, q] of [[x0, -1], [x1, 1]]) { dress('plain', x, y + h * .18, m - .3, x + q * .03, y + h * .62, m + .3, GLASS); bar('z', x, q, m - .36, m + .36, y + h * .62, y + h * .62 + .08, .06, TRIM); bar('z', x, q, m - .4, m + .4, y + h * .18 - .08, y + h * .18, .09, TRIM); }
+  for (const [a, b, d] of [[z0, m, 'z+'], [m, z1, 'z-']]) box(x0, a, x1, b, y, y + h, 'wood', { ramp: d, top: 'slate', side: 'plain', plain: 1, tint: hex, tile }); };
+gable(8.5, -11.1, 16.1, -5.9, 6.3, 1.3, '#e9cf98', '#d08a68'); gable(-16.1, 6.4, -8.9, 11.6, 6.3, 1.3); chimney(14.6, -9.6, 6.5, 8.2); chimney(-14.6, 10.1, 6.5, 8.2);
+// ground floor fronts of those two
+foot(6.6, -11, 17, -6); corners(6.6, -11, 17, -6, 0, 3.68); foot(-17, 6.5, -7.5, 11.5); corners(-17, 6.5, -7.5, 11.5, 0, 3.68);
+door('z', 6.6, -1, -8.5, '#3f6b52'); for (const z of [-10, -7]) pane('z', 6.6, -1, z, .8, 1.15, 2.35); for (const x of [8.1, 10.9, 15]) pane('x', -6, 1, x, 1, 1.45, 2.65, '#3f6b52'); for (const x of [8.4, 15]) pane('x', -11, -1, x, 1, 1.2, 2.4, '#3f6b52'); for (const z of [-9.7, -7.3]) pane('z', 17, 1, z, .9, 1.45, 2.65, '#3f6b52');
+door('z', -7.5, 1, 9, '#7a4b2c'); for (const z of [7.4, 10.6]) pane('z', -7.5, 1, z, .8, 1.15, 2.35); for (const x of [-8.7, -11, -15.4]) pane('x', 6.5, -1, x, 1, 1.45, 2.65, '#7a4b2c'); for (const x of [-8.7, -14.8]) pane('x', 11.5, 1, x, 1, 1.45, 2.65, '#7a4b2c'); for (const z of [7.7, 10.3]) pane('z', -17, -1, z, .9, 1.45, 2.65, '#7a4b2c');
 // the pavilion and South Rise get theirs on posts, so the decks below stay open on every side
 const cover = (x0, z0, x1, z1, y, top, h, px, e = .35) => { for (const x of px) for (const z of [z0 + .3, z1 - .3]) post(x, z, y, top - .2, .15); slabAt(x0 - e, z0 - e, x1 + e, z1 + e, top - .2, top); gable(x0 - e, z0 - e, x1 + e, z1 + e, top, h); };
 cover(-6.5, -11.9, 4.5, -5.1, 3.55, 6.75, 1.7, [-6.2, -2.4, 4.2]); cover(-5, 7, 6, 11, 4.25, 7.45, 1.15, [-4.7, 5.7]);
 // two steps up to the roofs for anyone without a super jump ready
 box(-13.5, -12.3, -12.2, -11, 1.2, 2.4, 'crate', { pen: true }); box(11.9, 11.5, 13.2, 12.8, 1.2, 2.4, 'crate', { pen: true });
 
+/* ---- the outer ring. Everything is built twice, turned half way round, so both ends of the map are fair ---- */
+for (const s of [1, -1]) {
+  const flip = d => s > 0 ? d : d[0] + (d[1] === '+' ? '-' : '+');
+  const put = (x0, z0, x1, z1, y0, y1, mat, o) => box(Math.min(s * x0, s * x1), Math.min(s * z0, s * z1), Math.max(s * x0, s * x1), Math.max(s * z0, s * z1), y0, y1, mat, o);
+  const deck = (x0, z0, x1, z1, y0, y1) => put(x0, z0, x1, z1, y0, y1, 'wood', { plain: 1 }), leg = (x, z, y0, y1, r = .16) => deck(x - r, z - r, x + r, z + r, y0, y1);
+  const roof = (x0, z0, x1, z1, y, h) => gable(Math.min(s * x0, s * x1), Math.min(s * z0, s * z1), Math.max(s * x0, s * x1), Math.max(s * z0, s * z1), y, h, s > 0 ? '#efe6cf' : '#cfd6bd', s > 0 ? '#d08a68' : 0);
+  // trim on the outer walls: ax and c as in walls(), out says which side is outside
+  const rim = (ax, c, out, list) => { for (const [f, g, sill] of list) for (const [face, n] of [[c + (out > 0 ? .3 : 0), out], [c + (out > 0 ? 0 : .3), -out]]) { frame(ax, s * face, s * n, s * (f + g) / 2, g - f, sill, sill ? 2.3 : 2.35, !!sill); } };
+  const cube = (x, z, c, y = 0) => crate(s * x, s * z, c, y), stone = (x, z, w, d, h) => rock(s * x, s * z, w, d, h), bush = (x0, z0, x1, z1, h) => put(x0, z0, x1, z1, 0, h, 'hedge', h < 2 ? { pen: true } : 0);
+  const lane = (x0, z0, x1, z1, lo, hi, d) => { deck(x0, z0, x1, z1, lo - .22, lo); put(x0, z0, x1, z1, lo, hi, 'wood', { ramp: flip(d), top: 'wood', side: 'wood' }); };
+  const slope = (x0, z0, x1, z1, h, d, top) => put(x0, z0, x1, z1, 0, h, 'stone', { ramp: flip(d), top }), wall = s > 0 ? 'concrete' : 'stone';
+  // a wall with openings: gaps = [from, to, sill], sill 0 is a door, anything else a window
+  const walls = (along, c, a, b, h, gaps, out) => { const t = .3, go = (p, q, lo, hi) => q - p > .01 && (along === 'x' ? put(p, c, q, c + t, lo, hi, wall, { plain: 1 }) : put(c, p, c + t, q, lo, hi, wall, { plain: 1 })); let p = a; for (const [f, g, sill] of gaps) { go(p, f, 0, h); if (sill) go(f, g, 0, sill); go(f, g, sill ? 2.3 : 2.35, h); p = g; } go(p, b, 0, h); rim(along, c, out, gaps); };
+
+  const trim = (x0, z0, x1, z1, h) => { const a = [Math.min(s * x0, s * x1), Math.min(s * z0, s * z1), Math.max(s * x0, s * x1), Math.max(s * z0, s * z1)]; corners(...a, 0, h); };
+  // Barn (west) and Manor (east): a hall you can fight through, a floor above it, a pitched roof
+  { const x0 = -35, x1 = -27, z0 = -7, z1 = 3, F = 3.55, T = 6.1;
+    for (const c of [x0, x1 - .3]) walls('z', c, z0, z1, 3.3, [[-5.9, -4.3, 1.05], [-3.1, -.9, 0], [.3, 1.9, 1.05]], c === x0 ? -1 : 1);
+    for (const c of [z0, z1 - .3]) walls('x', c, x0 + .3, x1 - .3, 3.3, [[-32.2, -29.8, 0]], c === z0 ? -1 : 1);
+    trim(x0, z0, x1, z1, 3.3);
+    deck(x0 - .2, z0 - .2, x1 + .2, z1 + .2, 3.3, F); leg(-31, -4.6, 0, 3.3, .2); leg(-31, .6, 0, 3.3, .2);
+    cube(-33.6, 1.7, 1.4); cube(-28.6, -5.6, 1.4); cube(-28.7, -5.5, .9, 1.4); put(-34.4, -6.4, -32.6, -5.6, 0, 1, 'timber', { pen: true });
+    storey(Math.min(s * x0, s * x1), Math.min(s * z0, s * z1), Math.max(s * x0, s * x1), Math.max(s * z0, s * z1), F, T - .2, s > 0 ? '#efe6cf' : '#cfd6bd', 'nswe'); leg(-31, -2, F, T - .2, .15); chimney(s * -33.6, s * 1.2, T, T + 2.3);
+    deck(x0 - .4, z0 - .4, x1 + .4, z1 + .4, T - .2, T); roof(x0 - .4, z0 - .4, x1 + .4, z1 + .4, T, 1.6);
+    lane(-36.7, -.9, -35.2, 6.4, 0, F, 'z-'); deck(-36.7, -3.1, -35.2, -.9, F - .25, F); leg(-36.5, -2.9, 0, F - .25); // ramp up the outside
+    lane(-26.8, -3.4, -17, -1.6, 3.4, F, 'x-'); for (const x of [-25.4, -20.2]) for (const z of [-3.25, -1.75]) leg(x, z, 0, 3.2, .14); } // walkway over the gate to the middle
+
+  // Watchtower in the corner
+  { const F = 3.55, T = 6.1; for (const x of [-35.8, -31.2]) for (const z of [-27.8, -23.2]) { leg(x, z, 0, F - .25, .2); leg(x, z, F, T - .2, .15); }
+    deck(-36, -28, -31, -23, F - .25, F); deck(-36, -28, -31, -27.8, F, F + .95); deck(-36, -27.8, -35.8, -23, F, F + .95); deck(-35.8, -23.2, -31, -23, F, F + .95); deck(-31.2, -27.8, -31, -26.6, F, F + .95);
+    lane(-31, -26.4, -24.2, -24.9, 0, F, 'x-'); deck(-36.4, -28.4, -30.6, -22.6, T - .2, T); roof(-36.4, -28.4, -30.6, -22.6, T, 1.2); cube(-34.4, -24.6, 1.3); }
+
+  // Quarry terrace along the long side: up 1.2 m, a ramp at each end and one in front
+  put(-9, -28.6, 5, -24.4, 0, 1.2, 'stone', { rise: 1, top: s > 0 ? undefined : 'turf' }); slope(-12, -28.2, -9, -25, 1.2, 'x+', 'turf'); slope(5, -28.2, 8, -25, 1.2, 'x-', 'turf'); slope(-3.4, -24.4, -.6, -21.6, 1.2, 'z-', 'turf');
+  put(-8, -24.7, -4.4, -24.4, 1.2, 2.1, wall, { plain: 1 }); put(.6, -24.7, 4, -24.4, 1.2, 2.1, wall, { plain: 1 }); cube(-6.4, -27.4, 1.3, 1.2); cube(2.6, -26.2, 1.2, 1.2); put(-2.6, -28, -1.6, -26.2, 1.2, 3.6, 'rock');
+  stone(-14.8, -23.6, 2.6, 2.2, 2.3); stone(-17.6, -27.4, 1.9, 1.7, 1.2); stone(10.6, -22.6, 2.2, 2, 2.1); cube(13.6, -27.2, 1.5); cube(13.5, -25.9, 1.05); cube(13.7, -27.25, 1.1, 1.5); put(-22.6, -28, -22, -24, 0, 2.7, wall); put(17, -24.4, 20.4, -23.8, 0, 1.05, 'stone');
+
+  // Cottage in the next corner: two rooms, low roof you can stand on
+  { const x0 = 26, x1 = 34, z0 = -27, z1 = -21.4; walls('z', x0, z0, z1, 3.1, [[-25.2, -23.2, 0]], -1); walls('z', x1 - .3, z0, z1, 3.1, [[-25, -23.4, 1.05]], 1); trim(x0, z0, x1, z1, 3.1); chimney(s * 32.6, s * -25.6, 3.4, 5.5);
+    walls('x', z0, x0 + .3, x1 - .3, 3.1, [[27.2, 28.6, 1.05], [31, 32.6, 0]], -1); walls('x', z1 - .3, x0 + .3, x1 - .3, 3.1, [[27.4, 29.2, 0], [31.4, 32.8, 1.05]], 1);
+    put(30, z0 + .3, 30.3, -24.9, 0, 3.1, wall, { plain: 1 }); cube(32.7, -22.6, 1.2); deck(x0 - .4, z0 - .4, x1 + .4, z1 + .4, 3.1, 3.3); roof(x0 - .4, z0 - .4, x1 + .4, z1 + .4, 3.3, 1.5); }
+
+  // Orchard and market shelter on the short side
+  bush(-37, 8.6, -32.6, 9.4, 1.1); bush(-29.4, 8.6, -25, 9.4, 1.1); bush(-37, 18, -33, 18.8, 2.4); bush(-28, 18, -24.6, 18.8, 1.1);
+  for (const x of [-34, -28]) for (const z of [12, 15.6]) leg(x, z, 0, 3.4, .18); deck(-34.4, 11.6, -27.6, 16, 3.4, 3.6); roof(-34.4, 11.6, -27.6, 16, 3.6, 1); put(-32.6, 13.4, -29.4, 14.2, 0, 1, 'timber', { pen: true });
+  cube(-25.4, 12.6, 1.4); cube(-25.3, 13.85, 1); stone(-36, 14, 1.8, 2.2, 1.9);
+  // Wood yard between the barn and the tower
+  put(-30.6, -15.4, -27.4, -14.6, 0, 1.6, 'timber', { pen: true }); put(-30.2, -12.2, -27, -11.4, 0, 1.1, 'timber', { pen: true }); cube(-34.6, -13.6, 1.6); cube(-34.5, -12.2, 1.1); stone(-25.4, -18.4, 2, 1.8, 2); put(-36.6, -18.6, -33, -18, 0, 2.7, wall); bush(-26.4, -9.4, -24.6, -8.6, 1.1);
+}
+
 // Trees people can walk under: solid trunk, crown well above reach
 const tree = (x, z, s, y = 0) => { trees.push([x, y, z, s]); const r = .2 * s; if (y < 3) box(x - r, z - r, x + r, z + r, y, y + 4.6 * s, 'trunk', { tall: 1 }); };
 tree(-16.2, 5.3, 1.05); tree(10.9, 5.2, 1.1); tree(16.2, -5, 1); tree(-10.8, -4.9, 1.05); tree(-15.4, -17.2, 1.1); tree(-15.6, 17, 1.1); tree(20.9, 14.6, 1.05); tree(9.3, -16.8, 1);
 tree(-14.6, -8.3, .85, 3.3); tree(-10.6, -8.9, .75, 3.3); tree(11, 9.2, .85, 3.3); tree(14.9, 8.7, .75, 3.3);
+for (const s of [1, -1]) for (const [x, z, k] of [[-25.6, 6.4, 1.1], [-36.4, 11.4, 1], [-26, 16.4, 1.15], [-31, 21.6, 1.2], [-25, 26.4, 1.05], [-36.4, -10, 1.1], [-26, -21, 1.05], [-19.8, -21.6, 1.15], [-12, -29, 1.1], [9.4, -28.8, 1.15], [15.4, -21, 1], [22.6, -27.8, 1.2], [36.2, -23.4, 1.1], [36, -29, 1]]) tree(s * x, s * z, k);
 
 const sp = (x, z, fx, fz, y = 0) => ({ x, y, z, yaw: Math.atan2(-(fx - x), -(fz - z)) });
 const spawns = [
@@ -109,17 +194,23 @@ const spawns = [
   sp(-20.9, -.4, -14, -2.5), sp(20.9, .4, 14, 2.5), sp(-8.6, -16.8, -7, -12.5), sp(8.6, -12.2, 6, -12.3),
   sp(-8.6, 12.7, -4, 13), sp(14.2, 16.4, 18, 14), sp(1.2, -17, 1, -12.5), sp(2.6, 17, 3, 12.5),
   sp(-20.8, 9.8, -18, 5.5), sp(20.8, -9.8, 18, -5.5),
+  // outer ring
+  ...[1, -1].flatMap(s => [[-24.6, .8, -20, -2], [-33, -10, -28, -4], [-31, -20.4, -24, -17], [-23.8, -23, -16, -21], [-15, -20.4, -8, -22], [3.6, -21.4, 0, -14], [12, -20.4, 16, -15], [23.4, -22, 18, -17], [29.6, -19.8, 24, -14], [-31, 6.8, -30, 1], [-23.8, 10.4, -21, 15], [-36.6, 16.4, -30, 14]].map(([x, z, fx, fz]) => sp(s * x, s * z, s * fx, s * fz))),
 ];
 for (const s of spawns) for (const b of B) if ((b.rise || b.ramp) && s.x > b.x0 - .34 && s.x < b.x1 + .34 && s.z > b.z0 - .34 && s.z < b.z1 + .34) s.y = Math.max(s.y, G.P.topOf(b, s.x, s.z));
 const zones = [
   { x: 0, y: 0, z: 1.8, r: 4, name: 'Middle' },
   { x: -1, y: 0, z: -7.6, r: 3.2, name: 'Pavilion' },
   { x: -1.4, y: 1.2, z: 9, r: 3.4, name: 'South Rise' },
+  { x: -31, y: 0, z: -2, r: 3.6, name: 'Barn' },
+  { x: 31, y: 0, z: 2, r: 3.6, name: 'Manor' },
 ];
 const callouts = [
   [-6, -11.4, 4, -5.6, 'Pavilion'], [-5, 6.5, 6, 11, 'South Rise'], [-12.8, -6, 12.8, 6.5, 'Middle'], [-17, -6, -12.8, 6.5, 'West Gap'], [12.8, -6, 17, 6.5, 'East Gap'],
   [-8.4, -11, -6, -6, 'North-west Cut'], [4, -11, 6.6, -6, 'North-east Cut'], [-7.5, 6.5, -5, 11.5, 'South-west Cut'], [6, 6.5, 8.4, 11.5, 'South-east Cut'],
   [-17, -18, 17, -11, 'North Lane'], [-17, 11, 17, 18, 'South Lane'], [-22, -18, -17, 18, 'West Side'], [17, -18, 22, 18, 'East Side'],
+  [-37, -8, -26, 5, 'Barn'], [26, -5, 37, 8, 'Manor'], [-37, -29, -24, -20, 'North Tower'], [24, 20, 37, 29, 'South Tower'], [25, -28, 35, -20.4, 'North Cottage'], [-35, 20.4, -25, 28, 'South Cottage'],
+  [-38, 5, -22, 20.4, 'Orchard'], [22, -20.4, 38, -5, 'Market'], [-38, -20, -22, -8, 'Wood Yard'], [22, 8, 38, 20, 'Timber Yard'], [-38, -30, 38, -18, 'Quarry'], [-38, 18, 38, 30, 'Terrace'], [-26, -8, -22, 5, 'West Gate'], [22, -5, 26, 8, 'East Gate'],
 ].map(([x0, z0, x1, z1, name]) => ({ x0, z0, x1, z1, name }));
 
 /* ---------------------------------------------------------------- textures */
@@ -201,15 +292,17 @@ const T = {
 const SUN = { x: -17, y: 25, z: 14 };
 
 // Where the worn paths run: white = gravel. Shared by the ground shader and the grass tufts.
-const MW = 768, MH = 640, MX = x => (x + 24) / 48 * MW, MZ = z => (z + 20) / 40 * MH;
+const PX = EX + 2, PZ = EZ + 2, MW = PX * 32, MH = PZ * 32, MX = x => (x + PX) * 16, MZ = z => (z + PZ) * 16;
 function pathMask() {
   const c = document.createElement('canvas'); c.width = MW; c.height = MH; const g = c.getContext('2d');
   g.fillStyle = '#000'; g.fillRect(0, 0, MW, MH); g.lineCap = g.lineJoin = 'round'; g.filter = 'blur(7px)'; g.strokeStyle = g.fillStyle = '#fff';
-  const line = (w, ...p) => { g.lineWidth = w * MW / 48; g.beginPath(); p.forEach(([x, z], i) => { if (!i) return g.moveTo(MX(x), MZ(z)); const q = p[i - 1]; g.quadraticCurveTo(MX(q[0]), MZ(q[1]), MX((x + q[0]) / 2), MZ((z + q[1]) / 2)); if (i === p.length - 1) g.lineTo(MX(x), MZ(z)); }); g.stroke(); };
+  const line = (w, ...p) => { g.lineWidth = w * 16; g.beginPath(); p.forEach(([x, z], i) => { if (!i) return g.moveTo(MX(x), MZ(z)); const q = p[i - 1]; g.quadraticCurveTo(MX(q[0]), MZ(q[1]), MX((x + q[0]) / 2), MZ((z + q[1]) / 2)); if (i === p.length - 1) g.lineTo(MX(x), MZ(z)); }); g.stroke(); };
   line(1.9, [-19.3, -15], [-15, -12.6], [-10, -12.3], [-3, -12.7], [3, -12.6], [8, -15.6], [13, -16], [19, -15]);
   line(1.9, [-18.8, 15.6], [-13, 16.4], [-8, 14.7], [-3, 12.7], [3, 13], [8, 12.9], [13, 13], [19, 13.2]);
   line(1.7, [-19.3, -15], [-20.2, -8], [-18.6, 0], [-18.3, 8], [-18.8, 15.6]); line(1.7, [19, -15], [18.4, -8], [18.3, 0], [20.2, 7], [19, 13.2]);
   line(2, [-18.6, -1], [-14.4, -1.5], [-12.8, -2.8], [-7, -.9], [0, 1.6], [7, .6], [12.8, 2.8], [14.4, 1.3], [18.3, .6]);
+  for (const s of [1, -1]) { const L = (w, ...p) => line(w, ...p.map(([x, z]) => [s * x, s * z]));
+    L(2, [-24.6, 18], [-24.6, 8], [-25, -2], [-24.4, -12], [-23, -21]); L(2, [-23, -21], [-14, -20.8], [0, -20.6], [12, -20.4], [23.4, -20], [24.6, -10]); L(1.8, [-18.6, -2.5], [-25, -2.4], [-31, -2], [-31, 7], [-31, 14]); L(1.6, [-31, -7], [-31, -13], [-30, -21], [-23, -21]); L(1.5, [-18, -16], [-18, -21]); L(1.5, [.2, -13], [.2, -20.6]); L(1.5, [16, -15.5], [16, -20.4]); L(1.5, [23.4, -22], [26.6, -24.2], [32, -24.2]); L(1.4, [-19, 15.7], [-24.6, 15.7]); L(1.4, [-19.4, -12.8], [-24.4, -12.8]); g.fillRect(MX(Math.min(-35 * s, -27 * s)), MZ(Math.min(-7 * s, 3 * s)), 8 * 16, 10 * 16); }
   line(1.4, [-7.2, -12.4], [-7.2, -6], [-5, -1]); line(1.4, [5.3, -12.6], [5.3, -6], [4, 1]); line(1.4, [-6.2, 14], [-6.2, 6], [-4, 1]); line(1.4, [7.2, 13], [7.2, 7], [4.5, 2]);
   line(1.5, [-1.9, 6], [-1.6, 2]); line(1.5, [3.1, 12], [3.1, 13.4]); line(1.4, [2, -5.6], [2.6, -1]); line(1.4, [-3.8, -11.4], [-3.8, -13]);
   g.beginPath(); g.ellipse(MX(0), MZ(.6), 62, 48, 0, 0, 7); g.fill(); g.filter = 'none';
@@ -258,10 +351,12 @@ function skin(b) {
   f([x0, y0, z1], [1, 0, 0], [0, 1, 0], [0, 0, 1], w, h); f([x1, y0, z0], [-1, 0, 0], [0, 1, 0], [0, 0, -1], w, h); f([x1, y0, z1], [0, 0, -1], [0, 1, 0], [1, 0, 0], d, h); f([x0, y0, z0], [0, 0, 1], [0, 1, 0], [-1, 0, 0], d, h); f([x0, y1, z1], [1, 0, 0], [0, 0, -1], [0, 1, 0], w, d);
 }
 // Wedge: sloped top, one tall face at the high end, two triangle sides
+// tint for the light plaster texture: brings the finished colour out as asked
+const hue = hex => lin(hex).map(v => v / .44);
 function drawRamp(b) {
   const { x0, x1, z0, z1, y1 } = b, k = b.ramp, h = (x, z) => G.P.topOf(b, x, z, 0), P = (x, z) => [x, h(x, z) + .006, z], m = b.top || 'paving';
-  quad(m, [P(x0, z1), P(x1, z1), P(x1, z0), P(x0, z0)], [[x0 / 3, -z1 / 3], [x1 / 3, -z1 / 3], [x1 / 3, -z0 / 3], [x0 / 3, -z0 / 3]], m === 'turf' ? [.6, .66, .6] : WHITE);
-  const side = (a, c, n) => quad(b.side || 'stone', [[a[0], b.y0, a[1]], [c[0], b.y0, c[1]], [c[0], h(...c), c[1]], [a[0], h(...a), a[1]]], [a, c, c, a].map((q, i) => [(n[0] ? q[1] : q[0]) / 3.4, (i > 1 ? h(...q) : b.y0) / 3.4]), WHITE, n);
+  quad(m, [P(x0, z1), P(x1, z1), P(x1, z0), P(x0, z0)], [[x0 / 3, -z1 / 3], [x1 / 3, -z1 / 3], [x1 / 3, -z0 / 3], [x0 / 3, -z0 / 3]], m === 'turf' ? [.6, .66, .6] : b.tile ? lin(b.tile).map(v => v * 2.2) : WHITE);
+  const side = (a, c, n) => quad(b.side || 'stone', [[a[0], b.y0, a[1]], [c[0], b.y0, c[1]], [c[0], h(...c), c[1]], [a[0], h(...a), a[1]]], [a, c, c, a].map((q, i) => [(n[0] ? q[1] : q[0]) / 3.4, (i > 1 ? h(...q) : b.y0) / 3.4]), b.tint ? hue(b.tint) : WHITE, n);
   side([x0, z1], [x1, z1], [0, 0, 1]); side([x1, z0], [x0, z0], [0, 0, -1]); side([x1, z1], [x1, z0], [1, 0, 0]); side([x0, z0], [x0, z1], [-1, 0, 0]);
 }
 function drawBox(b) {
@@ -272,7 +367,7 @@ function drawBox(b) {
   if (b.mat === 'crate') return bx('crate', x0, y0, z0, x1, y1, z1, pick([[1, 1, 1], [.9, .9, .92], [1, .96, .9]]), true);
   if (b.mat === 'timber') { bx('timber', x0, y0, z0, x1, y1 - .08, z1, [.85, .85, .85]); return bx('timber', x0 - .03, y1 - .08, z0 - .03, x1 + .03, y1, z1 + .03); }
   if (b.mat === 'hedge') { bx('hedge', x0, y0, z0, x1, y1, z1); return skin(b); }
-  const m = b.mat; bx(m, x0, y0, z0, x1, y1, z1);
+  const m = b.mat; bx(m, x0, y0, z0, x1, y1, z1, b.tint ? hue(b.tint) : WHITE);
   if (b.bed) { bx('plain', x0 - .05, y1 - .16, z0 - .05, x1 + .05, y1 + .004, z1 + .05, [.95, .94, .9]); quad('turf', [[x0 + .2, y1 + .012, z1 - .2], [x1 - .2, y1 + .012, z1 - .2], [x1 - .2, y1 + .012, z0 + .2], [x0 + .2, y1 + .012, z0 + .2]], [[x0 / 3, -z1 / 3], [x1 / 3, -z1 / 3], [x1 / 3, -z0 / 3], [x0 / 3, -z0 / 3]], WHITE); }
   else if (b.rise) quad(b.top || 'paving', [[x0, y1 + .004, z1], [x1, y1 + .004, z1], [x1, y1 + .004, z0], [x0, y1 + .004, z0]], [[x0 / 3, -z1 / 3], [x1 / 3, -z1 / 3], [x1 / 3, -z0 / 3], [x0 / 3, -z0 / 3]], b.top === 'turf' ? [.68, .74, .68] : WHITE);
   else if (!b.plain && y1 > 2.6) bx('plain', x0 - .04, y1 - .12, z0 - .04, x1 + .04, y1 + .004, z1 + .04, [.92, .92, .9]);
@@ -280,7 +375,7 @@ function drawBox(b) {
 
 /* ---------------------------------------------------------------- nature */
 const smooth = (a, b, v) => { v = Math.max(0, Math.min(1, (v - a) / (b - a))); return v * v * (3 - 2 * v); };
-const hill = (x, z) => { const d = Math.max(Math.abs(x) - 25, Math.abs(z) - 21, 0); return smooth(2, 105, d) * (11 + 7 * Math.sin(x * .031 + 1) * Math.cos(z * .037) + 5 * Math.sin(x * .06 - z * .045)) + smooth(0, 20, d) * .9 * (1 + Math.sin(x * .13) * Math.sin(z * .15)); };
+const hill = (x, z) => { const d = Math.max(Math.abs(x) - EX - 3, Math.abs(z) - EZ - 3, 0); return smooth(2, 105, d) * (11 + 7 * Math.sin(x * .031 + 1) * Math.cos(z * .037) + 5 * Math.sin(x * .06 - z * .045)) + smooth(0, 20, d) * .9 * (1 + Math.sin(x * .13) * Math.sin(z * .15)); };
 function geoOf(list) { const g = new THREE.BufferGeometry(); for (const [k, a, s] of [['p', 'position', 3], ['n', 'normal', 3], ['u', 'uv', 2], ['c', 'color', 3]]) g.setAttribute(a, new THREE.Float32BufferAttribute(list[k], s)); return g; }
 // Unit tree, all plain boxes: 4.7 m clear trunk, stepped crown up to ~8.6 m.
 function makeTree() {
@@ -293,7 +388,7 @@ function makeTree() {
 
 function build(scene) {
   for (const k in batches) delete batches[k];
-  seed = 11; B.forEach(drawBox);
+  seed = 11; B.forEach(drawBox); for (const [m, x0, y0, z0, x1, y1, z1, hex] of deco) bx(m, x0, y0, z0, x1, y1, z1, m === 'plain' ? hue(hex) : m === 'slate' ? lin(hex).map(v => v * 1.7) : lin(hex).map(v => v * 3));
   const t = {}; for (const k in T) if (k !== 'bark' && k !== 'leaves') t[k] = T[k]();
   const lam = (map, o) => new THREE.MeshLambertMaterial(Object.assign({ map, vertexColors: true }, o));
   // Lambert lights the back of a card with the flipped normal; use the front value on both sides so crowns shade as one volume
@@ -316,13 +411,13 @@ function build(scene) {
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vP;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvP=position.xz;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vP; uniform sampler2D gravel,mask;').replace('#include <map_fragment>', `
       #ifdef LOW
-      float m=0.; if(abs(vP.x)<24.&&abs(vP.y)<20.) m=texture2D(mask,vec2((vP.x+24.)/48.,1.-(vP.y+20.)/40.)).r;
+      float m=0.; if(abs(vP.x)<${PX}.&&abs(vP.y)<${PZ}.) m=texture2D(mask,vec2((vP.x+${PX}.)/${PX * 2}.,1.-(vP.y+${PZ}.)/${PZ * 2}.)).r;
       diffuseColor.rgb=mix(vec3(.115,.2,.055),vec3(.36,.29,.19),smoothstep(.3,.6,m));
       #else
       vec3 ga=sRGBToLinear(texture2D(map,vP/3.1)).rgb, gr=sRGBToLinear(texture2D(gravel,vP/2.7)).rgb;
       float big=texture2D(map,vP/31.).g;
       big*=1.6; vec3 gs=ga*(.45+.8*big); gs=mix(gs,gs*vec3(1.22,1.1,.82),smoothstep(.66,.8,big)*.6);
-      gs=mix(vec3(dot(gs,vec3(.3,.6,.1))),gs,.72); gs*=.96; float m=0.; if(abs(vP.x)<24.&&abs(vP.y)<20.) m=texture2D(mask,vec2((vP.x+24.)/48.,1.-(vP.y+20.)/40.)).r;
+      gs=mix(vec3(dot(gs,vec3(.3,.6,.1))),gs,.72); gs*=.96; float m=0.; if(abs(vP.x)<${PX}.&&abs(vP.y)<${PZ}.) m=texture2D(mask,vec2((vP.x+${PX}.)/${PX * 2}.,1.-(vP.y+${PZ}.)/${PZ * 2}.)).r;
       float e=smoothstep(.36,.62,m+(gr.g-.27)*.7+(ga.g-.16)*-.9);
       vec3 dry=mix(gs,gr*vec3(.66,.6,.5),.55);
       diffuseColor.rgb*=mix(mix(gs,dry,smoothstep(.12,.42,m)),gr*(.86+.25*big),e);
@@ -334,15 +429,15 @@ function build(scene) {
   // Trees: near ones cast shadows, the outer belt does not
   const D = new THREE.Object3D(), wood = new THREE.MeshLambertMaterial({ vertexColors: true }), shape = makeTree();
   const plant = (list, near) => { const im = new THREE.InstancedMesh(shape, wood, list.length); im.frustumCulled = false; im.castShadow = near; list.forEach(([x, y, z, s, r], i) => { D.position.set(x, y, z); D.rotation.set(0, r, 0); D.scale.setScalar(s); D.updateMatrix(); im.setMatrixAt(i, D.matrix); im.setColorAt(i, new THREE.Color().setRGB(rr(.9, 1.12), rr(.9, 1.1), rr(.8, 1))); }); root.add(im); };
-  const belt = []; for (let i = 0; i < 80; i++) { // loose belt outside the walls, thicker further out
-    const a = i * 2.39996, q = Math.pow(rnd(), 1.5) * 55, dx = Math.cos(a), dz = Math.sin(a), k = 1 / Math.max(Math.abs(dx) / 26.5, Math.abs(dz) / 22.5) + q, x = dx * k + rr(-1, 1), z = dz * k + rr(-1, 1);
+  const belt = []; for (let i = 0; i < 120; i++) { // loose belt outside the walls, thicker further out
+    const a = i * 2.39996, q = Math.pow(rnd(), 1.5) * 55, dx = Math.cos(a), dz = Math.sin(a), k = 1 / Math.max(Math.abs(dx) / (EX + 4.5), Math.abs(dz) / (EZ + 4.5)) + q, x = dx * k + rr(-1, 1), z = dz * k + rr(-1, 1);
     belt.push([x, hill(x, z) - .1, z, rr(.95, 1.45), rnd() * 6.3]);
   }
   plant(trees.map(([x, y, z, s]) => [x, y, z, s, 0]), true); plant(belt, false);
 
   // Mown grass edge: ankle-low tufts, kept off paths and out of solids
   const bg = { p: [], n: [], u: [], c: [] }; for (let i = 0; i < 6; i++) { const a = i * 1.05 + rr(-.3, .3), r = rr(.01, .07), x = Math.cos(a * 3) * r, z = Math.sin(a * 3) * r, w = .011, h = rr(.6, 1) * .11, lx = rr(-.04, .04), lz = rr(-.04, .04); bg.p.push(x - Math.cos(a) * w, 0, z - Math.sin(a) * w, x + Math.cos(a) * w, 0, z + Math.sin(a) * w, x + lx, h, z + lz); bg.n.push(0, 1, 0, 0, 1, 0, 0, 1, 0); bg.u.push(0, 0, 0, 0, 0, 0); bg.c.push(.115, .15, .055, .115, .15, .055, .2, .245, .105); }
-  const spots = []; for (let i = 0; i < 24000 && spots.length < 1200; i++) { const x = rr(-21.9, 21.9), z = rr(-17.9, 17.9); if (onPath(x, z) > .22 || Math.sin(x * .9 + 2) * Math.cos(z * 1.1) + rnd() < .15) continue; if (B.some(b => b.mat !== 'ground' && b.y0 < .1 && x > b.x0 - .04 && x < b.x1 + .04 && z > b.z0 - .04 && z < b.z1 + .04)) continue; spots.push([x, z]); }
+  const spots = []; for (let i = 0; i < 60000 && spots.length < 2600; i++) { const x = rr(.1 - EX, EX - .1), z = rr(.1 - EZ, EZ - .1); if (onPath(x, z) > .22 || Math.sin(x * .9 + 2) * Math.cos(z * 1.1) + rnd() < .15) continue; if (B.some(b => b.mat !== 'ground' && b.y0 < .1 && x > b.x0 - .04 && x < b.x1 + .04 && z > b.z0 - .04 && z < b.z1 + .04)) continue; spots.push([x, z]); }
   const tufts = new THREE.InstancedMesh(geoOf(bg), new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), spots.length); oneSide(tufts.material); tufts.receiveShadow = true; tufts.frustumCulled = false;
   spots.forEach(([x, z], i) => { D.position.set(x, 0, z); D.rotation.set(0, rnd() * 6.3, 0); const s = rr(.8, 1.35); D.scale.set(s, rr(.6, 1.15), s); D.updateMatrix(); tufts.setMatrixAt(i, D.matrix); }); root.add(tufts);
 
@@ -374,12 +469,14 @@ function build(scene) {
       gate(id, k) { const p = gate[id]; if (p.line) { p.visible = !k; return; } p.position.y = -k * (p.h + .1); p.visible = k < 1; p.lamp.material.color.set(k ? '#5fe06a' : '#e5482f'); },
       follow(z) { sun.position.z = SUN.z * 1.6 + z; sun.target.position.z = z; } };
   }
-  return { group: root, sun, course, update() {}, quality(low) {
+  return { group: root, sun, course,
+  // shadows are only worked out around the player, moved along in steps so their edges stay still
+  update(dt, T, x = 0, z = 0) { if (hidden) return; const X = Math.round(x / 4) * 4, Z = Math.round(z / 4) * 4; if (X === sun.target.position.x && Z === sun.target.position.z) return; sun.position.set(SUN.x * 1.6 + X, SUN.y * 1.6, SUN.z * 1.6 + Z); sun.target.position.set(X, 0, Z); sun.updateMatrix(); sun.target.updateMatrix(); sun.updateMatrixWorld(true); sun.target.updateMatrixWorld(true); }, quality(low) {
     for (const k in t) if (t[k] && t[k].isTexture && t[k].anisotropy !== (low ? 1 : 4)) { t[k].anisotropy = low ? 1 : 4; t[k].needsUpdate = true; }
-    if (hidden) { hidden = hidden.filter(o => !gone.includes(o)); if (!low) hidden.push(...gone.filter(o => o !== sky)); sky.visible = !low; } else gone.forEach(o => o.visible = !low); far.count = low ? 34 : belt.length;
+    if (hidden) { hidden = hidden.filter(o => !gone.includes(o)); if (!low) hidden.push(...gone.filter(o => o !== sky)); sky.visible = !low; } else gone.forEach(o => o.visible = !low); far.count = low ? 52 : belt.length;
     gm.map = t.grass; gm.defines = low ? { LOW: 1 } : {}; gm.needsUpdate = true;
   } };
 }
 
-G.MAP = { name: 'Glade', bounds: { x0: -22, x1: 22, z0: -18, z1: 18 }, boxes: B, spawns, zones, callouts, build };
+G.MAP = { name: 'Glade', bounds: { x0: -EX, x1: EX, z0: -EZ, z1: EZ }, boxes: B, spawns, zones, callouts, build };
 }

@@ -156,6 +156,8 @@ function take(name) {
   const key = keyOf(name), l = bufs[key] || (bufs[key] = render(name).map(ch => { const b = ctx.createBuffer(ch.length, ch[0].length, SR); ch.forEach((d, i) => b.getChannelData(i).set(d)); return b; }));
   let i = Math.random() * l.length | 0; if (l.length > 1 && i === last[name]) i = (i + 1) % l.length; last[name] = i; return l[i];
 }
+// Played over everything: straight to the volume knob, past the leveller, while the rest of the game dips for a moment
+const LOUD = { kill: 1 };
 function play(name, pos, gain = 1) {
   const s = S[name]; if (!ctx || !s || !(gain > 0)) return; const range = s[3]; let g = gain * s[2], pan = 0, cut = 0;
   if (pos) {
@@ -166,7 +168,7 @@ function play(name, pos, gain = 1) {
   try {
     const n = ctx.createBufferSource(), v = ctx.createGain(); n.buffer = take(name); n.playbackRate.value = SIZE[name] ? climb(name, pos ? pos.id || 'x' : '') : S[name][1] > 1 ? .975 + Math.random() * .05 : 1; v.gain.value = g; n.connect(v); let end = v;
     if (cut) { const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.Q.value = .5; f.frequency.value = cut; end.connect(f); end = f; if (ctx.createStereoPanner) { const p = ctx.createStereoPanner(); p.pan.value = pan; end.connect(p); end = p; } }
-    end.connect(out); live++; n.onended = () => { live = Math.max(0, live - 1); end.disconnect(); }; n.start();
+    if (LOUD[name] && !pos) { v.gain.value = LOUD[name] * gain; end.connect(master); const q = out.gain, t = ctx.currentTime; q.cancelScheduledValues(t); q.setTargetAtTime(.35, t, .01); q.setTargetAtTime(1, t + .75, .12); } else end.connect(out); live++; n.onended = () => { live = Math.max(0, live - 1); end.disconnect(); }; n.start();
   } catch { /* audio must never stop the game */ }
 }
 // Prepare one sound at a time while the menu is up

@@ -67,8 +67,9 @@ function dress(e) { const c = css(e); if (e.model && e.tint === c) return; if (e
 function spawn(e) {
   let best = null, bs = -1e9;
   for (const s of MAP.spawns) {
-    let sc = rnd() * 4;
-    for (const o of ents.values()) if (o.alive && foe(e, o)) { const d = Math.hypot(o.x - s.x, o.z - s.z); sc -= 60 / (d + 1); if (d < 24 && P.los({ x: s.x, y: s.y + 1.5, z: s.z }, { x: o.x, y: o.y + 1.5, z: o.z })) sc -= 14; }
+    let sc = rnd() * 4, near = 999;
+    for (const o of ents.values()) if (o.alive && foe(e, o)) { const d = Math.hypot(o.x - s.x, o.z - s.z); sc -= 60 / (d + 1); near = Math.min(near, d); if (d < 24 && P.los({ x: s.x, y: s.y + 1.5, z: s.z }, { x: o.x, y: o.y + 1.5, z: o.z })) sc -= 14; }
+    if (near < 999 && near > 24) sc -= (near - 24) * .6; // big map: come back near the action, not a long walk from it
     if (match.mode === 'koth') { const z = MAP.zones[match.z]; sc -= Math.hypot(z.x - s.x, z.z - s.z) * .12; }
     if (sc > bs) { bs = sc; best = s; }
   }
@@ -83,7 +84,7 @@ const match = { id: 0, mode: 'ffa', left: 0, ph: 'play', z: 0, zt: 0, sc: [0, 0]
 let evenT = 0, host = false, hostGone = 0, acc = 0, evS = [], evH = [], seq = 1, joinT = 0; const seen = new Map();
 const pushS = a => { evS.push([seq++, ...a]); if (evS.length > 10) evS.shift(); }, pushH = a => { evH.push([seq++, ...a]); if (evH.length > 14) evH.shift(); };
 function fresh() { Object.assign(match, { id: match.id + 1, left: RULES[match.mode].time, ph: 'play', z: 0, zt: RULES.koth.move, sc: [0, 0], own: -1 }); reset(); }
-function reset() { nades.length = 0; G.smokes.length = 0; if (host) match.pk = []; for (const e of ents.values()) { e.kills = 0; e.deaths = 0; e.run = 0; if (e.mine) spawn(e); } $('end').hidden = true; feed.textContent = ''; if (playing) say(RULES[match.mode].name, match.mode === 'ffa' ? '5 minutes. Most kills wins.' : 'Hold the ring. Most points in 5 minutes wins.', 3); }
+function reset() { nades.length = 0; G.smokes.length = 0; if (host) match.pk = []; for (const e of ents.values()) { e.kills = 0; e.deaths = 0; e.run = 0; e.powT = 0; if (e.mine) spawn(e); } $('end').hidden = true; feed.textContent = ''; if (playing) say(RULES[match.mode].name, match.mode === 'ffa' ? '5 minutes. Most kills wins.' : 'Hold the ring. Most points in 5 minutes wins.', 3); }
 const leader = () => [...ents.values()].sort((a, b) => b.kills - a.kills || a.deaths - b.deaths)[0];
 const humans = () => [...ents.values()].filter(e => !e.bot);
 // Bots belong to the match, not to one player: anyone can change them, whoever runs the match carries it out
@@ -136,13 +137,13 @@ function damage(v, dmg, by, part, w) {
 const TITLES = [[2, 'Double Trouble'], [3, 'On a Roll'], [5, 'Wrecking Ball'], [7, 'Rampage'], [10, 'Unstoppable'], [15, 'Woodyville Legend']];
 const titleOf = n => { let t = ''; for (const [k, name] of TITLES) if (n >= k) t = name; return t; };
 function feedLine(parts, mine) { const li = document.createElement('li'); for (const [t, c, k] of parts) { const s = document.createElement('span'); s.textContent = t; if (c) s.style.color = c; if (k) s.className = k; li.append(s); } if (mine) li.className = 'me'; feed.append(li); while (feed.children.length > 5) feed.firstChild.remove(); setTimeout(() => li.remove(), 6000); }
-// Streak rewards: 5 in a row gives a 100 point bonus shield, 10 doubles your damage until you die, then every 5 more fill the shield again
-const BOOST = 100, POWER = 10, power = e => (e.run | 0) >= POWER, gift = n => n === POWER ? 'Double damage until you die' : n >= 5 && n % 5 === 0 ? 'Bonus shield: +100 health' : '';
+// Streak rewards: 5 in a row gives a 100 point bonus shield, 10 doubles your damage for 10 seconds, and so on, taking turns
+const BOOST = 100, POWER = 10, power = e => T < (e.powT || 0), gift = n => n < 5 || n % 5 ? '' : n % 10 ? 'Bonus shield: +100 health' : `Double damage for ${POWER} seconds`;
 function streaks(v, a) {
-  const was = v.run | 0; v.run = 0; if (!a || a === v) return; a.run = (a.run | 0) + 1; const n = a.run, hit = TITLES.find(t => t[0] === n) || (n > 15 && n % 5 === 0);
+  const was = v.run | 0; v.run = 0; v.powT = 0; if (!a || a === v) return; a.run = (a.run | 0) + 1; const n = a.run, hit = TITLES.find(t => t[0] === n) || (n > 15 && n % 5 === 0);
   if (was >= 3) feedLine([[a.name, css(a)], ['ended ' + titleOf(was), '', 'w'], [v.name, css(v)]], a === me || v === me);
-  const won = gift(n); if (won && n !== POWER && a.mine && a.alive) a.boost = BOOST;
-  if (!hit) return; const t = titleOf(n); if (a === me) { say(t, n + ' kills in a row' + (won ? '. ' + won : ''), won ? 3.6 : 2.4); Sfx.play('zoneMine', null, .8); } if (n >= 3) feedLine([[a.name, css(a)], [t + ', ' + n + ' in a row' + (won ? n === POWER ? ', double damage' : ', +100 shield' : ''), '', 'st']], a === me);
+  const won = gift(n); if (won && n % 10 === 0) a.powT = T + POWER; else if (won && a.mine && a.alive) a.boost = BOOST;
+  if (!hit) return; const t = titleOf(n); if (a === me) { say(t, n + ' kills in a row' + (won ? '. ' + won : ''), won ? 3.6 : 2.4); Sfx.play('zoneMine', null, .8); } if (n >= 3) feedLine([[a.name, css(a)], [t + ', ' + n + ' in a row' + (won ? n % 10 === 0 ? ', double damage' : ', +100 shield' : ''), '', 'st']], a === me);
 }
 function onKill(vid, by, w, part) {
   const v = ents.get(vid), a = ents.get(by); if (!v) return;
@@ -268,7 +269,7 @@ function nadeTick(dt) {
 }
 
 /* ---------- grenades lying around: whoever runs the match places them, touching one picks it up ---------- */
-const PICKS = 4, EVERY = 6, SPARE = 2; let pickT = 3, pickId = 1; const taken = new Set();
+const PICKS = 8, EVERY = 6, SPARE = 2; let pickT = 3, pickId = 1; const taken = new Set();
 const pickM = [...Array(PICKS)].map(() => { const m = new THREE.Mesh(new THREE.SphereGeometry(.19, 14, 10), new THREE.MeshBasicMaterial({ color: '#b6e33c' })), r = new THREE.Mesh(new THREE.RingGeometry(.34, .46, 24), new THREE.MeshBasicMaterial({ color: '#b6e33c', transparent: true, opacity: .75, depthWrite: false })); r.rotation.x = -Math.PI / 2; const g = new THREE.Group(); m.position.y = .5; r.position.y = .03; g.add(m, r); g.visible = false; scene.add(g); return g; });
 function placePick() { // a random open spot on the ground, away from people and other grenades
   for (let k = 0; k < 40; k++) {
@@ -571,7 +572,7 @@ function minimap() {
 }
 const proj = new THREE.Vector3(); let scoped = false, hudN = 0, slotOn = '', vigV = '';
 function hud(dt) {
-  const w = W[me.weapon]; txt('hp', Math.ceil(me.hp)); txt('sh', Math.ceil(me.shield)); $('hpb').style.width = me.hp + '%'; $('shb').style.width = me.shield * 2 + '%'; { const b = Math.ceil(me.boost || 0), on = b > 0; if ($('bob').hidden === on) $('bob').hidden = $('bos').hidden = !on; if (on) { $('bobf').style.width = b / BOOST * 100 + '%'; txt('bos', 'Bonus shield ' + b); } if ($('x2').hidden === power(me)) $('x2').hidden = !power(me); }
+  const w = W[me.weapon]; txt('hp', Math.ceil(me.hp)); txt('sh', Math.ceil(me.shield)); $('hpb').style.width = me.hp + '%'; $('shb').style.width = me.shield * 2 + '%'; { const b = Math.ceil(me.boost || 0), on = b > 0; if ($('bob').hidden === on) $('bob').hidden = $('bos').hidden = !on; if (on) { $('bobf').style.width = b / BOOST * 100 + '%'; txt('bos', 'Bonus shield ' + b); } if ($('x2').hidden === power(me)) $('x2').hidden = !power(me); if (power(me)) txt('x2', 'Double damage ' + Math.ceil(me.powT - T)); }
   { const on = me.alive && me.reloading; if ($('relo').hidden === on) $('relo').hidden = !on; if (on) $('relo').style.setProperty('--q', ((1 - me.relT / w.reload) * 100).toFixed(0) + '%'); }
   txt('mag', w.melee ? '' : me.mag[me.weapon]); txt('res', w.melee ? '' : '\u221e'); txt('wname', me.reloading ? 'Reloading' : w.name); $('ammo').classList.toggle('low', !w.melee && me.mag[me.weapon] <= w.mag * .35);
   if (slotOn !== me.weapon) { slotOn = me.weapon; document.querySelectorAll('#slots b').forEach((b, i) => b.classList.toggle('on', [me.main, 'pistol', 'knife'][i] === me.weapon)); }
@@ -609,7 +610,7 @@ function frame() {
   requestAnimationFrame(frame); const t = now(); let dt = Math.min(.1, t - last); last = t; if (G.paused) return; pace(dt); tick(dt); if (set.gfx === 'high' && shN++ % 2 === 0) renderer.shadowMap.needsUpdate = true; renderer.render(scene, cam);
 }
 function tick(dt) {
-  T += dt; world3 && world3.update && world3.update(dt, T); fx.update(dt); if (!playing) return menuCam(dt);
+  T += dt; world3 && world3.update && world3.update(dt, T, cam.position.x, cam.position.z); fx.update(dt); if (!playing) return menuCam(dt);
   if (tut) { if (!$('pause').hidden || !$('tutend').hidden) return; } else { sync(dt); if (host) hostTick(dt); }
   noises = noises.filter(n => T - n.t < 3); const n = Math.max(1, Math.ceil(dt / .018)), h = dt / n, inp = input(), all = [...ents.values()]; if (tut) tut.lock(inp);
   const zone = tut ? tut.ring : match.mode === 'koth' ? MAP.zones[match.z] : null;
@@ -687,7 +688,7 @@ function startTut() {
 function tutTick(dt) { tut.tick(dt); if (!tut || !$('tutend').hidden) return; match.own = tut.ring ? tut.own : -1; tut.gateTick(dt, (id, k) => course.gate(id, k)); course.follow(me.z); }
 function endTut() { tut.stop(); tut = null; course.show(false); MAP = G.MAP = PARK; match.id = 0; match.own = -1; $('tutend').hidden = true; if (wasGun) { set.gun = wasGun; save(); } }
 /* ---------- tips: on the menu, when you are out, and on the pause screen ---------- */
-const TIPS = ['Stop moving before you shoot. Running makes you miss.', 'The club takes one hit from behind and two from the front.', 'Hold {nade} to load a grenade. The longer you hold, the further it flies.', 'Go flat with {crouch}, then press {jump} for a super jump. It takes you up one floor.', 'Stand on a flat teammate, go flat too, then jump. You both fly almost twice as high.', 'You carry two dashes. Save one to get away.', 'Dash works in the air. Jump first to cross big gaps.', 'The sniper shoots through crates and thin walls.', 'The shotgun drops anyone in one shot, but only right up close.', 'Up close the AK needs two headshots. Far away it needs three.', 'Going flat behind low cover hides you completely.', 'A grenade leaves smoke for 5 seconds. Use it to cross open ground.', 'Green balls on the ground are spare grenades.', 'Hold {jump} to keep hopping. You stay fast and get harder to hit.', 'Hold {walk} to walk quietly. Running can be heard.', 'Stay out of trouble for 8 seconds and you start healing.', 'Three kills in a row puts a title over your head. Everyone can see it.', 'Five kills in a row gives you a 100 point bonus shield. It does not grow back.', 'Ten kills in a row doubles your damage until you die.', 'A gold bar over a head means a bonus shield. x2 means double damage.', 'Press {store} to switch between the AK, sniper and shotgun.', 'Press {reload} behind cover. Do not wait for an empty gun.', 'The roofs are solid. Fight from on top or hide underneath.'];
+const TIPS = ['Stop moving before you shoot. Running makes you miss.', 'The club takes one hit from behind and two from the front.', 'Hold {nade} to load a grenade. The longer you hold, the further it flies.', 'Go flat with {crouch}, then press {jump} for a super jump. It takes you up one floor.', 'Stand on a flat teammate, go flat too, then jump. You both fly almost twice as high.', 'You carry two dashes. Save one to get away.', 'Dash works in the air. Jump first to cross big gaps.', 'The sniper shoots through crates and thin walls.', 'The shotgun drops anyone in one shot, but only right up close.', 'Up close the AK needs two headshots. Far away it needs three.', 'Going flat behind low cover hides you completely.', 'A grenade leaves smoke for 5 seconds. Use it to cross open ground.', 'Green balls on the ground are spare grenades.', 'Hold {jump} to keep hopping. You stay fast and get harder to hit.', 'Hold {walk} to walk quietly. Running can be heard.', 'Stay out of trouble for 8 seconds and you start healing.', 'Three kills in a row puts a title over your head. Everyone can see it.', 'Five kills in a row gives you a 100 point bonus shield. It does not grow back.', 'Ten kills in a row doubles your damage for 10 seconds.', 'A gold bar over a head means a bonus shield. x2 means double damage.', 'Press {store} to switch between the AK, sniper and shotgun.', 'Press {reload} behind cover. Do not wait for an empty gun.', 'The roofs are solid. Fight from on top or hide underneath.'];
 let tipN = Math.floor(rnd() * TIPS.length); const tip = id => { tipN = (tipN + 7) % TIPS.length; chips($(id), 'Tip: ' + TIPS[tipN]); };
 tip('mtip'); setInterval(() => { if (!playing && !document.hidden) tip('mtip'); }, 8000);
 const PARK = G.MAP, newHere = () => { $('tutnew').hidden = !!set.tut; };
