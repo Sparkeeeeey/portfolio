@@ -67,64 +67,9 @@ const cache = {}, memo = (k, f) => cache[k] || (cache[k] = f());
 // ---- weapons: barrel along -Z, origin at the top of the pistol grip ----
 const TIP = { shotgun: [0, 0.052, -0.6], sniper: [0, 0.047, -0.86], ak: [0, 0.047, -0.69], pistol: [0, 0.052, -0.17], knife: [0, 0, -0.42] };
 const SIGHT = { shotgun: 0.098, sniper: 0.125, ak: 0.122, pistol: 0.088 };
-const parts = {
-  ak() {
-    const m = new Build(), mag = new Build(), bolt = new Build(), s = SIGHT.ak;
-    m.box(0.044, 0.07, 0.42, C.dark, 0, 0.042, -0.13);              // body
-    m.box(0.04, 0.066, 0.26, C.wood, 0, 0.014, 0.2, 0.12);          // stock
-    m.box(0.022, 0.022, 0.34, C.steel, 0, 0.047, -0.51);            // barrel
-    m.box(0.034, 0.1, 0.045, C.wood, 0, -0.04, 0.04, -0.25);        // grip
-    m.box(0.008, s - 0.05, 0.012, C.steel, 0, (s + 0.05) / 2, -0.62); // sight
-    mag.box(0.03, 0.17, 0.062, C.steel, 0, -0.07, -0.16, 0.25);
-    return { main: m, mag, bolt };
-  },
-  sniper() {
-    const m = new Build(), mag = new Build(), bolt = new Build(), s = SIGHT.sniper;
-    m.box(0.044, 0.06, 0.5, C.poly, 0, 0.034, -0.16);               // body
-    m.box(0.042, 0.075, 0.28, C.poly, 0, 0.012, 0.21, 0.1);         // stock
-    m.box(0.02, 0.02, 0.48, C.steel, 0, 0.047, -0.62);              // barrel
-    m.box(0.034, 0.1, 0.045, C.poly, 0, -0.04, 0.04, -0.25);        // grip
-    m.box(0.044, 0.044, 0.24, C.dark, 0, s, -0.1); m.box(0.014, 0.035, 0.05, C.steel, 0, 0.083, -0.1); // scope and mount
-    mag.box(0.03, 0.07, 0.08, C.steel, 0, -0.02, -0.13);
-    bolt.box(0.04, 0.012, 0.016, C.edge, 0.036, 0.05, -0.02);
-    return { main: m, mag, bolt };
-  },
-  shotgun() {
-    const m = new Build(), mag = new Build(), mag2 = new Build(), bolt = new Build(), brl = new Build(), s = SIGHT.shotgun;
-    m.box(0.052, 0.072, 0.16, C.steel, 0, 0.036, -0.03);            // action
-    m.box(0.042, 0.075, 0.27, C.wood, 0, 0.004, 0.18, 0.16);        // stock
-    for (const x of [-0.0145, 0.0145]) brl.box(0.026, 0.03, 0.46, C.dark, x, 0.052, -0.34); // two barrels
-    brl.box(0.05, 0.034, 0.2, C.wood, 0, 0.02, -0.24);              // fore-end
-    m.box(0.032, 0.09, 0.042, C.wood, 0, -0.035, 0.05, -0.3);       // grip
-    brl.box(0.008, s - 0.067, 0.01, C.edge, 0, (s + 0.067) / 2, -0.55); // bead
-    for (const [b, x] of [[mag, -0.0145], [mag2, 0.0145]]) { b.box(0.021, 0.021, 0.05, 0xc23a2a, x, 0.052, -0.135); b.box(0.023, 0.023, 0.012, 0xd8b04a, x, 0.052, -0.106); } // shells
-    bolt.box(0.014, 0.012, 0.045, C.edge, 0, 0.078, 0.02);
-    return { main: m, mag, mag2, bolt, brl };
-  },
-  pistol() {
-    const m = new Build(), mag = new Build(), bolt = new Build(), s = SIGHT.pistol;
-    m.box(0.032, 0.12, 0.05, C.poly, 0, -0.03, 0.028, -0.2);
-    mag.box(0.024, 0.012, 0.044, C.dark, 0, -0.093, 0.041, -0.2);
-    bolt.box(0.034, 0.05, 0.2, C.slide, 0, 0.047, -0.05); bolt.box(0.006, s - 0.07, 0.01, C.edge, 0, (s + 0.07) / 2, -0.135);
-    return { main: m, mag, bolt };
-  },
-  knife() { // a plain brown club: thin at the hand, thicker at the end, dark grip wrap
-    const m = new Build();
-    m.rod([0, 0, 0.09], [0, 0, -0.4], 0.017, 0.029, C.club, true, 12);
-    m.rod([0, 0, 0.075], [0, 0, -0.035], 0.0205, 0.0215, C.grip, false, 12);
-    return { main: m };
-  },
-};
-
-// ---- retro space-adventure skins: one set of clunky, much-repaired guns in four paint jobs. Same moving parts and barrel tips as the originals ----
-const lamp = (hex, glow = 1.35) => ({ hex, glow });
-const SKINS = [
-  { name: 'Original', about: 'plain steel and wood' },
-  { name: 'Dust Runner', about: 'sun-bleached cream, rust stripe', body: 0x5b5a55, panel: 0xbfb08c, stripe: 0xb4482a, metal: 0x7d7a72, dark: 0x2f2e2c, trim: 0xb08a4a, grip: 0x5a3a22, lamp: lamp(0xffa02e) },
-  { name: 'Night Freighter', about: 'black hull, warning red', body: 0x24272c, panel: 0x3a3f47, stripe: 0xc8281e, metal: 0x6a7078, dark: 0x121316, trim: 0x9aa0a6, grip: 0x1a1a1c, lamp: lamp(0xff3a24, 1.6) },
-  { name: 'Brass Comet', about: 'polished brass, teal enamel', body: 0xa87a34, panel: 0x1f7f82, stripe: 0xf0e2bd, metal: 0xc79a4c, dark: 0x3a2a17, trim: 0xe3bf72, grip: 0x4a2618, lamp: lamp(0x4df0ff) },
-  { name: 'Moss Scout', about: 'army green, hazard orange', body: 0x4a5138, panel: 0x6f7a4a, stripe: 0xe67a1e, metal: 0x6f7268, dark: 0x23261c, trim: 0xc9b98a, grip: 0x3a2c1c, lamp: lamp(0x8dff4a) },
-];
+// ---- retro space-adventure guns, clunky and much repaired: black hull, warning red ----
+const lamp = (hex, glow) => ({ hex, glow });
+const LOOK = { body: 0x24272c, panel: 0x3a3f47, stripe: 0xc8281e, metal: 0x6a7078, dark: 0x121316, trim: 0x9aa0a6, grip: 0x1a1a1c, lamp: lamp(0xff3a24, 1.6) };
 // helpers, all along the barrel: tube from z a to b, evenly spaced fins, paint chips
 const tubeZ = (m, x, y, a, b, r0, r1, col, seg = 12) => m.rod([x, y, a], [x, y, b], r0, r1, col, false, seg);
 const fins = (m, x, y, z, n, step, r, w, col) => { for (let i = 0; i < n; i++) tubeZ(m, x, y, z - i * step, z - i * step - w, r, r, col); };
@@ -178,14 +123,14 @@ const retro = {
     m.tube([[0.026, 0, -0.07], [0.034, 0.008, -0.13], [0.03, 0.004, -0.2]], 0.0035, c.stripe, 8); return { main: m };
   },
 };
-const partsOf = (w, k) => SKINS[k] && k ? retro[w](SKINS[k]) : parts[w]();
-const vmGeo = (w, sk = 0) => memo('vm' + w + sk, () => { const p = partsOf(w, sk), o = {}; for (const k in p) o[k] = p[k].geo(); return o; });
+const partsOf = w => retro[w](LOOK);
+const vmGeo = w => memo('vm' + w, () => { const p = partsOf(w), o = {}; for (const k in p) o[k] = p[k].geo(); return o; });
 
 // ---- character: a cylinder with a small ball for a head, weapon floating at its right side ----
 const BY = 0.59, BR = 0.36, BH = 1.02, HY = 1.27, HR = 0.18, PIV = 1.0;   // body and head centres + radii (hit shapes: P.rayBody), weapon pivot
 const hold = { shotgun: [0.42, 0.0, -0.36], sniper: [0.42, 0.0, -0.36], ak: [0.42, 0.0, -0.42], pistol: [0.42, 0.02, -0.42], knife: [0.44, 0.0, -0.4] }, GS = 1.12;
-const gunGeo = (w, sk = 0) => memo('gun' + w + sk, () => {
-  const b = new Build(), p = partsOf(w, sk), m = new T.Matrix4().compose(V(...hold[w]), new T.Quaternion().setFromEuler(new T.Euler(w === 'knife' ? 0.45 : 0, 0, 0)), V(GS, GS, GS));
+const gunGeo = w => memo('gun' + w, () => {
+  const b = new Build(), p = partsOf(w), m = new T.Matrix4().compose(V(...hold[w]), new T.Quaternion().setFromEuler(new T.Euler(w === 'knife' ? 0.45 : 0, 0, 0)), V(GS, GS, GS));
   for (const q in p) b.join(p[q], m); return b.geo();
 });
 const ballGeo = hex => memo('b' + hex, () => {
@@ -193,12 +138,12 @@ const ballGeo = hex => memo('b' + hex, () => {
   return { body: new Build().add(new T.LatheGeometry([...Array(17)].map((_, k) => { const a = (k - (k > 8 ? 9 : 8)) / 8 * PI / 2 + (k > 8 ? PI / 16 : 0), up = k > 8; return new T.Vector2(Math.max(0, Math.cos(a) * BR), Math.sin(a) * .28 + (up ? 1 : -1) * (BH / 2 - .28)); }), 24), hex).geo(), head: new Build().ball(HR, tint, 0, 0, 0, 1, 1, 1, 20).geo() };
 });
 
-function makeCharacter(color, skin = 0) {
+function makeCharacter(color) {
   const g = ballGeo(new T.Color(color).getHex()), group = new T.Group(), root = new T.Group();
   const mk = (geo, m, y, par = root) => { const o = new T.Mesh(geo, m); o.position.y = y; o.castShadow = o.receiveShadow = true; par.add(o); return o; };
   group.add(root);
   const body = mk(g.body, bodyMat, BY), head = mk(g.head, bodyMat, HY), arms = new T.Group(); arms.position.y = PIV; root.add(arms);
-  const guns = {}; for (const w of ['ak', 'pistol', 'knife', 'sniper', 'shotgun']) { guns[w] = mk(gunGeo(w, skin), gunMat, 0, arms); guns[w].visible = w === 'ak'; }
+  const guns = {}; for (const w of ['ak', 'pistol', 'knife', 'sniper', 'shotgun']) { guns[w] = mk(gunGeo(w), gunMat, 0, arms); guns[w].visible = w === 'ak'; }
   let cur = 'ak', cr = 0, kick = 0, mel = 0, rel = 0, dash = 0, dead = -1, t = Math.random() * 9, drop = 0, was = true;
   const lean = V(0, 0, 0), tmp = V(0, 0, 0), fall = [body, head, arms].map((o, i) => ({ o, v: V(0, 0, 0), r: [BH / 2, HR, 0.06][i] }));
   function reset() {
@@ -271,7 +216,6 @@ function makeViewmodel(camera) {
   const tmp = V(0, 0, 0);
   return {
     group,
-    skin(k) { for (const w in O) { const geo = vmGeo(w, k); for (const p in geo) O[w][p].geometry = geo[p]; } },
     set(w) { if (!O[w]) return; rt = -1; if (w === cur) return; if (cur) O[cur].g.visible = false; cur = w; O[w].g.visible = true; eq = 0; eqT = Math.max(0.2, (G.W && G.W[w] ? G.W[w].equip : 0.6) * 0.75); sl = -1; cyc = 9; kz = kr = side = flash = slide = 0; if (O[w].star) O[w].star.visible = false; },
     fire(a) {
       if (!cur) return; rt = -1; if (cur === 'knife') { sl = 0; alt = !!a; return; }
@@ -403,14 +347,14 @@ function makeFx(scene) {
     },
   };
 }
-// Side view of a gun in a skin, drawn once onto a small canvas for the store
+// Side view of a gun, drawn once onto a small canvas for the store
 const shots = {};
-function picture(renderer, w, k, W2 = 420, H2 = 130) {
-  if (shots[w + k]) return shots[w + k]; const sc = new T.Scene(), g = new T.Mesh(gunGeo(w, k), memo('picmat', () => mat(0.45))); sc.add(g, new T.HemisphereLight(0xffffff, 0x777066, 1)); const sun = new T.DirectionalLight(0xffffff, 1.1); sun.position.set(-3, 4, -1); sc.add(sun);
+function picture(renderer, w, W2 = 420, H2 = 130) {
+  if (shots[w]) return shots[w]; const sc = new T.Scene(), g = new T.Mesh(gunGeo(w), memo('picmat', () => mat(0.45))); sc.add(g, new T.HemisphereLight(0xffffff, 0x777066, 1)); const sun = new T.DirectionalLight(0xffffff, 1.1); sun.position.set(-3, 4, -1); sc.add(sun);
   g.geometry.computeBoundingBox(); const b = g.geometry.boundingBox, mid = b.getCenter(V(0, 0, 0)), L = Math.max(b.max.z - b.min.z, (b.max.y - b.min.y) * W2 / H2, 0.42) * 1.06, cam = new T.OrthographicCamera(-L / 2, L / 2, L * H2 / W2 / 2, -L * H2 / W2 / 2, 0.1, 10); cam.position.set(mid.x - 3, mid.y + 0.7, mid.z - 0.5); cam.lookAt(mid);
   const rt = new T.WebGLRenderTarget(W2, H2); rt.texture.encoding = T.sRGBEncoding; const old = renderer.getRenderTarget(), col = new T.Color(), al = renderer.getClearAlpha(); renderer.getClearColor(col); renderer.setRenderTarget(rt); renderer.setClearColor(0, 0); renderer.clear(); renderer.render(sc, cam);
   const px = new Uint8Array(W2 * H2 * 4); renderer.readRenderTargetPixels(rt, 0, 0, W2, H2, px); renderer.setRenderTarget(old); renderer.setClearColor(col, al); rt.dispose();
-  const c = document.createElement('canvas'); c.width = W2; c.height = H2; const x = c.getContext('2d'), im = x.createImageData(W2, H2); for (let y = 0; y < H2; y++) im.data.set(px.subarray((H2 - 1 - y) * W2 * 4, (H2 - y) * W2 * 4), y * W2 * 4); x.putImageData(im, 0, 0); return shots[w + k] = c;
+  const c = document.createElement('canvas'); c.width = W2; c.height = H2; const x = c.getContext('2d'), im = x.createImageData(W2, H2); for (let y = 0; y < H2; y++) im.data.set(px.subarray((H2 - 1 - y) * W2 * 4, (H2 - y) * W2 * 4), y * W2 * 4); x.putImageData(im, 0, 0); return shots[w] = c;
 }
-G.Art = { makeCharacter, makeViewmodel, makeFx, SKINS, picture };
+G.Art = { makeCharacter, makeViewmodel, makeFx, picture };
 }
