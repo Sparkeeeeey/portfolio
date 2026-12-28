@@ -6,8 +6,8 @@ const wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), num = (v, d = 0) => Numb
 const COLORS = ['#d8452e', '#2f7fd6', '#f0a81e', '#8a4fd0', '#e8468f', '#18b3c4', '#f2f2ee', '#3b3f8f'];
 // Colours are relative to whoever is looking: you and your team are blue, every enemy is red
 const BLUE = '#2f7fd6', RED = '#d8452e', sideC = t => !me || t === me.team ? BLUE : RED;
-const RULES = { ffa: { name: 'Free for all', goal: 20, time: 360, fill: 6 }, koth: { name: 'King of the Hill', goal: 100, time: 480, fill: 8, move: 45 } };
-const CAP = 12, HP = 100, SH = 50, DASH_CD = 9, DASHES = 2, REST = 8, REGEN = 3, SKILL = { off: 0, easy: .2, normal: .48, hard: .8 }, HOP_STEP = .8, HOP_MAX = 7.2;
+const RULES = { ffa: { name: 'Free for all', goal: 20, time: 360 }, koth: { name: 'King of the Hill', goal: 100, time: 480, move: 45 } };
+const CAP = 12, HP = 100, SH = 50, DASH_CD = 9, DASHES = 2, REST = 8, REGEN = 3, BOTS = 4, SKILL = { off: 0, easy: .2, normal: .48, hard: .8 }, HOP_STEP = .8, HOP_MAX = 7.2;
 
 /* ---------- settings ---------- */
 const set = { name: '', sens: 0.45, fov: 103, vol: 0.7, gfx: 'low', bots: 'normal', gun: 'ak', mode: 'ffa', xType: 'cross', xColor: '#7dffb2', xSize: 7, xThick: 2, xGap: 3, xAlpha: 1, xOut: 'on', xMove: 'on', binds: {} };
@@ -78,7 +78,7 @@ function setBots(v, tell = true) {
 function useBots(v) { if (match.bl === v) return; match.bl = v; for (const e of ents.values()) if (e.bot && e.brain) e.brain.skill = SKILL[v]; botNews(); }
 function botNews() { say('', match.bl === 'off' ? 'Bots turned off' : 'Bots set to ' + match.bl, 2.2); }
 function hostTick(dt) {
-  const R = RULES[match.mode], hs = humans(), bots = [...ents.values()].filter(e => e.bot), want = match.bl === 'off' ? 0 : Math.max(0, R.fill - hs.length);
+  const R = RULES[match.mode], hs = humans(), bots = [...ents.values()].filter(e => e.bot), want = match.bl === 'off' ? 0 : Math.min(BOTS, Math.max(0, CAP - hs.length));
   if (bots.length > want) { // a person took a place: remove a bot from the fuller team, weakest score first
     const c = [0, 0]; for (const e of ents.values()) c[e.team]++; const big = c[0] > c[1] ? 0 : 1;
     drop(bots.sort((a, b) => (match.mode === 'koth' ? (b.team === big) - (a.team === big) : 0) || a.kills - b.kills)[0]);
