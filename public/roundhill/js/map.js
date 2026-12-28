@@ -71,7 +71,7 @@ rock(-15.2, .6, 1.3, 1, 1.1); hedge(14.4, -2, 15.3, .4, 1.1);
 // Upper level. Decks 3.4 to 4.3 m up make ceilings over the lanes below and join the roofs, every step between them is walkable
 const slabAt = (x0, z0, x1, z1, y0, y1) => box(x0, z0, x1, z1, y0, y1, 'concrete', { plain: 1 }), post = (x, z, y0, y1, r = .18) => slabAt(x - r, z - r, x + r, z + r, y0, y1);
 // skybridge from the pavilion roof across the middle to the roof over South Rise, low rails to lie flat behind
-slabAt(-1.1, -5.1, 1.1, 7, 3.75, 4); slabAt(-1.1, -4.4, -.98, 6.3, 4, 4.42); slabAt(.98, -4.4, 1.1, 6.3, 4, 4.42); post(-.9, 1.1, 0, 3.75); post(.9, 1.1, 0, 3.75);
+slabAt(-1.1, -5.1, 1.1, 7, 3.75, 4); slabAt(-1.1, -4.4, -.98, 6.3, 4, 4.85); slabAt(.98, -4.4, 1.1, 6.3, 4, 4.85); post(-.9, 1.1, 0, 3.75); post(.9, 1.1, 0, 3.75);
 // roof over South Rise, and walkways to the buildings either side
 slabAt(-5, 7, 6, 11, 4, 4.25); for (const x of [-4.8, 5.8]) for (const z of [7.15, 10.85]) post(x, z, 2.05, 4); post(-4.8, 9, 1.2, 4); post(5.8, 9, 1.2, 4);
 slabAt(-7.5, 8.1, -5, 9.9, 3.8, 4.05); slabAt(6, 8.1, 8.4, 9.9, 3.6, 3.85);

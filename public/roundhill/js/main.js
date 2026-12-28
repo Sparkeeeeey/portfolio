@@ -317,7 +317,7 @@ function step(e, i, dt) {
       const v = Math.hypot(e.vx, e.vz), cap = Math.max(HOP_MAX, sp); if (v > cap) { e.vx *= cap / v; e.vz *= cap / v; }
     }
   }
-  const land = P.move(e, dt); if (e.ground) e.leap = false; if (e.dashT <= 0) apart(e, dt); if (land > 4) { if (!(e.jumpT > 0 || i.jump)) { e.vx *= .8; e.vz *= .8; } Sfx.play('land', e === me ? null : e, .7); }
+  const land = P.move(e, dt); if (e.crouch) P.tuck(e, dt); if (e.ground) e.leap = false; if (e.dashT <= 0) apart(e, dt); if (land > 4) { if (!(e.jumpT > 0 || i.jump)) { e.vx *= .8; e.vz *= .8; } Sfx.play('land', e === me ? null : e, .7); }
   if (e.y < -12) { damage(e, 999, e.id, 'body', 'knife'); return; }
   // weapon
   const hold = Math.min(.24, (w.gap || 0) * 1.07); // recoil only settles once you stop firing

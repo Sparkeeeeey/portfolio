@@ -47,6 +47,16 @@ function move(b, dt) {
   }
   return land;
 }
+// Flat bodies are wider than standing ones: slide them away from walls so no edge ever sticks through to the other side
+function tuck(b, dt) {
+  const r = FLAT.r + .03; let px = 0, pz = 0;
+  for (const o of boxes()) {
+    if (o.ghost || o.ramp || b.y + .39 <= o.y0 || o.y1 - b.y < .06) continue; const nx = Math.max(o.x0, Math.min(o.x1, b.x)), nz = Math.max(o.z0, Math.min(o.z1, b.z)), dx = b.x - nx, dz = b.z - nz, d = Math.hypot(dx, dz);
+    if (d >= r || d < 1e-6) continue; const k = (r - d) / d; if (Math.abs(dx * k) > Math.abs(px)) px = dx * k; if (Math.abs(dz * k) > Math.abs(pz)) pz = dz * k;
+  }
+  const l = Math.hypot(px, pz); if (l < 1e-4) return; const k = Math.min(1, 9 * dt / l), h = H(true);
+  if (!hitBox(b.x + px * k, b.y, b.z, h)) b.x += px * k; if (!hitBox(b.x, b.y, b.z + pz * k, h)) b.z += pz * k;
+}
 // Nearest wall along a ray. d must be unit length. skip: a box to ignore.
 function ray(o, d, max, skip) {
   let best = null, bt = max, be = 0, bx = 0, bs = 0, bn = null; const L = G.MAP.boxes, ix = 1 / (d.x || 1e-12), iy = 1 / (d.y || 1e-12), iz = 1 / (d.z || 1e-12);
@@ -83,7 +93,7 @@ G.falloff = (w, d) => { const r = w.range; if (!Array.isArray(r)) return 1; if (
 G.smokes = [];
 const smoky = (a, b) => { for (const s of G.smokes) { const dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z, l = dx * dx + dy * dy + dz * dz || 1, k = Math.max(0, Math.min(1, ((s.x - a.x) * dx + (s.y - a.y) * dy + (s.z - a.z) * dz) / l)); if (Math.hypot(a.x + dx * k - s.x, a.y + dy * k - s.y, a.z + dz * k - s.z) < s.r) return true; } return false; };
 const sees = (a, b) => !smoky(a, b) && los(a, b);
-G.P = { sees, topOf, R, STEP, GRAV, H, EYE, SHAPE, hitBox, floorAt, move, ray, los, rayBody };
+G.P = { sees, topOf, R, STEP, GRAV, H, EYE, SHAPE, hitBox, floorAt, move, tuck, ray, los, rayBody };
 G.W = {
   ak: { name: 'AK', auto: true, gap: 0.2, mag: 15, reserve: 60, reload: 2.4, equip: 0.9, run: 4.6, head: 56, body: 22, legs: 15, range: [[10, 1.4], [18, 1], [32, 0.92]], spread: 0.22 * deg, bloom: 0.17 * deg, maxBloom: 1.5 * deg, moveSpread: 5 * deg, kick: 0.62 * deg, adsZoom: 1.3, reset: 0.38 },
   pistol: { name: 'Sidearm', auto: false, gap: 0.26, mag: 15, reserve: 45, reload: 1.7, equip: 0.6, run: 4.95, head: 38, body: 17, legs: 13, spread: 0.32 * deg, bloom: 0.5 * deg, maxBloom: 2.2 * deg, moveSpread: 2 * deg, kick: 0.8 * deg, adsZoom: 1.2, reset: 0.45 },
