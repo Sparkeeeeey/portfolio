@@ -81,6 +81,8 @@ const S = {
   boom: [2.2, 3, 1.35, 80, t => { t.crack(0, 2.4, 2).hiss(0, .03, 'hp', 1300, 800, .8, 1.6).hiss(0, .17, 'lp', 1700, 220, .8, 9).thump(0, .2, 210, 62, 2.2, .06).drive(3.6); t.hiss(.06, .42, 'lp', 800, 190, .8, 1.5, .03); for (let i = 0; i < 16; i++) t.hiss(.22 + R() * .8, .006, 'bp', rr(1400, 3800), 1200, 1.6, rr(.05, .2)); t.yard(1.3, 1.5); }],
   // handling
   reload: [1.1, 3, .4, 22, t => { clack(t, .1, 1350, .8); t.hiss(.14, .045, 'bp', 1100, 700, 1.3, .35, .03).hiss(.52, .04, 'bp', 700, 1200, 1.3, .3, .03); clack(t, .72, 950, 1); t.thump(.72, .02, 210, 120, .5, .01); }],
+  reloadPistol: [1.1, 3, .4, 22, (...a) => S.reload[4](...a)],
+  reloadPistolEnd: [.4, 3, .42, 22, (...a) => S.reloadEnd[4](...a)],
   reloadEnd: [.4, 3, .42, 22, t => { t.hiss(0, .025, 'bp', 1500, 2300, 1.5, .4, .02); clack(t, .05, 1900, .7); clack(t, .125, 1250, 1); t.thump(.125, .018, 230, 130, .5, .01); }],
   empty: [.12, 2, .3, 14, t => { clack(t, 0, 2300, 1); clack(t, .03, 1600, .4); }],
   equip: [.45, 3, .32, 18, t => { t.hiss(0, .05, 'bp', 700, 1500, 1.1, .5, .06); clack(t, .16, 1450, .9); }],
@@ -124,20 +126,27 @@ function render(name, g = gun) {
   return bank[key] = Array.from({ length: takes }, () => { const t = new Take(len); make(t, g); if (after) { const b = new Take(len); after(b); (t.lr || [t.d]).forEach(c => { for (let i = 0; i < c.length; i++) c[i] += b.d[i]; }); } return finish(t); });
 }
 
+/* ---------- recorded sounds: a file listed here plays in place of the computed one. Several files = one picked at random ---------- */
+const FILES = { pistol: ['pistol.wav'], reloadPistol: ['reload-pistol.wav'], reloadPistolEnd: ['reload-pistol-end.wav'] }, raw = {}, rec = {};
+const VER = typeof document !== 'undefined' && document.currentScript ? document.currentScript.src.split('?')[1] || '' : '';
+function decode(name) { if (ctx && raw[name] && !rec[name]) { rec[name] = []; raw[name].forEach(b => ctx.decodeAudioData(b.slice(0)).then(d => rec[name].push(d), () => {})); } }
+if (typeof fetch !== 'undefined' && typeof document !== 'undefined') for (const k in FILES) Promise.all(FILES[k].map(f => fetch('sounds/' + f + '?' + VER).then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); }))).then(l => { raw[k] = l; decode(k); }, () => {}); // missing file: the computed sound stays
+
 /* ---------- playback ---------- */
 let ctx = null, master, out, vol = .8, live = 0; const bufs = {}, ear = { x: 0, y: 0, z: 0, yaw: 0 };
 function init(custom) {
   if (ctx && !custom) { if (ctx.state === 'suspended') ctx.resume(); return; }
   const AC = window.AudioContext || window.webkitAudioContext; if (!custom && !AC) return;
   try { ctx = custom || new AC({ latencyHint: 'interactive' }); } catch { ctx = null; return; }
-  live = 0; for (const k in bufs) delete bufs[k];
+  live = 0; for (const k in bufs) delete bufs[k]; for (const k in rec) delete rec[k];
   master = ctx.createGain(); master.gain.value = vol; const c = ctx.createDynamicsCompressor(); c.threshold.value = -10; c.knee.value = 8; c.ratio.value = 4; c.attack.value = .003; c.release.value = .14;
-  out = ctx.createGain(); out.connect(c); c.connect(master); master.connect(ctx.destination); if (!custom && ctx.state === 'suspended') ctx.resume();
+  out = ctx.createGain(); out.connect(c); c.connect(master); master.connect(ctx.destination); if (!custom && ctx.state === 'suspended') ctx.resume(); for (const k in FILES) decode(k);
 }
 // Spamming: each quick shot in a row is a touch higher, up to about two semitones. A short pause resets it.
 const run = {}, CLIMB = .011, TOP = 11;
 function climb(name, who) { const r = run[name + who] || (run[name + who] = { n: 0, t: -9 }), t = ctx.currentTime; r.n = t - r.t < .55 ? Math.min(TOP, r.n + 1) : 0; r.t = t; return 1 + r.n * CLIMB; }
 function take(name) {
+  if (rec[name] && rec[name].length) return rec[name][Math.random() * rec[name].length | 0];
   const key = keyOf(name), l = bufs[key] || (bufs[key] = render(name).map(ch => { const b = ctx.createBuffer(ch.length, ch[0].length, SR); ch.forEach((d, i) => b.getChannelData(i).set(d)); return b; }));
   let i = Math.random() * l.length | 0; if (l.length > 1 && i === last[name]) i = (i + 1) % l.length; last[name] = i; return l[i];
 }
@@ -160,6 +169,7 @@ const queue = Object.keys(S); if (typeof document !== 'undefined') (function nex
 G.Sfx = {
   // which of the five gun characters this player hears
   guns: GUNS.map(([name, about]) => ({ name, about })), get gun() { return gun; }, set gun(g) { gun = clamp(g | 0, 0, GUNS.length - 1); }, warm() { ['ak', 'pistol', 'sniper'].forEach(n => ctx ? take(n) : render(n)); },
+  files: FILES, loaded: () => Object.keys(rec).filter(k => rec[k].length),
   init, play, render, names: Object.keys(S), specs: S,
   volume(v) { vol = clamp(+v || 0, 0, 1); if (ctx) master.gain.setTargetAtTime(vol, ctx.currentTime, .02); },
   listener(x, y, z, yaw) { ear.x = x; ear.y = y; ear.z = z; ear.yaw = yaw; },
