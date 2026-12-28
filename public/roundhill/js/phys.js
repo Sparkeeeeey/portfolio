@@ -1,4 +1,4 @@
-// Everyone has 150 (100 health + 50 shield). AK: 5 headshots or 6 body shots. Sniper: 1 headshot or 2 body shots.
+// Everyone has 150 (100 health + 50 shield). AK: 5 headshots or 8 body shots. Sniper: 1 headshot or 2 body shots.
 // Shared rules: collision, ray casts, weapon numbers. No rendering in here.
 window.G = window.G || {};
 {
@@ -77,12 +77,12 @@ const deg = Math.PI / 180;
 G.dirOf = (yaw, pitch) => ({ x: -Math.sin(yaw) * Math.cos(pitch), y: Math.sin(pitch), z: -Math.cos(yaw) * Math.cos(pitch) });
 G.P = { topOf, R, STEP, GRAV, H, EYE, hitBox, floorAt, move, ray, los, rayBody };
 G.W = {
-  ak: { name: 'AK', auto: true, gap: 0.103, mag: 15, reserve: 60, reload: 2.4, equip: 0.9, run: 4.6, head: 30, body: 26, legs: 20, spread: 0.22 * deg, bloom: 0.17 * deg, maxBloom: 1.5 * deg, moveSpread: 5 * deg, kick: 0.62 * deg, adsZoom: 1.3, reset: 0.38 },
-  pistol: { name: 'Sidearm', auto: false, gap: 0.148, mag: 15, reserve: 45, reload: 1.7, equip: 0.6, run: 4.95, head: 60, body: 22, legs: 17, spread: 0.32 * deg, bloom: 0.5 * deg, maxBloom: 2.2 * deg, moveSpread: 2 * deg, kick: 0.8 * deg, adsZoom: 1.2, reset: 0.3 },
+  ak: { name: 'AK', auto: true, gap: 0.2, mag: 15, reserve: 60, reload: 2.4, equip: 0.9, run: 4.6, head: 30, body: 19, legs: 15, spread: 0.22 * deg, bloom: 0.17 * deg, maxBloom: 1.5 * deg, moveSpread: 5 * deg, kick: 0.62 * deg, adsZoom: 1.3, reset: 0.38 },
+  pistol: { name: 'Sidearm', auto: false, gap: 0.26, mag: 15, reserve: 45, reload: 1.7, equip: 0.6, run: 4.95, head: 38, body: 17, legs: 13, spread: 0.32 * deg, bloom: 0.5 * deg, maxBloom: 2.2 * deg, moveSpread: 2 * deg, kick: 0.8 * deg, adsZoom: 1.2, reset: 0.45 },
   // bolt action: wild from the hip, exact through the scope while standing still
   sniper: { name: 'Sniper', auto: false, scope: true, gap: 1.25, mag: 5, reserve: 15, reload: 2.8, equip: 1.1, run: 4.3, head: 160, body: 90, legs: 75, spread: 4 * deg, bloom: 0, maxBloom: 0, moveSpread: 5 * deg, kick: 2 * deg, adsZoom: 3.4, adsRun: 0.5, reset: 0.5 },
   // thrown, not held: one at a time, back after cd seconds. Not enough to finish a full-health player alone
-  nade: { name: 'Grenade', cd: 10, fuse: 1.6, speed: 15, radius: 5, dmg: 125 },
+  nade: { name: 'Grenade', cd: 10, fuse: 1.6, near: 7, far: 25, charge: 1.1, radius: 5, dmg: 125 },
   knife: { name: 'Knife', melee: true, gap: 0.5, altGap: 1.0, run: 5.75, equip: 0.35, dmg: 50, alt: 80, range: 2.1 },
 };
 }
