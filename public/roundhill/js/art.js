@@ -1,0 +1,295 @@
+// Characters, first-person weapons and effects. All geometry is built here and merged per moving part.
+window.G = window.G || {};
+{
+const T = THREE, V = (x, y, z) => new T.Vector3(x, y, z), PI = Math.PI;
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), lerp = (a, b, t) => a + (b - a) * t;
+const ease = t => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
+const damp = (a, b, k, dt) => lerp(a, b, 1 - Math.exp(-k * dt));
+const span = (t, a, b) => ease((t - a) / (b - a));
+// The renderer writes sRGB, so every colour is converted to linear once, here.
+const lin = c => new T.Color(c).convertSRGBToLinear();
+const C = { steel: 0x3d4146, dark: 0x25282b, edge: 0x6d7276, wood: 0x7a4c2a, woodD: 0x5a361d, poly: 0x1d1f21, slide: 0x3a3d41, frame: 0x26292c, pale: 0xcfd0c8, black: 0x101113, blade: 0xa9aeb2, spine: 0x7e8488 };
+
+// Vertex-coloured material with a soft fill fixed to the view, so nothing goes murky when it faces away from the sun.
+const mat = (fill, extra) => {
+  const m = new T.MeshLambertMaterial(Object.assign({ vertexColors: true }, extra));
+  m.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', `totalEmissiveRadiance += diffuseColor.rgb * ${fill.toFixed(2)};`); };
+  m.customProgramCacheKey = () => 'fill' + fill; return m;
+};
+const bodyMat = mat(0.12), gunMat = mat(0.2);
+const viewMat = mat(0.35, { transparent: true });   // transparent only so it sorts after the world, see makeViewmodel
+
+// ---- geometry builder: collects coloured pieces into one BufferGeometry ----
+class Build {
+  constructor() { this.p = []; this.n = []; this.c = []; }
+  add(geo, color, m) {
+    const g = geo.index ? geo.toNonIndexed() : geo.clone(); if (m) g.applyMatrix4(m);
+    const c = lin(color), P = g.attributes.position.array, N = g.attributes.normal.array;
+    for (let i = 0; i < P.length; i++) { this.p.push(P[i]); this.n.push(N[i]); }
+    for (let i = 0; i < P.length; i += 3) this.c.push(c.r, c.g, c.b);
+    g.dispose(); geo.dispose(); return this;
+  }
+  at(geo, color, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, sx = 1, sy = sx, sz = sx) {
+    return this.add(geo, color, new T.Matrix4().compose(V(x, y, z), new T.Quaternion().setFromEuler(new T.Euler(rx, ry, rz)), V(sx, sy, sz)));
+  }
+  box(w, h, d, color, x, y, z, rx, ry, rz) { return this.at(new T.BoxGeometry(w, h, d), color, x, y, z, rx, ry, rz); }
+  ball(r, color, x, y, z, sx, sy, sz, seg = 14) { return this.at(new T.SphereGeometry(r, seg, Math.round(seg * 0.7)), color, x, y, z, 0, 0, 0, sx, sy, sz); }
+  // rod between two points
+  rod(a, b, r0, r1, color, caps = false, seg = 10) {
+    const A = V(...a), B = V(...b), d = B.clone().sub(A), l = d.length(), q = new T.Quaternion().setFromUnitVectors(V(0, 1, 0), d.normalize());
+    this.add(new T.CylinderGeometry(r1, r0, l, seg), color, new T.Matrix4().compose(A.clone().add(B).multiplyScalar(0.5), q, V(1, 1, 1)));
+    if (caps) { this.ball(r0, color, ...a); this.ball(r1, color, ...b); }
+    return this;
+  }
+  // side profile given as [z,y] points, extruded along x with a bevel
+  side(pts, w, color, bev = 0.003, x = 0) {
+    const s = new T.Shape(pts.map(p => new T.Vector2(p[0], p[1])));
+    const g = new T.ExtrudeGeometry(s, { depth: Math.max(0.0005, w - bev * 2), bevelEnabled: bev > 0, bevelThickness: bev, bevelSize: bev, bevelOffset: -bev, bevelSegments: 1 });
+    g.rotateY(-PI / 2); g.translate(x + w / 2 - bev, 0, 0); return this.add(g, color);
+  }
+  tube(pts, r, color, seg = 12) { return this.add(new T.TubeGeometry(new T.CatmullRomCurve3(pts.map(p => V(...p))), seg, r, 8), color); }
+  join(b, m) {
+    const v = V(0, 0, 0), nm = new T.Matrix3().getNormalMatrix(m);
+    for (let i = 0; i < b.p.length; i += 3) {
+      v.set(b.p[i], b.p[i + 1], b.p[i + 2]).applyMatrix4(m); this.p.push(v.x, v.y, v.z);
+      v.set(b.n[i], b.n[i + 1], b.n[i + 2]).applyMatrix3(nm).normalize(); this.n.push(v.x, v.y, v.z);
+    }
+    for (const c of b.c) this.c.push(c); return this;
+  }
+  geo() {
+    const g = new T.BufferGeometry();
+    g.setAttribute('position', new T.Float32BufferAttribute(this.p, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(this.n, 3)); g.setAttribute('color', new T.Float32BufferAttribute(this.c, 3));
+    g.computeBoundingSphere(); return g;
+  }
+}
+const cache = {}, memo = (k, f) => cache[k] || (cache[k] = f());
+
+// ---- weapons: barrel along -Z, origin at the top of the pistol grip ----
+const TIP = { ak: [0, 0.047, -0.69], pistol: [0, 0.052, -0.17], knife: [0, 0.01, -0.3] };
+const SIGHT = { ak: 0.122, pistol: 0.088 };
+const parts = {
+  ak() {
+    const m = new Build(), mag = new Build(), bolt = new Build(), s = SIGHT.ak;
+    m.box(0.044, 0.07, 0.42, C.dark, 0, 0.042, -0.13);              // body
+    m.box(0.04, 0.066, 0.26, C.wood, 0, 0.014, 0.2, 0.12);          // stock
+    m.box(0.022, 0.022, 0.34, C.steel, 0, 0.047, -0.51);            // barrel
+    m.box(0.034, 0.1, 0.045, C.wood, 0, -0.04, 0.04, -0.25);        // grip
+    m.box(0.008, s - 0.05, 0.012, C.steel, 0, (s + 0.05) / 2, -0.62); // sight
+    mag.box(0.03, 0.17, 0.062, C.steel, 0, -0.07, -0.16, 0.25);
+    return { main: m, mag, bolt };
+  },
+  pistol() {
+    const m = new Build(), mag = new Build(), bolt = new Build(), s = SIGHT.pistol;
+    m.box(0.032, 0.12, 0.05, C.poly, 0, -0.03, 0.028, -0.2);
+    mag.box(0.024, 0.012, 0.044, C.dark, 0, -0.093, 0.041, -0.2);
+    bolt.box(0.034, 0.05, 0.2, C.slide, 0, 0.047, -0.05); bolt.box(0.006, s - 0.07, 0.01, C.edge, 0, (s + 0.07) / 2, -0.135);
+    return { main: m, mag, bolt };
+  },
+  knife() {
+    const m = new Build();
+    m.side([[-0.045, 0.022], [-0.045, -0.022], [-0.24, -0.022], [-0.3, 0.022]], 0.008, C.blade, 0);
+    m.box(0.026, 0.036, 0.13, C.poly, 0, 0, 0.02);
+    return { main: m };
+  },
+};
+
+const vmGeo = w => memo('vm' + w, () => { const p = parts[w](), o = {}; for (const k in p) o[k] = p[k].geo(); return o; });
+
+// ---- character: a ball with a smaller ball for a head, weapon floating at its right side ----
+const BY = 0.64, BR = 0.48, HY = 1.42, HR = 0.3, PIV = 1.0;   // body and head centres + radii (hit shapes: P.rayBody), weapon pivot
+const hold = { ak: [0.42, 0.0, -0.42], pistol: [0.42, 0.02, -0.42], knife: [0.44, 0.0, -0.4] }, GS = 1.12;
+const gunGeo = w => memo('gun' + w, () => {
+  const b = new Build(), p = parts[w](), m = new T.Matrix4().compose(V(...hold[w]), new T.Quaternion().setFromEuler(new T.Euler(w === 'knife' ? 0.45 : 0, 0, 0)), V(GS, GS, GS));
+  for (const q in p) b.join(p[q], m); return b.geo();
+});
+const ballGeo = hex => memo('b' + hex, () => {
+  const tint = new T.Color(hex).lerp(new T.Color(0xffffff), 0.45);
+  return { body: new Build().ball(BR, hex, 0, 0, 0, 1, 1, 1, 24).geo(), head: new Build().ball(HR, tint, 0, 0, 0, 1, 1, 1, 20).geo() };
+});
+
+function makeCharacter(color) {
+  const g = ballGeo(new T.Color(color).getHex()), group = new T.Group(), root = new T.Group();
+  const mk = (geo, m, y, par = root) => { const o = new T.Mesh(geo, m); o.position.y = y; o.castShadow = o.receiveShadow = true; par.add(o); return o; };
+  group.add(root);
+  const body = mk(g.body, bodyMat, BY), head = mk(g.head, bodyMat, HY), arms = new T.Group(); arms.position.y = PIV; root.add(arms);
+  const guns = {}; for (const w of ['ak', 'pistol', 'knife']) { guns[w] = mk(gunGeo(w), gunMat, 0, arms); guns[w].visible = w === 'ak'; }
+  let cur = 'ak', cr = 0, kick = 0, mel = 0, rel = 0, dash = 0, dead = -1, t = Math.random() * 9, drop = 0, was = true;
+  const lean = V(0, 0, 0), tmp = V(0, 0, 0), fall = [body, head, arms].map((o, i) => ({ o, v: V(0, 0, 0), r: [BR, HR, 0.06][i] }));
+  function reset() {
+    dead = -1; cr = kick = mel = rel = dash = drop = 0; was = true; lean.set(0, 0, 0); root.position.set(0, 0, 0); root.rotation.set(0, 0, 0);
+    [[body, BY], [head, HY], [arms, PIV]].forEach(([o, y]) => { root.add(o); o.position.set(0, y, 0); o.rotation.set(0, 0, 0); o.scale.set(1, 1, 1); });
+  }
+  return {
+    group, reset,
+    fire() { kick = 1; }, melee() { mel = 1; },
+    die(d) {
+      if (dead >= 0) return; dead = 0;
+      const y = group.rotation.y, dx = d ? d.x : 0, dz = d ? d.z : 1, l = Math.hypot(dx, dz) || 1, c = Math.cos(y), s = Math.sin(y), lx = (dx * c - dz * s) / l, lz = (dx * s + dz * c) / l;
+      group.updateWorldMatrix(true, true); fall.forEach((f, i) => { group.attach(f.o); const k = [0.5, 1.9, 0.3][i]; f.v.set(lx * k + (Math.random() - 0.5) * 0.4, [0, 1.6, 0.6][i], lz * k + (Math.random() - 0.5) * 0.4); });
+    },
+    update(dt, s) {
+      t += dt; kick = damp(kick, 0, 16, dt); mel = Math.max(0, mel - dt * 3.2);
+      if (dead >= 0) {
+        // the two balls and the weapon come apart and fall
+        dead += dt;
+        for (const f of fall) { const p = f.o.position; f.v.y -= 16 * dt; p.addScaledVector(f.v, dt); if (p.y < f.r) { p.y = f.r; f.v.y = f.v.y < -1 ? f.v.y * -0.28 : 0; const k = Math.exp(-2.5 * dt); f.v.x *= k; f.v.z *= k; } }
+        arms.rotation.z = damp(arms.rotation.z, 1.3, 7, dt); return;
+      }
+      if (!s) return;
+      const w = guns[s.weapon] ? s.weapon : 'ak'; if (w !== cur) { guns[cur].visible = false; guns[cur = w].visible = true; rel = Math.max(rel, 0.8); }
+      const yaw = group.rotation.y, c = Math.cos(yaw), n = Math.sin(yaw), vx = (s.vx || 0) * c - (s.vz || 0) * n, vz = (s.vx || 0) * n + (s.vz || 0) * c, gr = s.ground !== false, pitch = s.pitch || 0;
+      cr = damp(cr, s.crouch ? 1 : 0, 16, dt); rel = damp(rel, s.reload ? 1 : 0, 10, dt); dash = damp(dash, s.dash ? 1 : 0, 18, dt); if (gr && !was) drop = 1; was = gr; drop = damp(drop, 0, 11, dt);
+      const k = 1 + dash * 0.8; lean.x = damp(lean.x, clamp(vz * 0.02 * k, -0.2, 0.2), 10, dt); lean.z = damp(lean.z, clamp(-vx * 0.02 * k, -0.2, 0.2), 10, dt); root.rotation.set(lean.x, 0, lean.z);
+      const h = lerp(1, 0.72, cr), br = Math.sin(t * 1.8) * 0.006; body.position.y = Math.max(BR, BY * h) - drop * 0.05; head.position.y = HY * h + br - drop * 0.08;
+      const mv = mel ? Math.sin(mel * PI) : 0;
+      arms.rotation.set(pitch * 0.95 - lean.x + kick * 0.06 - rel * 0.45 - mv * 0.35, mel ? Math.sin(mel * PI) * 0.7 : 0, rel * 0.3 - lean.z); arms.position.set(0, PIV * h + br * 1.5 - drop * 0.06, kick * 0.06 - mv * 0.3);
+    },
+    muzzle(o) { const p = TIP[cur], h = hold[cur]; guns[cur].updateWorldMatrix(true, false); tmp.set(h[0] + p[0] * GS, h[1] + p[1] * GS, h[2] + p[2] * GS).applyMatrix4(guns[cur].matrixWorld); o.x = tmp.x; o.y = tmp.y; o.z = tmp.z; return o; },
+    dispose() { if (group.parent) group.parent.remove(group); },   // geometry and material are shared
+  };
+}
+
+// ---- soft round sprite for flashes, dust and smoke ----
+const softTex = () => memo('soft', () => {
+  const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 0, 32, 32, 32);
+  g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.35, 'rgba(255,255,255,.55)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); return new T.CanvasTexture(c);
+});
+// Instanced sprites that always face the camera: x scale is the size, z scale carries the opacity.
+const spriteMat = extra => {
+  const m = new T.MeshBasicMaterial(Object.assign({ map: softTex(), transparent: true, depthWrite: false }, extra));
+  m.onBeforeCompile = s => {
+    s.vertexShader = 'varying float vA;\n' + s.vertexShader.replace('#include <project_vertex>', 'vec4 mvPosition = modelViewMatrix * vec4(instanceMatrix[3].xyz, 1.0); mvPosition.xy += position.xy * length(instanceMatrix[0].xyz); vA = length(instanceMatrix[2].xyz); gl_Position = projectionMatrix * mvPosition;');
+    s.fragmentShader = 'varying float vA;\n' + s.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n diffuseColor.a *= vA;');
+  };
+  m.customProgramCacheKey = () => 'sprite'; return m;
+};
+
+// ---- first person ----
+const HIP = { ak: { p: [0.195, -0.205, -0.48], r: [0.02, 0.07, 0.03] }, pistol: { p: [0.135, -0.13, -0.38], r: [0.03, 0.09, 0.02] }, knife: { p: [0.2, -0.17, -0.38], r: [0.75, 0.5, -1.15] } };
+const ADS = { ak: -0.31, pistol: -0.44 };
+function makeViewmodel(camera) {
+  const group = new T.Group(); camera.add(group);
+  const O = {}, starMat = new T.MeshBasicMaterial({ map: softTex(), color: 0xffdfae, transparent: true, fog: false, depthWrite: false, blending: T.AdditiveBlending });
+  // The gun is drawn after everything else with a fresh depth buffer, so it never pokes into walls.
+  const wipe = new T.Mesh(new T.BufferGeometry().setAttribute('position', new T.Float32BufferAttribute([0, 0, 0, 0, 0, 0, 0, 0, 0], 3)), new T.MeshBasicMaterial({ transparent: true, colorWrite: false, depthWrite: false, depthTest: false }));
+  wipe.frustumCulled = false; wipe.renderOrder = 9000; wipe.onBeforeRender = r => { r.state.buffers.depth.setMask(true); r.clearDepth(); }; group.add(wipe);
+  for (const w of ['ak', 'pistol', 'knife']) {
+    const o = O[w] = { g: new T.Group() }, geo = vmGeo(w); group.add(o.g); o.g.visible = false;
+    for (const k in geo) { const m = o[k] = new T.Mesh(geo[k], viewMat); m.frustumCulled = false; m.renderOrder = 9001; o.g.add(m); }
+    o.tip = new T.Object3D(); o.tip.position.set(...TIP[w]); o.g.add(o.tip);
+    if (w !== 'knife') { o.star = new T.Mesh(new T.PlaneGeometry(2, 2), starMat); o.star.position.set(TIP[w][0], TIP[w][1], TIP[w][2] - 0.02); o.star.renderOrder = 9002; o.star.frustumCulled = false; o.star.visible = false; o.g.add(o.star); }
+  }
+  let cur = null, eq = 1, eqT = 0.5, rt = -1, rd = 1, kz = 0, kr = 0, side = 0, flash = 0, slide = 0, sl = -1, alt = false, da = 0, ph = 0, sx = 0, sy = 0, air = 0, dip = 0, wasG = true, run = 0;
+  const tmp = V(0, 0, 0);
+  return {
+    group,
+    set(w) { if (!O[w]) return; rt = -1; if (w === cur) return; if (cur) O[cur].g.visible = false; cur = w; O[w].g.visible = true; eq = 0; eqT = Math.max(0.2, (G.W && G.W[w] ? G.W[w].equip : 0.6) * 0.75); sl = -1; kz = kr = side = flash = slide = 0; if (O[w].star) O[w].star.visible = false; },
+    fire(a) {
+      if (!cur) return; rt = -1; if (cur === 'knife') { sl = 0; alt = !!a; return; }
+      kz = Math.min(1.4, kz + 1); kr = Math.min(1.4, kr + 1); side = (Math.random() - 0.5) * 2; slide = 1; flash = 0.045;
+      const s = O[cur].star; s.rotation.z = Math.random() * 6; s.scale.setScalar((cur === 'ak' ? 0.1 : 0.075) * (0.8 + Math.random() * 0.45));
+    },
+    reload(sec) { if (cur && cur !== 'knife') { rt = 0; rd = sec || 2; } },
+    dash() { da = 1; },
+    update(dt, s) {
+      if (!cur) return; s = s || {};
+      const o = O[cur], h = HIP[cur], ads = cur === 'knife' ? 0 : ease(s.ads || 0), steady = 1 - ads * 0.88, ground = s.ground !== false;
+      eq = Math.min(1, eq + dt / eqT); kz = damp(kz, 0, 15, dt); kr = damp(kr, 0, 11, dt); slide = Math.max(0, slide - dt * 14); da = Math.max(0, da - dt * 3.4);
+      if (ground && !wasG) dip = 1; wasG = ground; dip = damp(dip, 0, 9, dt); air = damp(air, ground ? 0 : 1, 9, dt);
+      run = damp(run, ground ? clamp((s.speed || 0) / 5.4, 0, 1.2) : 0, 10, dt); ph += dt * (2 + run * 8.2);
+      sx = damp(sx, clamp((s.swayX || 0) * .02, -.35, .35), 26, dt); sy = damp(sy, clamp((s.swayY || 0) * .02, -.35, .35), 26, dt);
+      const up = 1 - Math.pow(1 - eq, 3), aim = cur === 'knife' ? h.p : [0, -SIGHT[cur], ADS[cur]], dd = Math.sin(da * PI);
+      const bx = Math.sin(ph) * 0.011 * run, by = -Math.abs(Math.cos(ph)) * 0.013 * run + Math.sin(ph * 0.5) * 0.0018 * (1 - run);
+      let px = lerp(h.p[0], aim[0], ads), py = lerp(h.p[1], aim[1], ads), pz = lerp(h.p[2], aim[2], ads), rx = h.r[0] * (1 - ads), ry = h.r[1] * (1 - ads), rz = h.r[2] * (1 - ads);
+      px += (bx - sx * 0.022) * steady; py += (by + sy * 0.018 + air * 0.022 - dip * 0.03) * steady - dd * 0.05; pz += dd * 0.06;
+      rx += (sy * 0.05 + air * 0.05 - dip * 0.07) * steady; ry += sx * 0.07 * steady; rz += (-sx * 0.09 + bx * 2.5) * steady + dd * 0.28;
+      // recoil
+      const big = cur === 'ak' ? 1 : 1.25; pz += kz * 0.035 * big * lerp(1, 0.6, ads); rx += kr * 0.055 * big * lerp(1, 0.12, ads); ry += side * kr * 0.012 * steady; rz += side * kr * 0.02 * steady;
+      // draw
+      py -= (1 - up) * 0.3; rx -= (1 - up) * 0.9; rz += (1 - up) * 0.4;
+      if (o.star) { o.star.visible = flash > 0; o.bolt.position.z = slide * (cur === 'ak' ? 0.075 : 0.034); } flash -= dt;
+      // reload: tilt, mag out, mag in, rack
+      if (rt >= 0) {
+        rt += dt / rd; const q = Math.min(1, rt), k = span(q, 0, 0.14) * (1 - span(q, 0.86, 1)), dn = span(q, 0.16, 0.34) * (1 - span(q, 0.4, 0.58)), ak = cur === 'ak', rack = span(q, 0.7, 0.77) * (1 - span(q, 0.78, 0.82));
+        px -= k * 0.05; py += k * (ak ? 0.055 : 0.035); rx += k * 0.24 - rack * 0.06; rz -= k * (ak ? 0.38 : 0.3); ry += k * 0.16;
+        o.mag.position.set(-dn * 0.05, -dn * 0.34, dn * 0.1); o.mag.rotation.x = dn * 0.5; o.mag.visible = !(q > 0.33 && q < 0.4);
+        if (rack) o.bolt.position.z = rack * (ak ? 0.075 : 0.034);
+        if (rt >= 1) rt = -1;
+      }
+      if (rt < 0 && o.mag) { o.mag.position.set(0, 0, 0); o.mag.rotation.x = 0; o.mag.visible = true; }
+      // knife swings
+      if (sl >= 0) {
+        sl += dt / (alt ? 0.62 : 0.36); const q = Math.min(1, sl), w = span(q, 0, 0.2) * (1 - span(q, 0.2, 0.42)), c = span(q, 0.18, 0.5) * (1 - span(q, 0.6, 1));
+        if (alt) { pz += w * 0.1 - c * 0.13; px -= c * 0.13 - w * 0.03; py += c * 0.05; rx += w * 0.2 - c * 0.5; ry -= c * 0.25; rz += c * 0.4; }
+        else { px += w * 0.06 - c * 0.34; py += w * 0.07 - c * 0.02; pz -= c * 0.1; ry += -w * 0.35 + c * 0.75; rx -= c * 0.45; rz += c * 0.95 - w * 0.2; }
+        if (sl >= 1) sl = -1;
+      }
+      o.g.position.set(px, py, pz); o.g.rotation.set(rx, ry, rz);
+    },
+    muzzle(p) { (cur ? O[cur].tip : camera).getWorldPosition(tmp); p.x = tmp.x; p.y = tmp.y; p.z = tmp.z; return p; },
+  };
+}
+
+// ---- effects: five instanced pools, five draw calls at most ----
+function makeFx(scene) {
+  const d = new T.Object3D(), Z = V(0, 0, 1), a = V(0, 0, 0), r = (k = 1) => (Math.random() - 0.5) * 2 * k, all = [], tints = {}, tone = h => tints[h] || (tints[h] = lin(h));
+  const pool = (geo, m, n, f) => { const q = new T.InstancedMesh(geo, m, n); q.frustumCulled = false; q.visible = false; q.instanceMatrix.setUsage(T.DynamicDrawUsage); for (let i = 0; i < n; i++) q.setColorAt(i, tone(0xffffff)); q.count = 0; scene.add(q); const p = { q, n, f, live: [] }; all.push(p); return p; };
+  const quad = () => new T.PlaneGeometry(2, 2);
+  const puff = pool(quad(), spriteMat(), 220, (o, dt) => {
+    if (o.t < o.delay) { d.scale.setScalar(0.0001); return; }
+    const k = Math.exp(-3.2 * dt), q = (o.t - o.delay) / o.life; o.vx *= k; o.vy = o.vy * k + 0.25 * dt; o.vz *= k; o.x += o.vx * dt; o.y += o.vy * dt; o.z += o.vz * dt;
+    const w = o.size * (0.5 + Math.sqrt(q)); d.scale.set(w, w, Math.max(0.0001, o.a * Math.min(1, q * 8) * (1 - q)));
+  });
+  const chip = pool(new T.BoxGeometry(1, 1, 1), new T.MeshLambertMaterial({ emissive: 0x140f0a }), 160, (o, dt) => {
+    o.vy -= 13 * dt; o.x += o.vx * dt; o.y += o.vy * dt; o.z += o.vz * dt; const q = o.t / o.life;
+    d.rotation.set(o.rx * o.t * 3, o.ry * o.t * 3, 0); d.scale.set(o.size, o.size * 0.5, o.size * 1.3).multiplyScalar(Math.max(0.001, 1 - q * q));
+  });
+  const glow = pool(new T.BoxGeometry(1, 1, 1), new T.MeshBasicMaterial({ transparent: true, opacity: 0.5, depthWrite: false }), 90, o => {
+    const q = o.t / o.life, head = Math.min(o.len, o.seg + o.len * 1.25 * q), tail = Math.max(0, head - o.seg * (1 - q * 0.4)), m = (head + tail) / 2, w = o.w * (1 - q * 0.7);
+    o.px = o.x + o.dx * m; o.py = o.y + o.dy * m; o.pz = o.z + o.dz * m; d.quaternion.copy(o.q); d.scale.set(w, w, Math.max(0.01, head - tail));
+  });
+  const star = pool(quad(), spriteMat({ fog: false, blending: T.AdditiveBlending }), 24, o => d.scale.set(o.size, o.size, Math.max(0.0001, 1 - o.t / o.life)));
+  const hole = pool(new T.CircleGeometry(1, 9), new T.MeshBasicMaterial({ polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), 100, o => { d.quaternion.copy(o.q); d.scale.setScalar(o.size * clamp((o.life - o.t) * 2, 0.001, 1)); });
+  const put = (p, o) => { if (p.live.length >= p.n) p.live.shift(); o.t = 0; p.live.push(o); };
+  const cloud = (p, vx, vy, vz, size, life, a = 0.4, tint = 0xc9c5be, delay = 0) => put(puff, { x: p.x, y: p.y, z: p.z, vx, vy, vz, size, life, a, tint, delay });
+  const spark = (p, vx, vy, vz, size, life, tint) => put(chip, { x: p.x, y: p.y, z: p.z, vx, vy, vz, size, life, tint, rx: r(6), ry: r(6) });
+  const boom = (p, size, life) => put(star, { x: p.x, y: p.y, z: p.z, size, life, tint: 0xffdfae });
+  const line = (p, q, w, life, tint, seg) => { a.set(q.x - p.x, q.y - p.y, q.z - p.z); const len = a.length(); if (len < 0.05) return; a.divideScalar(len); put(glow, { x: p.x, y: p.y, z: p.z, dx: a.x, dy: a.y, dz: a.z, len, seg: Math.min(len, seg), q: new T.Quaternion().setFromUnitVectors(Z, a), w, life, tint }); };
+  let low = false;
+  return {
+    quality(v) { low = v; }, // Low keeps tracers, muzzle flashes and hit sparks only
+    tracer(p, q) { line(p, q, 0.011, clamp(Math.hypot(q.x - p.x, q.y - p.y, q.z - p.z) / 190, 0.05, 0.15), 0xf4efe2, 4); },
+    impact(p, n) {
+      if (low) return;
+      n = n || { x: 0, y: 1, z: 0 }; a.set(n.x, n.y, n.z); if (a.lengthSq() < 0.1) a.set(0, 1, 0); a.normalize(); const nx = a.x, ny = a.y, nz = a.z, q = new T.Quaternion().setFromUnitVectors(Z, a);
+      put(hole, { x: p.x + nx * 0.006, y: p.y + ny * 0.006, z: p.z + nz * 0.006, q, size: 0.024 + Math.random() * 0.008, life: 9, tint: 0x2e2c2a });
+      for (let i = 0; i < 4; i++) spark(p, nx * 1.8 + r(1.2), ny * 1.8 + r(1) + 0.6, nz * 1.8 + r(1.2), 0.01 + Math.random() * 0.012, 0.4, 0x8f8a82);
+      for (let i = 0; i < 3; i++) cloud(p, nx * (0.6 + i * 0.6) + r(0.2), ny * (0.6 + i * 0.6) + 0.1, nz * (0.6 + i * 0.6) + r(0.2), 0.1 + i * 0.03, 0.5, 0.35, 0xbdb5a8);
+    },
+    steam(p, big) {
+      const n = low ? (big ? 3 : 0) : big ? 12 : 4, s = big ? 1 : 0.5;
+      for (let i = 0; i < n; i++) cloud({ x: p.x + r(0.2), y: p.y + r(0.3), z: p.z + r(0.2) }, r(1.2) * s, r(0.7) * s + 0.2, r(1.2) * s, 0.3 * s + Math.random() * 0.12, 0.55 + Math.random() * 0.4, 0.3);
+    },
+    flash(p) { boom(p, 0.2, 0.05); },
+    // p is mid-body
+    dash(p, dir) {
+      const x = dir ? dir.x : 0, z = dir ? dir.z : -1;
+      for (let i = 0; i < 4; i++) { const s = { x: p.x + r(0.35), y: p.y + r(0.5), z: p.z + r(0.35) }; line(s, { x: s.x + x * 3.5, y: s.y, z: s.z + z * 3.5 }, 0.009, 0.18, 0xe6e8e8, 1.4); }
+      if (!low) for (let i = 0; i < 4; i++) cloud({ x: p.x + r(0.2), y: p.y - 0.7, z: p.z + r(0.2) }, -x + r(0.3), 0.15, -z + r(0.3), 0.2, 0.45, 0.22, 0xbdb5a8);
+    },
+    hit(p, head) {
+      const n = head ? 6 : 3; for (let i = 0; i < n; i++) spark(p, r(1.8), 0.4 + Math.random() * 1.4, r(1.8), 0.01 + Math.random() * 0.01, 0.35, 0xdcdad4);
+      if (!low) cloud(p, 0, 0.2, 0, head ? 0.2 : 0.13, 0.3, 0.45, 0xdcdad4);
+    },
+    update(dt) {
+      for (const p of all) {
+        let k = 0; for (const o of p.live) { o.t += dt; if (o.t < o.life + (o.delay || 0)) p.live[k++] = o; } p.live.length = k;
+        p.q.visible = k > 0; p.q.count = k; if (!k) continue;
+        for (let i = 0; i < k; i++) { const o = p.live[i]; d.rotation.set(0, 0, 0); p.f(o, dt); if (p === glow) d.position.set(o.px, o.py, o.pz); else d.position.set(o.x, o.y, o.z); d.updateMatrix(); p.q.setMatrixAt(i, d.matrix); p.q.setColorAt(i, tone(o.tint)); }
+        p.q.instanceMatrix.needsUpdate = true; p.q.instanceColor.needsUpdate = true;
+      }
+    },
+  };
+}
+G.Art = { makeCharacter, makeViewmodel, makeFx };
+}
