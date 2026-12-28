@@ -107,7 +107,7 @@ const parts = {
 const vmGeo = w => memo('vm' + w, () => { const p = parts[w](), o = {}; for (const k in p) o[k] = p[k].geo(); return o; });
 
 // ---- character: a ball with a smaller ball for a head, weapon floating at its right side ----
-const BY = 0.64, BR = 0.48, HY = 1.42, HR = 0.3, PIV = 1.0;   // body and head centres + radii (hit shapes: P.rayBody), weapon pivot
+const BY = 0.64, BR = 0.48, HY = 1.27, HR = 0.18, PIV = 1.0;   // body and head centres + radii (hit shapes: P.rayBody), weapon pivot
 const hold = { sniper: [0.42, 0.0, -0.36], ak: [0.42, 0.0, -0.42], pistol: [0.42, 0.02, -0.42], knife: [0.44, 0.0, -0.4] }, GS = 1.12;
 const gunGeo = w => memo('gun' + w, () => {
   const b = new Build(), p = parts[w](), m = new T.Matrix4().compose(V(...hold[w]), new T.Quaternion().setFromEuler(new T.Euler(w === 'knife' ? 0.45 : 0, 0, 0)), V(GS, GS, GS));

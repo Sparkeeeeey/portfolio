@@ -187,7 +187,7 @@ function boom(n) {
   const a = ents.get(n.id); if (!a || !a.mine) return;
   for (const v of [...ents.values()]) {
     if (!v.alive || (v !== a && !foe(a, v))) continue; const k = v.crouch ? .72 : 1, mid = { x: v.x, y: v.y + .7 * k, z: v.z }, d = Math.max(0, Math.hypot(mid.x - c.x, mid.y - c.y, mid.z - c.z) - .4); if (d >= w.radius) continue;
-    if (!P.los(c, mid) && !P.los(c, { x: v.x, y: v.y + 1.42 * k, z: v.z })) continue;
+    if (!P.los(c, mid) && !P.los(c, { x: v.x, y: v.y + 1.27 * k, z: v.z })) continue;
     const dmg = Math.round(w.dmg * (1 - .85 * d / w.radius)); if (v === a) damage(v, Math.round(dmg * .6), a.id, 'body', 'nade'); else strike(a, v, dmg, 'body', 'nade', mid);
   }
 }
@@ -220,8 +220,8 @@ let barN = 0;
 function barTick() {
   barN++; let i = 0; const eye = cam.position;
   for (const e of ents.values()) {
-    if (e === me) continue; if (!e.bar) barOf(e); const top = e.crouch ? 1.52 : 1.98;
-    if ((barN + i++) % 6 === 0 || e.seeL !== e.life) { e.seeL = e.life; e.see = !foe(me, e) || P.los(eye, { x: e.x, y: e.y + (e.crouch ? 1.02 : 1.42), z: e.z }) || P.los(eye, { x: e.x, y: e.y + .64, z: e.z }); }
+    if (e === me) continue; if (!e.bar) barOf(e); const top = e.crouch ? 1.3 : 1.7;
+    if ((barN + i++) % 6 === 0 || e.seeL !== e.life) { e.seeL = e.life; e.see = !foe(me, e) || P.los(eye, { x: e.x, y: e.y + (e.crouch ? .91 : 1.27), z: e.z }) || P.los(eye, { x: e.x, y: e.y + .64, z: e.z }); }
     e.bar.visible = e.alive && e.see && me.alive; if (!e.bar.visible) continue;
     e.bar.position.set(e.x, (e.showY === undefined ? e.y : e.showY) + top, e.z); e.bar.quaternion.copy(cam.quaternion); const d = Math.hypot(e.x - eye.x, e.z - eye.z); e.bar.scale.setScalar(clamp(d / 14, 1, 2) * cam.fov / 70 + .0001);
     const h = Math.max(.0001, e.hp / (HP + SH) * BAR), s = Math.max(.0001, e.shield / (HP + SH) * BAR); e.bars[1].scale.set(h, .09, 1); e.bars[1].position.x = -BAR / 2; e.bars[2].scale.set(s, .09, 1); e.bars[2].position.x = -BAR / 2 + h; e.bars[2].visible = e.shield > 0;
@@ -236,7 +236,7 @@ function step(e, i, dt) {
   if (e.dashN < DASHES && e.dashCd <= 0) { e.dashN++; e.dashCd = e.dashN < DASHES ? DASH_CD : 0; }
   if (i.weapon) swap(e, i.weapon);
   if (i.crouch) e.crouch = true; else if (e.crouch && !P.hitBox(e.x, e.y, e.z, 1.8)) e.crouch = false;
-  e.eye = lerp(e.eye || 1.5, P.EYE(e.crouch), 1 - Math.exp(-dt * 14));
+  e.eye = lerp(e.eye || 1.32, P.EYE(e.crouch), 1 - Math.exp(-dt * 14));
   e.ads = clamp(e.ads + (i.ads && !w.melee && !e.reloading && !e.equipT ? 1 : -1) * dt / .16, 0, 1);
   // movement
   let f = stop ? 0 : i.f || 0, s = stop ? 0 : i.s || 0; const l = Math.hypot(f, s); if (l > 1) { f /= l; s /= l; }
@@ -490,7 +490,7 @@ function tick(dt) {
   }
   // camera
   camY = me.alive ? (Math.abs(me.y - camY) > 1.2 ? me.y : lerp(camY, me.y, 1 - Math.exp(-dt * 34))) : camY; const sp = Math.hypot(me.vx, me.vz); if (me.ground && me.alive) bob += sp * dt * 1.5;
-  cam.position.set(me.x, camY + (me.alive ? me.eye || 1.5 : .5) + Math.sin(bob * 2) * .006 * Math.min(1, sp / 5), me.z);
+  cam.position.set(me.x, camY + (me.alive ? me.eye || 1.32 : .5) + Math.sin(bob * 2) * .006 * Math.min(1, sp / 5), me.z);
   cam.rotation.set(clamp(look.pitch + me.rp, -1.55, 1.55), look.yaw + me.ry, me.alive ? 0 : .5);
   const fv = baseFov(), f2 = 2 * Math.atan(Math.tan(fv * Math.PI / 360) / lerp(1, W[me.weapon].adsZoom || 1, me.ads)) * 180 / Math.PI + (me.dashT > 0 ? 7 : 0), nf = lerp(cam.fov, f2, 1 - Math.exp(-dt * 24)); if (Math.abs(nf - cam.fov) > .01) { cam.fov = nf; cam.updateProjectionMatrix(); }
   barTick(); vm.group.visible = me.alive && !(W[me.weapon].scope && me.ads > .85); vm.update(dt, { speed: sp, ground: me.ground, ads: me.ads, swayX: sway[0], swayY: sway[1] }); sway = [0, 0]; Sfx.listener(cam.position.x, cam.position.y, cam.position.z, look.yaw);
