@@ -134,7 +134,7 @@ function wake(B, me, t) {
     goalAt: 0, hold: 0, zoneKey: '', want: 'ak', askAt: -9, askW: null, reloadAt: -9, coverUntil: 0, stuckT: t, stuckX: me.x, stuckZ: me.z, stuckN: 0, jink: 0, runKnife: false, clickAt: 0, dryAt: 0, dashAt: t + between(0.5, 2.5), hopAt: t + between(1, 4) });
 }
 
-const chest = e => e.y + 0.7 * (e.crouch ? 0.72 : 1), head = e => e.y + 1.27 * (e.crouch ? 0.72 : 1);
+const chest = e => e.y + G.P.SHAPE(e.crouch).mid, head = e => e.y + G.P.SHAPE(e.crouch).hy;
 function sense(B, me, W, t) {
   const eye = { x: me.x, y: me.y + G.P.EYE(me.crouch), z: me.z }, s = B.skill;
   let best = null, bs = 1e9;
@@ -240,7 +240,6 @@ function think(B, me, W, dt) {
       } else if (!B.last || t - B.last.t > 0.9) pickRoam(B, me, W, t);
     } else if (t > B.goalAt && !zone) stop(B);
     dir = follow(B, me);
-    if (!dir && zone && inZone && B.holdCrouch) I.crouch = true;
     if (B.last && !fleeing && dir && Math.hypot(B.last.x - me.x, B.last.z - me.z) < 5 && B.boldness < 0.5) I.walk = true;
   }
 
@@ -265,7 +264,7 @@ function think(B, me, W, dt) {
     const g = () => (rnd() + rnd() + rnd() - 1.5) * 2;
     B.ex += -B.ex * k + g() * q; B.ey += -B.ey * k + g() * q * 0.36;
     const lead = lerp(0.35, 0.85, s) / sharp, lx = foe.x + (foe.vx || 0) * lead - me.x, lz = foe.z + (foe.vz || 0) * lead - me.z;
-    const ay = B.headAim || vis && !vis.body ? head(foe) - 0.05 : chest(foe) - lerp(0.25, 0.12, s);
+    const ay = foe.crouch ? chest(foe) + 0.05 : B.headAim || vis && !vis.body ? head(foe) - 0.05 : chest(foe) - lerp(0.25, 0.12, s);
     // Pull down against the climb, but never quite right
     const w = G.W[me.weapon], hold = lerp(0.8, 0.95, s), comp = (me.rp ?? (w && w.kick ? w.kick * Math.min(B.shots, 7) : 0)) * hold;
     B.trueYaw = yawTo(lx, lz) + B.ex - (me.ry || 0) * hold; B.truePitch = Math.atan2(ay - ey, Math.hypot(lx, lz)) + B.ey - comp;
@@ -288,7 +287,6 @@ function think(B, me, W, dt) {
   const steer = (x, z) => { I.f = clamp(-x * sy - z * cy, -1, 1); I.s = clamp(x * cy - z * sy, -1, 1); };
   if (dir && go) steer(dir.x, dir.z);
   else if (sp > 1.1) steer(-vx / sp, -vz / sp); // counter-strafe
-  if (foe && t < B.crouchUntil) I.crouch = true;
 
   // ----- hands -----
   const busy = me.reloading; let want = noAk ? 'pistol' : 'ak';
@@ -313,7 +311,7 @@ function think(B, me, W, dt) {
       const calm = sp < 1.3 || fd < 6 || me.weapon === 'pistol' && fd < 6;
       if (B.burst <= 0 && t > B.pauseUntil && on) {
         B.burst = fd < 6 ? 6 + rnd() * 6 | 0 : fd < 14 ? 3 + rnd() * 4 | 0 : 1 + rnd() * 3 | 0;
-        B.pauseUntil = 0; if (fd > 5 && rnd() < 0.18) B.crouchUntil = t + between(0.6, 1.2);
+        B.pauseUntil = 0;
       }
       if (fd > 13 && s > 0.3 && B.phase === 'stop') I.ads = true;
       if (B.burst > 0 && calm && (on || B.shots > 0 && t - B.shotAt < 0.25)) {

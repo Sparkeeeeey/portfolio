@@ -149,11 +149,12 @@ function makeCharacter(color) {
       if (!s) return;
       const w = guns[s.weapon] ? s.weapon : 'ak'; if (w !== cur) { guns[cur].visible = false; guns[cur = w].visible = true; rel = Math.max(rel, 0.8); }
       const yaw = group.rotation.y, c = Math.cos(yaw), n = Math.sin(yaw), vx = (s.vx || 0) * c - (s.vz || 0) * n, vz = (s.vx || 0) * n + (s.vz || 0) * c, gr = s.ground !== false, pitch = s.pitch || 0;
-      cr = damp(cr, s.crouch ? 1 : 0, 16, dt); rel = damp(rel, s.reload ? 1 : 0, 10, dt); dash = damp(dash, s.dash ? 1 : 0, 18, dt); if (gr && !was) drop = 1; was = gr; drop = damp(drop, 0, 11, dt);
+      cr = damp(cr, s.crouch ? 1 : 0, 20, dt); rel = damp(rel, s.reload ? 1 : 0, 10, dt); dash = damp(dash, s.dash ? 1 : 0, 18, dt); if (gr && !was) drop = 1; was = gr; drop = damp(drop, 0, 11, dt);
       const k = 1 + dash * 0.8; lean.x = damp(lean.x, clamp(vz * 0.02 * k, -0.2, 0.2), 10, dt); lean.z = damp(lean.z, clamp(-vx * 0.02 * k, -0.2, 0.2), 10, dt); root.rotation.set(lean.x, 0, lean.z);
-      const h = lerp(1, 0.72, cr), br = Math.sin(t * 1.8) * 0.006; body.scale.y = h; body.position.y = BY * h - drop * 0.03; head.position.y = HY * h + br - drop * 0.08;
+      const br = Math.sin(t * 1.8) * 0.006 * (1 - cr), wd = lerp(1, 0.62 / BR, cr), q = lerp(1, 0.28 / HR, cr), sag = drop * (1 - cr); // flat: P.SHAPE in phys.js
+      body.scale.set(wd, lerp(1, 0.3 / BH, cr), wd); body.position.y = lerp(BY, 0.15, cr) - sag * 0.03; head.scale.set(q, lerp(1, 0.5, cr), q); head.position.y = lerp(HY, 0.3, cr) + br - sag * 0.08;
       const mv = mel ? Math.sin(mel * PI) : 0;
-      arms.rotation.set(pitch * 0.95 - lean.x + kick * 0.06 - rel * 0.45 - mv * 0.35, mel ? Math.sin(mel * PI) * 0.7 : 0, rel * 0.3 - lean.z); arms.position.set(0, PIV * h + br * 1.5 - drop * 0.06, kick * 0.06 - mv * 0.3);
+      arms.rotation.set(pitch * 0.95 - lean.x + kick * 0.06 - rel * 0.45 - mv * 0.35, mel ? Math.sin(mel * PI) * 0.7 : 0, rel * 0.3 - lean.z); arms.position.set(0.2 * cr, lerp(PIV, 0.3, cr) + br * 1.5 - sag * 0.06, kick * 0.06 - mv * 0.3);
     },
     muzzle(o) { const p = TIP[cur], h = hold[cur]; guns[cur].updateWorldMatrix(true, false); tmp.set(h[0] + p[0] * GS, h[1] + p[1] * GS, h[2] + p[2] * GS).applyMatrix4(guns[cur].matrixWorld); o.x = tmp.x; o.y = tmp.y; o.z = tmp.z; return o; },
     dispose() { if (group.parent) group.parent.remove(group); },   // geometry and material are shared

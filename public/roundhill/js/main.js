@@ -8,13 +8,13 @@ const COLORS = ['#d8452e', '#2f7fd6', '#f0a81e', '#8a4fd0', '#e8468f', '#18b3c4'
 const BLUE = '#2f7fd6', RED = '#d8452e', sideC = t => !me || t === me.team ? BLUE : RED;
 const RULES = { ffa: { name: 'Free for all', time: 300 }, koth: { name: 'King of the Hill', time: 300, move: 45 } };
 const CAP = 12, HP = 100, SH = 50, DASH_CD = 9, DASHES = 2, REST = 8, REGEN = 3, BOTS = { ffa: 4, koth: 8 }, // 4 bots in free for all, 4 on each team in King of the Hill
-  MOST = 14, SKILL = { off: 0, easy: .2, normal: .48, hard: .8 }, HOP_STEP = .8, HOP_MAX = 7.2;
+  MOST = 14, SKILL = { off: 0, easy: .2, normal: .48, hard: .8 }, HOP_STEP = .8, HOP_MAX = 7.2, SUPER = 15.6, SQUASH = .15;
 
 /* ---------- settings ---------- */
 const set = { name: '', sens: 0.45, fov: 103, vol: 0.7, gfx: 'low', bots: 'normal', gun: 'ak', bang: 4, mode: 'ffa', xType: 'cross', xColor: '#7dffb2', xSize: 7, xThick: 2, xGap: 3, xAlpha: 1, xOut: 'on', xMove: 'on', binds: {} };
 try { Object.assign(set, JSON.parse(localStorage.getItem('roundhill') || '{}')); } catch {}
 // action: [label, default key]. Mouse buttons are Mouse0-4; the wheel is WheelUp / WheelDown.
-const ACTS = { fwd: ['Forward', 'KeyW'], back: ['Back', 'KeyS'], left: ['Left', 'KeyA'], right: ['Right', 'KeyD'], jump: ['Jump', 'Space'], crouch: ['Crouch', 'KeyC'], walk: ['Walk quietly', 'ShiftLeft'], dash: ['Dash', 'KeyE'], fire: ['Shoot', 'Mouse0'], ads: ['Aim, heavy swing', 'Mouse2'], nade: ['Grenade, hold for distance', 'KeyG'], reload: ['Reload', 'KeyR'], store: ['Store', 'KeyB'], ak: ['Main gun', 'Digit1'], pistol: ['Sidearm', 'Digit2'], knife: ['Club', 'Digit3'], last: ['Last weapon', 'KeyQ'], scores: ['Scores', 'Tab'] };
+const ACTS = { fwd: ['Forward', 'KeyW'], back: ['Back', 'KeyS'], left: ['Left', 'KeyA'], right: ['Right', 'KeyD'], jump: ['Jump', 'Space'], crouch: ['Go flat (crouch)', 'KeyC'], walk: ['Walk quietly', 'ShiftLeft'], dash: ['Dash', 'KeyE'], fire: ['Shoot', 'Mouse0'], ads: ['Aim, heavy swing', 'Mouse2'], nade: ['Grenade, hold for distance', 'KeyG'], reload: ['Reload', 'KeyR'], store: ['Store', 'KeyB'], ak: ['Main gun', 'Digit1'], pistol: ['Sidearm', 'Digit2'], knife: ['Club', 'Digit3'], last: ['Last weapon', 'KeyQ'], scores: ['Scores', 'Tab'] };
 { const b = {}; for (const a in ACTS) b[a] = set.binds && typeof set.binds[a] === 'string' ? set.binds[a] : ACTS[a][1]; set.binds = b; }
 const keyName = c => !c ? 'Not set' : ({ Mouse0: 'Left click', Mouse1: 'Middle click', Mouse2: 'Right click', Mouse3: 'Mouse 4', Mouse4: 'Mouse 5', WheelUp: 'Wheel up', WheelDown: 'Wheel down', ShiftLeft: 'Shift', ShiftRight: 'Right Shift', ControlLeft: 'Ctrl', ControlRight: 'Right Ctrl', AltLeft: 'Alt', AltRight: 'Right Alt', CapsLock: 'Caps' })[c] || c.replace(/^(Key|Digit|Arrow)/, '');
 const actsOf = c => Object.keys(ACTS).filter(a => set.binds[a] === c);
@@ -59,7 +59,7 @@ function spawn(e) {
     if (match.mode === 'koth') { const z = MAP.zones[match.z]; sc -= Math.hypot(z.x - s.x, z.z - s.z) * .12; }
     if (sc > bs) { bs = sc; best = s; }
   }
-  Object.assign(e, { x: best.x, y: best.y, z: best.z, yaw: best.yaw, pitch: 0, vx: 0, vy: 0, vz: 0, hp: HP, shield: SH, alive: true, ground: true, crouch: false, reloading: false, relT: 0, cook: false, spare: 0, dashT: 0, dashN: DASHES, dashCd: 0, dashReady: true, streak: 0, rp: 0, ry: 0, bloom: 0, shots: 0, safeT: 1.5, weapon: e.main, last: 'pistol', equipT: .4, fireT: 0, ads: 0, life: e.life + 1 });
+  Object.assign(e, { x: best.x, y: best.y, z: best.z, yaw: best.yaw, pitch: 0, vx: 0, vy: 0, vz: 0, hp: HP, shield: SH, alive: true, ground: true, crouch: false, leap: false, flatT: 0, reloading: false, relT: 0, cook: false, spare: 0, dashT: 0, dashN: DASHES, dashCd: 0, dashReady: true, streak: 0, rp: 0, ry: 0, bloom: 0, shots: 0, safeT: 1.5, weapon: e.main, last: 'pistol', equipT: .4, fireT: 0, ads: 0, life: e.life + 1 });
   for (const w of AMMO) e.mag[w] = W[w].mag; // spare ammo never runs out, only the magazine does
   if (e.model) e.model.reset();
   if (e === me) { look.yaw = e.yaw; look.pitch = 0; vm.set(e.main); Sfx.play('respawn', null, .6); $('dead').hidden = true; }
@@ -204,7 +204,7 @@ function boom(n) {
   const w = W.nade, m = blasts.sort((a, b) => b.t - a.t)[0], c = { x: n.x, y: n.y + .15, z: n.z }; m.t = 0; m.position.set(c.x, c.y, c.z); Sfx.play('boom', n); fx.steam({ x: n.x, y: n.y + .4, z: n.z }, true);
   const a = ents.get(n.id); if (!a || !a.mine) return;
   for (const v of [...ents.values()]) {
-    if (!v.alive || (v !== a && !foe(a, v))) continue; const k = v.crouch ? .72 : 1, mid = { x: v.x, y: v.y + .7 * k, z: v.z }, d = Math.max(0, Math.hypot(mid.x - c.x, mid.y - c.y, mid.z - c.z) - .4); if (d >= w.radius) continue;
+    if (!v.alive || (v !== a && !foe(a, v))) continue; const mid = { x: v.x, y: v.y + P.SHAPE(v.crouch).mid, z: v.z }, d = Math.max(0, Math.hypot(mid.x - c.x, mid.y - c.y, mid.z - c.z) - .4); if (d >= w.radius) continue;
     if (!P.los(c, mid) && !P.los(c, { x: v.x, y: v.y + 1.27 * k, z: v.z })) continue;
     const dmg = Math.round(w.dmg * (1 - .85 * d / w.radius)); if (v === a) damage(v, Math.round(dmg * .6), a.id, 'body', 'nade'); else strike(a, v, dmg, 'body', 'nade', mid);
   }
@@ -238,14 +238,15 @@ let barN = 0;
 function barTick() {
   barN++; let i = 0; const eye = cam.position;
   for (const e of ents.values()) {
-    if (e === me) continue; if (!e.bar) barOf(e); const top = e.crouch ? 1.3 : 1.7;
-    if ((barN + i++) % 6 === 0 || e.seeL !== e.life) { e.seeL = e.life; e.see = !foe(me, e) || P.los(eye, { x: e.x, y: e.y + (e.crouch ? .91 : 1.27), z: e.z }) || P.los(eye, { x: e.x, y: e.y + .64, z: e.z }); }
+    if (e === me) continue; if (!e.bar) barOf(e); const top = e.crouch ? .75 : 1.7;
+    if ((barN + i++) % 6 === 0 || e.seeL !== e.life) { e.seeL = e.life; e.see = !foe(me, e) || P.los(eye, { x: e.x, y: e.y + P.SHAPE(e.crouch).hy, z: e.z }) || P.los(eye, { x: e.x, y: e.y + P.SHAPE(e.crouch).mid, z: e.z }); }
     e.bar.visible = e.alive && e.see && me.alive; if (!e.bar.visible) continue;
     e.bar.position.set(e.x, (e.showY === undefined ? e.y : e.showY) + top, e.z); e.bar.quaternion.copy(cam.quaternion); const d = Math.hypot(e.x - eye.x, e.z - eye.z); e.bar.scale.setScalar(clamp(d / 14, 1, 2) * cam.fov / 70 + .0001);
     const h = Math.max(.0001, e.hp / (HP + SH) * BAR), s = Math.max(.0001, e.shield / (HP + SH) * BAR); e.bars[1].scale.set(h, .09, 1); e.bars[1].position.x = -BAR / 2; e.bars[2].scale.set(s, .09, 1); e.bars[2].position.x = -BAR / 2 + h; e.bars[2].visible = e.shield > 0;
   }
 }
 
+const leapFx = e => { fx.steam({ x: e.x, y: e.y + .15, z: e.z }, true); const p = e === me ? null : e; Sfx.play('jump', p, 1); Sfx.play('dash', p, .7); };
 /* ---------- one step of one fighter: same rules for everyone ---------- */
 function step(e, i, dt) {
   if (!e.alive) { if (T - e.deadAt > 2.6 && match.ph === 'play') spawn(e); return; }
@@ -253,7 +254,7 @@ function step(e, i, dt) {
   for (const k of ['fireT', 'equipT', 'dashCd', 'nadeCd', 'safeT']) e[k] = Math.max(0, e[k] - dt);
   if (e.dashN < DASHES && e.dashCd <= 0) { e.dashN++; e.dashCd = e.dashN < DASHES ? DASH_CD : 0; }
   if (i.weapon) swap(e, i.weapon);
-  if (i.crouch) e.crouch = true; else if (e.crouch && !P.hitBox(e.x, e.y, e.z, 1.8)) e.crouch = false;
+  if ((i.crouch || e.crouch && e.ground && e.jumpT > 0 && e.flatT < SQUASH) && !e.leap) e.crouch = true; else if (e.crouch && !P.hitBox(e.x, e.y, e.z, 1.8)) e.crouch = false;
   e.eye = lerp(e.eye || 1.32, P.EYE(e.crouch), 1 - Math.exp(-dt * 14));
   e.ads = clamp(e.ads + (i.ads && !w.melee && !e.reloading && !e.equipT ? 1 : -1) * dt / (w.adsTime || .16), 0, 1);
   // movement
@@ -270,9 +271,15 @@ function step(e, i, dt) {
   else {
     const top = w.run * (e.crouch ? .5 : i.walk ? .52 : 1) * lerp(1, w.adsRun || .76, e.ads), tx = wx * top, tz = wz * top, ax = tx - e.vx, az = tz - e.vz, al = Math.hypot(ax, az), back = tx * e.vx + tz * e.vz < 0;
     // Bunny hopping: a jump pressed up to 0.12 s early still counts, holding jump repeats it, and a hop on landing skips ground grip.
-    e.jumpT = i.jump ? .12 : Math.max(0, (e.jumpT || 0) - dt);
-    if (e.jumpT > 0 && e.ground && !stop) { e.vy = 6.9; e.ground = false; e.jumpT = 0; Sfx.play('jump', e === me ? null : e, .5); }
-    if (e.ground || e.bot) {
+    // Flat on the ground for a moment, then jump: a super jump, high enough to clear every building. Tapping jump too early waits for it.
+    e.flatT = e.crouch && e.ground ? (e.flatT || 0) + dt : 0; const winding = e.crouch && e.ground && e.flatT < SQUASH;
+    e.jumpT = i.jump ? .12 : winding ? e.jumpT || 0 : Math.max(0, (e.jumpT || 0) - dt);
+    if (e.jumpT > 0 && e.ground && !stop && e.crouch && !winding) {
+      e.vy = SUPER; e.ground = false; e.jumpT = e.flatT = 0; e.leap = true; if (!P.hitBox(e.x, e.y, e.z, 1.8)) e.crouch = false; leapFx(e);
+    } else if (e.jumpT > 0 && e.ground && !stop && !winding) { e.vy = 6.9; e.ground = false; e.jumpT = 0; Sfx.play('jump', e === me ? null : e, .5); }
+    if (e.leap && !e.ground) { // full steering in the air during a super jump, building up to top speed: enough to cross a roof
+      if (l > .05) { const n = Math.hypot(wx, wz), dx = wx / n * HOP_MAX - e.vx, dz = wz / n * HOP_MAX - e.vz, q = Math.hypot(dx, dz), k = q > 0 ? Math.min(1, 16 * dt / q) : 0; e.vx += dx * k; e.vz += dz * k; }
+    } else if (e.ground || e.bot) {
       const a = (e.bot ? (e.ground ? 27 : 8) : l > .05 ? (back ? 150 : 95) : 70) * dt; if (!(!e.ground && l < .05) && al > 0) { const k = Math.min(1, a / al); e.vx += ax * k; e.vz += az * k; }
     } else if (l > .05) { // in the air, speed is only gained by steering across your direction of travel
       const n = Math.hypot(wx, wz), ux = wx / n, uz = wz / n, sp = Math.hypot(e.vx, e.vz), cur = e.vx * ux + e.vz * uz, slow = sp < top * .75, add = Math.min(top, slow ? top * .75 : HOP_STEP) - cur;
@@ -280,7 +287,7 @@ function step(e, i, dt) {
       const v = Math.hypot(e.vx, e.vz), cap = Math.max(HOP_MAX, sp); if (v > cap) { e.vx *= cap / v; e.vz *= cap / v; }
     }
   }
-  const land = P.move(e, dt); if (e.dashT <= 0) apart(e, dt); if (land > 4) { if (!(e.jumpT > 0 || i.jump)) { e.vx *= .8; e.vz *= .8; } Sfx.play('land', e === me ? null : e, .7); }
+  const land = P.move(e, dt); if (e.ground) e.leap = false; if (e.dashT <= 0) apart(e, dt); if (land > 4) { if (!(e.jumpT > 0 || i.jump)) { e.vx *= .8; e.vz *= .8; } Sfx.play('land', e === me ? null : e, .7); }
   if (e.y < -12) { damage(e, 999, e.id, 'body', 'knife'); return; }
   // weapon
   const hold = Math.min(.24, (w.gap || 0) * 1.07); // recoil only settles once you stop firing
@@ -324,7 +331,7 @@ function dec(e, a, t = now(), peer = '') {
   e.life = n[11]; if (!al && e.alive) { e.alive = false; e.deadAt = T; }
   const pv = e.snaps[e.snaps.length - 1]; if (pv && t <= pv.t) t = pv.t + .001; e.from = peer;
   e.snaps.push({ t, x: clamp(n[0], -99, 99), y: clamp(n[1], -20, 40), z: clamp(n[2], -99, 99), yaw: n[3], pitch: clamp(n[4], -1.5, 1.5) }); if (e.snaps.length > 24) e.snaps.shift();
-  e.crouch = !!(n[5] & 1); e.ground = !!(n[5] & 2); e.reloading = !!(n[5] & 4);
+  const flat = e.crouch && e.ground; e.crouch = !!(n[5] & 1); e.ground = !!(n[5] & 2); if (flat && !e.crouch && !e.ground && al) leapFx(e); e.reloading = !!(n[5] & 4);
   if (n[5] & 8 && !e.wasDash) { fx.dash({ x: e.x, y: e.y + .9, z: e.z }, { x: 0, y: 0, z: 0 }); Sfx.play('dash', e); } e.wasDash = !!(n[5] & 8); e.dashT = e.wasDash ? .1 : 0;
   e.weapon = WN[n[6]] || 'ak'; e.hp = clamp(n[7], 0, HP); e.shield = clamp(n[8], 0, SH); e.kills = n[9] | 0; e.deaths = n[10] | 0; e.team = n[12] ? 1 : 0; e.safeT = n[5] & 32 ? 1 : 0;
 }
@@ -484,7 +491,7 @@ function hud(dt) {
   $('dash').className = 'n' + me.dashN; $('dashf').style.transform = `scaleY(${me.dashN === DASHES ? 1 : (1 - me.dashCd / DASH_CD).toFixed(2)})`; txt('dasht', me.dashN ? dashKey : Math.ceil(me.dashCd));
   $('nade').className = me.nadeCd > 0 && !me.spare ? '' : 'on'; { const c = me.spare + (me.nadeCd <= 0 ? 1 : 0); txt('naden', c > 1 ? 'x' + c : ''); } $('nadef').style.transform = `scaleY(${(1 - me.nadeCd / W.nade.cd).toFixed(2)})`; { const c = !!me.cook && me.alive; if ($('charge').hidden === c) $('charge').hidden = !c; if (c) $('chargef').style.transform = `scaleX(${me.power.toFixed(2)})`; } txt('nadet', me.nadeCd > 0 && !me.spare ? Math.ceil(me.nadeCd) : nadeKey);
   const t = Math.max(0, match.left | 0); txt('clock', match.ph === 'end' ? '0:00' : (t / 60 | 0) + ':' + String(t % 60).padStart(2, '0'));
-  if (match.mode === 'ffa') { const l = [...ents.values()].filter(e => e !== me).sort((a, b) => b.kills - a.kills)[0]; txt('sa', me.kills); txt('sb', l ? l.kills : 0); txt('la', 'You'); txt('lb', l ? l.name : ''); $('sa').style.background = css(me); $('sb').style.background = l ? css(l) : '#555'; txt('sub', 'First to 20'); }
+  if (match.mode === 'ffa') { const l = [...ents.values()].filter(e => e !== me).sort((a, b) => b.kills - a.kills)[0]; txt('sa', me.kills); txt('sb', l ? l.kills : 0); txt('la', 'You'); txt('lb', l ? l.name : ''); $('sa').style.background = css(me); $('sb').style.background = l ? css(l) : '#555'; txt('sub', 'Most kills'); }
   else { const m = me.team, s = match.sc; txt('sa', s[m] | 0); txt('sb', s[1 - m] | 0); txt('la', 'Your team'); txt('lb', 'Enemies'); $('sa').style.background = BLUE; $('sb').style.background = RED; txt('sub', match.own === 2 ? 'Contested' : match.own < 0 ? 'Ring is open' : (match.own === m ? 'Your team holds it' : 'Enemies hold it')); }
   if (ents.size < 2 && match.ph === 'play') { txt('sub', 'Waiting for players'); txt('lb', ''); }
   // crosshair: gap follows the real spread
@@ -572,7 +579,7 @@ let wait = null, dashKey = 'E', nadeKey = 'G';
 function drawBinds() {
   $('binds').replaceChildren(...Object.keys(ACTS).map(a => { const d = document.createElement('div'), l = document.createElement('span'), b = document.createElement('button'); l.textContent = ACTS[a][0]; b.type = 'button'; b.id = 'bind-' + a; b.textContent = wait === a ? 'Press a key' : keyName(set.binds[a]); b.className = wait === a ? 'wait' : ''; b.setAttribute('aria-label', ACTS[a][0] + ': ' + keyName(set.binds[a])); b.onclick = () => { if (performance.now() - boundAt < 250) return; wait = a; drawBinds(); }; d.append(l, b); return d; }));
   const n = a => keyName(set.binds[a]); dashKey = n('dash').slice(0, 5); nadeKey = n('nade').slice(0, 5); $('dasht').style.fontSize = dashKey.length > 2 ? '16px' : ''; labels();
-  $('keys').replaceChildren(...[[['fwd', 'left', 'back', 'right'].map(n).join(' '), 'Move'], [n('fire') + ', ' + n('ads'), 'Shoot, aim'], [n('dash'), 'Dash'], [n('nade'), 'Grenade, hold to throw far'], [n('store'), 'Store: pick your gun'], [WN.map(n).join(' ') + ', ' + n('last'), 'Weapons'], [n('jump') + ', ' + n('crouch'), 'Jump, crouch'], [n('walk'), 'Walk quietly'], [n('reload'), 'Reload'], [n('scores'), 'Scores']].flatMap(([k, v]) => { const t = document.createElement('dt'), d = document.createElement('dd'); t.textContent = k; d.textContent = v; return [t, d]; }));
+  $('keys').replaceChildren(...[[['fwd', 'left', 'back', 'right'].map(n).join(' '), 'Move'], [n('fire') + ', ' + n('ads'), 'Shoot, aim'], [n('dash'), 'Dash'], [n('nade'), 'Grenade, hold to throw far'], [n('store'), 'Store: pick your gun'], [WN.map(n).join(' ') + ', ' + n('last'), 'Weapons'], [n('jump') + ', ' + n('crouch'), 'Jump, go flat'], [n('crouch') + ' then ' + n('jump'), 'Super jump over buildings'], [n('walk'), 'Walk quietly'], [n('reload'), 'Reload'], [n('scores'), 'Scores']].flatMap(([k, v]) => { const t = document.createElement('dt'), d = document.createElement('dd'); t.textContent = k; d.textContent = v; return [t, d]; }));
 }
 let boundAt = -999; function assign(c) { const a = wait, old = set.binds[a]; for (const o of actsOf(c)) if (o !== a) set.binds[o] = old; set.binds[a] = c; wait = null; boundAt = performance.now(); save(); drawBinds(); const b = $('bind-' + a); b && b.focus({ preventScroll: true }); }
 addEventListener('keydown', e => { if (!wait) { if (e.code === 'Escape' && !$('settings').hidden) openS(false); return; } e.preventDefault(); e.stopImmediatePropagation(); if (e.code === 'Escape') { wait = null; drawBinds(); } else assign(e.code); }, true);

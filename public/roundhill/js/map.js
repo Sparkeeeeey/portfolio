@@ -7,8 +7,8 @@ const box = (x0, z0, x1, z1, y0, y1, mat, o) => { const b = Object.assign({ x0, 
 box(-23, -19, 23, 19, -1, 0, 'ground');
 
 // Boundary wall
-box(-23, -19, 23, -18, 0, 3.5, 'stone'); box(-23, 18, 23, 19, 0, 3.5, 'stone');
-box(-23, -18, -22, 18, 0, 3.5, 'stone'); box(22, -18, 23, 18, 0, 3.5, 'stone');
+box(-23, -19, 23, -18, 0, 3.5, 'stone', { tall: 1 }); box(-23, 18, 23, 19, 0, 3.5, 'stone', { tall: 1 });
+box(-23, -18, -22, 18, 0, 3.5, 'stone', { tall: 1 }); box(22, -18, 23, 18, 0, 3.5, 'stone', { tall: 1 });
 
 // Four raised beds and slabs that split the lanes
 box(-17, -11, -8.4, -6, 0, 3.4, 'stone', { bed: 1 });
@@ -69,7 +69,7 @@ box(-16.2, -4.9, -15.4, -2.1, 0, 2.7, 'concrete'); box(15.4, 2.2, 16.2, 5, 0, 2.
 rock(-15.2, .6, 1.3, 1, 1.1); hedge(14.4, -2, 15.3, .4, 1.1);
 
 // Trees people can walk under: solid trunk, crown well above reach
-const tree = (x, z, s, y = 0) => { trees.push([x, y, z, s]); const r = .2 * s; if (y < 3) box(x - r, z - r, x + r, z + r, y, y + 4.6 * s, 'trunk'); };
+const tree = (x, z, s, y = 0) => { trees.push([x, y, z, s]); const r = .2 * s; if (y < 3) box(x - r, z - r, x + r, z + r, y, y + 4.6 * s, 'trunk', { tall: 1 }); };
 tree(-16.2, 5.3, 1.05); tree(10.9, 5.2, 1.1); tree(16.2, -5, 1); tree(-10.8, -4.9, 1.05); tree(-15.4, -17.2, 1.1); tree(-15.6, 17, 1.1); tree(20.9, 14.6, 1.05); tree(9.3, -16.8, 1);
 tree(1.3, 9.05, .95, 2.1);
 tree(-14.6, -8.3, .85, 3.3); tree(-10.6, -8.9, .75, 3.3); tree(11, 9.2, .85, 3.3); tree(14.9, 8.7, .75, 3.3);

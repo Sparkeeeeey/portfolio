@@ -3,7 +3,9 @@
 window.G = window.G || {};
 {
 const R = 0.34, STEP = 0.5, LEDGE = 0.45, GRAV = 18;
-const H = c => c ? 1.3 : 1.8, EYE = c => c ? 0.94 : 1.32;
+const H = c => c ? 0.4 : 1.8, EYE = c => c ? 0.36 : 1.32;
+// Body shapes, drawn and hit the same: body radius, its lower and upper ends, how rounded they are; head height, radius, half-thickness. Crouching = flat as a pancake.
+const STAND = { r: 0.36, lo: 0.36, hi: 0.82, ry: 0.28, hy: 1.27, hr: 0.18, hh: 0.18, mid: 0.7 }, FLAT = { r: 0.62, lo: 0.08, hi: 0.22, ry: 0.08, hy: 0.3, hr: 0.28, hh: 0.09, mid: 0.15 }, SHAPE = c => c ? FLAT : STAND;
 const boxes = () => G.MAP.boxes;
 // Height of a box's top where a body of half-width r stands. b.ramp names the high end: 'x+', 'x-', 'z+', 'z-'.
 const topOf = (b, x, z, r = R) => {
@@ -12,7 +14,7 @@ const topOf = (b, x, z, r = R) => {
   return b.y0 + (b.y1 - b.y0) * (f < 0 ? 0 : f > 1 ? 1 : f);
 };
 const hitBox = (x, y, z, h) => {
-  for (const b of boxes()) if (!b.ghost && x + R > b.x0 && x - R < b.x1 && z + R > b.z0 && z - R < b.z1 && y + h > b.y0 + 1e-4 && (b.y1 > 3 || y < topOf(b, x, z) - 1e-4)) return b; // walls block at any height, so crates never lead over them
+  for (const b of boxes()) if (!b.ghost && x + R > b.x0 && x - R < b.x1 && z + R > b.z0 && z - R < b.z1 && y + h > b.y0 + 1e-4 && (b.tall || y < topOf(b, x, z) - 1e-4)) return b; // tall = the edge of the map and tree trunks, solid at any height. Everything else can be jumped over
   return null;
 };
 // Highest surface under a body, at or below y
@@ -67,18 +69,17 @@ const cyl = (o, d, e, r, y0, y1) => {
   if (a < 1e-9) return null; const q = b * b - a * c; if (q < 0) return null;
   const t = (-b - Math.sqrt(q)) / a, y = o.y + d.y * t - e.y; return t > 0 && y >= y0 && y <= y1 ? t : null;
 };
-const sph = (o, d, x, y, z, r) => { const ox = o.x - x, oy = o.y - y, oz = o.z - z, b = ox * d.x + oy * d.y + oz * d.z, q = b * b - (ox * ox + oy * oy + oz * oz - r * r); if (q < 0) return null; const t = -b - Math.sqrt(q); return t > 0 ? t : null; };
 // Rounded end of the body: a ball squashed to height ry
 const dome = (o, d, x, y, z, r, ry) => { const k = r / ry, ox = o.x - x, oy = (o.y - y) * k, oz = o.z - z, dy = d.y * k, a = d.x * d.x + dy * dy + d.z * d.z, b = ox * d.x + oy * dy + oz * d.z, q = b * b - a * (ox * ox + oy * oy + oz * oz - r * r); if (q < 0) return null; const t = (-b - Math.sqrt(q)) / a; return t > 0 ? t : null; };
 // Ray against one character: {t, part:'head'|'body'} or null. Straight middle, round ends, small ball head: the same shapes that are drawn.
 function rayBody(o, d, e) {
-  const c = e.crouch ? 0.72 : 1, hits = [[sph(o, d, e.x, e.y + 1.27 * c, e.z, 0.18), 'head'], [cyl(o, d, e, 0.36, 0.36 * c, 0.82 * c), 'body'], [dome(o, d, e.x, e.y + 0.82 * c, e.z, 0.36, 0.28 * c), 'body'], [dome(o, d, e.x, e.y + 0.36 * c, e.z, 0.36, 0.28 * c), 'body']];
+  const s = SHAPE(e.crouch), hits = [[dome(o, d, e.x, e.y + s.hy, e.z, s.hr, s.hh), 'head'], [cyl(o, d, e, s.r, s.lo, s.hi), 'body'], [dome(o, d, e.x, e.y + s.hi, e.z, s.r, s.ry), 'body'], [dome(o, d, e.x, e.y + s.lo, e.z, s.r, s.ry), 'body']];
   let r = null; for (const [t, part] of hits) if (t != null && (!r || t < r.t)) r = { t, part }; return r;
 }
 const deg = Math.PI / 180;
 G.dirOf = (yaw, pitch) => ({ x: -Math.sin(yaw) * Math.cos(pitch), y: Math.sin(pitch), z: -Math.cos(yaw) * Math.cos(pitch) });
 G.falloff = (w, d) => { const r = w.range; if (!Array.isArray(r)) return 1; if (d <= r[0][0]) return r[0][1]; for (let i = 1; i < r.length; i++) if (d <= r[i][0]) return r[i - 1][1] + (r[i][1] - r[i - 1][1]) * (d - r[i - 1][0]) / (r[i][0] - r[i - 1][0]); return r[r.length - 1][1]; };
-G.P = { topOf, R, STEP, GRAV, H, EYE, hitBox, floorAt, move, ray, los, rayBody };
+G.P = { topOf, R, STEP, GRAV, H, EYE, SHAPE, hitBox, floorAt, move, ray, los, rayBody };
 G.W = {
   ak: { name: 'AK', auto: true, gap: 0.2, mag: 15, reserve: 60, reload: 2.4, equip: 0.9, run: 4.6, head: 56, body: 22, legs: 15, range: [[10, 1.4], [18, 1], [32, 0.92]], spread: 0.22 * deg, bloom: 0.17 * deg, maxBloom: 1.5 * deg, moveSpread: 5 * deg, kick: 0.62 * deg, adsZoom: 1.3, reset: 0.38 },
   pistol: { name: 'Sidearm', auto: false, gap: 0.26, mag: 15, reserve: 45, reload: 1.7, equip: 0.6, run: 4.95, head: 38, body: 17, legs: 13, spread: 0.32 * deg, bloom: 0.5 * deg, maxBloom: 2.2 * deg, moveSpread: 2 * deg, kick: 0.8 * deg, adsZoom: 1.2, reset: 0.45 },
