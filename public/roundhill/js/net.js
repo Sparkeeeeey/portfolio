@@ -21,7 +21,7 @@ G.Net = {
     await G.Net.leave(); G.Net.why = '';
     await Promise.race([ready, wait(15000)]);
     if (!lobby) { G.Net.why = 'blocked'; return false; }
-    for (let i = 0; i < 100 && !live() && !G.Net.err; i++) await wait(250);
+    for (let i = 0; i < 130 && !live() && !G.Net.err; i++) await wait(250);
     if (!live()) { G.Net.why = G.Net.err ? 'blocked' : 'failed'; return false; }
     await wait(1000);                                   // let everyone already playing answer
     if (people().filter(inGame).length >= cap) { G.Net.why = 'full'; return false; }
