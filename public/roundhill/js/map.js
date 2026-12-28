@@ -4,17 +4,12 @@ window.G = window.G || {};
 /* ------------------------------------------------------------------ layout */
 const B = [], trees = [];
 const box = (x0, z0, x1, z1, y0, y1, mat, o) => { const b = Object.assign({ x0, y0, z0, x1, y1, z1, mat }, o); B.push(b); return b; };
-const EX = 38, EZ = 30; // the playing area reaches this far from the middle
+const EX = 34, EZ = 27; // the playing area reaches this far from the middle
 box(-EX - 1, -EZ - 1, EX + 1, EZ + 1, -1, 0, 'ground');
 
 // Boundary wall
 box(-EX - 1, -EZ - 1, EX + 1, -EZ, 0, 4, 'stone', { tall: 1 }); box(-EX - 1, EZ, EX + 1, EZ + 1, 0, 4, 'stone', { tall: 1 });
 box(-EX - 1, -EZ, -EX, EZ, 0, 4, 'stone', { tall: 1 }); box(EX, -EZ, EX + 1, EZ, 0, 4, 'stone', { tall: 1 });
-// Garden wall around the old middle, three gates on each side. [from, to] are the solid pieces
-for (const s of [1, -1]) {
-  for (const [a, b] of [[-23, -19.8], [-15.6, -2], [2.4, 14], [18, 23]]) box(Math.min(s * a, s * b), s > 0 ? -19 : 18, Math.max(s * a, s * b), s > 0 ? -18 : 19, 0, 3.5, 'stone');
-  for (const [a, b] of [[-18, -14.6], [-10.8, -5], [0, 14], [17.4, 18]]) box(s > 0 ? -23 : 22, Math.min(s * a, s * b), s > 0 ? -22 : 23, Math.max(s * a, s * b), 0, 3.5, 'stone');
-}
 
 // Four raised beds and slabs that split the lanes
 box(-17, -11, -8.4, -6, 0, 3.4, 'stone', { bed: 1 });
@@ -22,16 +17,13 @@ box(6.6, -11, 17, -6, 0, 3.8, 'concrete');
 box(-17, 6.5, -7.5, 11.5, 0, 3.8, 'concrete');
 box(8.4, 6.5, 17, 11.5, 0, 3.4, 'stone', { bed: 1 });
 // Things that bend each lane
-box(-13, -18, -10.2, -13.9, 0, 3.4, 'rock'); box(10.5, -14.3, 13, -11, 0, 3.4, 'concrete');
-box(-12.6, 11.5, -10, 14.9, 0, 3.4, 'concrete'); box(9.2, 14.4, 11.8, 18, 0, 3.4, 'rock');
+box(-13, -18, -10.2, -13.9, 0, 3.4, 'rock');
+box(9.2, 14.4, 11.8, 18, 0, 3.4, 'rock');
 box(-22, 2.4, -19.5, 5, 0, 3.2, 'rock'); box(19.5, -5, 22, -2.4, 0, 3.2, 'rock');
 const hedge = (x0, z0, x1, z1, h) => box(x0, z0, x1, z1, 0, h, 'hedge', h < 2 ? { pen: true } : 0);
-hedge(-22, -11, -19.9, -10, 2.6); hedge(-22, 12.6, -19.9, 13.6, 2.6);
-hedge(19.9, -13.8, 22, -12.8, 2.6); hedge(19.9, 10, 22, 11, 2.6); hedge(16.3, 16.6, 17.2, 18, 2.6);
 
-// Walls either side of the middle, one opening in each
-box(-13.2, -6, -12.4, -4.2, 0, 3.4, 'concrete'); box(-13.2, -1.4, -12.4, 6.5, 0, 3.4, 'concrete');
-box(12.4, -6, 13.2, 1.4, 0, 3.4, 'concrete'); box(12.4, 4.2, 13.2, 6.5, 0, 3.4, 'concrete');
+// One wall either side of the middle, open the rest of the way
+box(-13.2, 1.2, -12.4, 6.5, 0, 3.4, 'concrete'); box(12.4, -6, 13.2, -1.2, 0, 3.4, 'concrete');
 
 // Pavilion: flat roof on slabs, open front and back
 for (const [z0, z1, list] of [[-11.4, -11.05, [[-6, -4.8, 3.2], [-2.8, .4, 3.2], [.4, 2.6, 1], [2.6, 4, 3.2]]], [-5.95, -5.6, [[-6, -4.6, 3.2], [-4.6, -2.2, 1], [-2.2, 1, 3.2], [3, 4, 3.2]]]])
@@ -49,6 +41,7 @@ ramp(8.4, 11.5, 10.9, 14.4, 1.2, 'x+'); rise(10.9, 11.5, 13.6, 14.4, 1.2); ramp(
 // Side lanes roll over a low ridge
 ramp(-22, 5, -17, 7, .95, 'z+', 'turf'); rise(-22, 7, -17, 9.8, .95, 'turf'); ramp(-22, 9.8, -17, 12, .95, 'z-', 'turf');
 ramp(17, -12, 22, -9.8, .95, 'z+', 'turf'); rise(17, -9.8, 22, -7, .95, 'turf'); ramp(17, -7, 22, -5, .95, 'z-', 'turf');
+ramp(-23.9, 7, -22, 9.8, .95, 'x+', 'turf'); ramp(22, -9.8, 23.9, -7, .95, 'x-', 'turf'); // and slope off to the outside
 // Two banks look over the middle, two ramps each
 rise(-12.4, 3.4, -9.6, 6.5, 1.1, 'turf'); ramp(-9.6, 3.9, -7.4, 6.5, 1.1, 'x-'); ramp(-12.4, 1.1, -10, 3.4, 1.1, 'z+');
 rise(9.6, -6, 12.4, -2.9, 1.1, 'turf'); ramp(7.4, -6, 9.6, -3.9, 1.1, 'x+'); ramp(10, -2.9, 12.4, -.6, 1.1, 'z-');
@@ -61,17 +54,13 @@ box(.4, 8.6, 2.2, 9.5, 1.2, 2.2, 'stone', { bed: 1 });
 // Cover
 const crate = (x, z, s, y = 0) => box(x - s / 2, z - s / 2, x + s / 2, z + s / 2, y, y + s, 'crate', { pen: true });
 const rock = (x, z, w, d, h) => box(x - w / 2, z - d / 2, x + w / 2, z + d / 2, 0, h, 'rock');
-const slab = (x, z) => box(x - .4, z - 1.1, x + .4, z + 1.1, 0, 2.7, 'concrete');
 rock(0, -2.3, 2.5, 2.3, 2.1);
 crate(-7.6, 1.6, 1.4); crate(-6.4, 1.95, 1); crate(-7.55, 1.55, .85, 1.4);
 hedge(5.2, 2.7, 7.6, 3.6, 1.1); box(5.4, -2.4, 8, -1.8, 0, 1.05, 'stone');
-box(-3.6, -17.2, -3, -13.6, 0, 2.7, 'concrete');
 crate(5.4, -14.9, 1.5); crate(5.3, -16.175, 1.05); crate(5.45, -14.88, 1.25, 1.5);
 rock(16.3, -13.4, 1.5, 1.1, 1.1); crate(-18.4, -14, 1.4);
-box(-3.4, 14.2, -2.8, 17, 0, 2.7, 'concrete'); slab(1, 14.6);
 box(4.4, 15.5, 6.8, 16.1, 0, 1, 'stone'); rock(-7.2, 16.6, 1.5, 1.1, 1.05); crate(18.4, 15.6, 1.4);
 crate(-18.1, -8, 1.5); crate(-18, -6.725, 1.05); crate(18.1, 7, 1.5); crate(18, 8.275, 1.05);
-box(-16.2, -4.9, -15.4, -2.1, 0, 2.7, 'concrete'); box(15.4, 2.2, 16.2, 5, 0, 2.7, 'concrete');
 rock(-15.2, .6, 1.3, 1, 1.1); hedge(14.4, -2, 15.3, .4, 1.1);
 
 // Upper level. Decks 3.4 to 4.3 m up make ceilings over the lanes below and join the roofs, every step between them is walkable
@@ -87,7 +76,7 @@ bridge(-7.5, 8.1, -5, 9.9, 3.8, 4.25, 'x+'); bridge(6, 8.1, 8.4, 9.9, 3.4, 4.25,
 // pavilion roof to the buildings either side
 bridge(-8.4, -9.4, -6.5, -7.6, 3.4, 3.55, 'x+'); bridge(4.5, -9.4, 6.6, -7.6, 3.55, 3.8, 'x+');
 // covered passages in the west and east gaps, level with the roofs beside them
-slabAt(-17, -6, -13.24, -1.4, 3.16, 3.4); post(-16.8, -1.6, 0, 3.16); slabAt(13.24, 1.4, 17, 6.5, 3.16, 3.4); post(16.8, 1.6, 0, 3.16);
+slabAt(-17, -6, -13.24, -1.4, 3.16, 3.4); post(-16.8, -1.6, 0, 3.16); post(-16.8, -5.8, 0, 3.16); post(-13.44, -1.6, 0, 3.16); slabAt(13.24, 1.4, 17, 6.5, 3.16, 3.4); post(16.8, 1.6, 0, 3.16); post(16.8, 5.8, 0, 3.16); post(13.44, 1.6, 0, 3.16);
 // House dressing: drawn only, never solid. Colours are plain hex, tinted over the light plaster texture
 const TRIM = '#f1ece0', BEAM = '#5a4030', GLASS = '#33505f', deco = [];
 const dress = (mat, x0, y0, z0, x1, y1, z1, hex) => deco.push([mat, Math.min(x0, x1), y0, Math.min(z0, z1), Math.max(x0, x1), y1, Math.max(z0, z1), hex]);
@@ -132,21 +121,23 @@ cover(-6.5, -11.9, 4.5, -5.1, 3.55, 6.75, 1.7, [-6.2, -2.4, 4.2]); cover(-5, 7, 
 // two steps up to the roofs for anyone without a super jump ready
 box(-13.5, -12.3, -12.2, -11, 1.2, 2.4, 'crate', { pen: true }); box(11.9, 11.5, 13.2, 12.8, 1.2, 2.4, 'crate', { pen: true });
 
+// The ring is written for a wider map and pulled in towards the middle: 4 m from the sides, 3 m from the ends
+const IX = x => x < -22.9 ? x + 4 : x > 22.9 ? x - 4 : x, IZ = z => z < -18.9 ? z + 3 : z > 18.9 ? z - 3 : z;
 /* ---- the outer ring. Everything is built twice, turned half way round, so both ends of the map are fair ---- */
 for (const s of [1, -1]) {
   const flip = d => s > 0 ? d : d[0] + (d[1] === '+' ? '-' : '+');
-  const put = (x0, z0, x1, z1, y0, y1, mat, o) => box(Math.min(s * x0, s * x1), Math.min(s * z0, s * z1), Math.max(s * x0, s * x1), Math.max(s * z0, s * z1), y0, y1, mat, o);
-  const deck = (x0, z0, x1, z1, y0, y1) => put(x0, z0, x1, z1, y0, y1, 'wood', { plain: 1 }), leg = (x, z, y0, y1, r = .16) => deck(x - r, z - r, x + r, z + r, y0, y1);
-  const roof = (x0, z0, x1, z1, y, h) => gable(Math.min(s * x0, s * x1), Math.min(s * z0, s * z1), Math.max(s * x0, s * x1), Math.max(s * z0, s * z1), y, h, s > 0 ? '#efe6cf' : '#cfd6bd', s > 0 ? '#d08a68' : 0);
+  const put = (x0, z0, x1, z1, ...r) => near(IX(x0), IZ(z0), IX(x1), IZ(z1), ...r), near = (x0, z0, x1, z1, y0, y1, mat, o) => box(Math.min(s * x0, s * x1), Math.min(s * z0, s * z1), Math.max(s * x0, s * x1), Math.max(s * z0, s * z1), y0, y1, mat, o);
+  const deck = (x0, z0, x1, z1, y0, y1) => put(x0, z0, x1, z1, y0, y1, 'wood', { plain: 1 }), leg = (x, z, y0, y1, r = .16) => near(IX(x) - r, IZ(z) - r, IX(x) + r, IZ(z) + r, y0, y1, 'wood', { plain: 1 }), span = (x0, z0, x1, z1) => [Math.min(s * IX(x0), s * IX(x1)), Math.min(s * IZ(z0), s * IZ(z1)), Math.max(s * IX(x0), s * IX(x1)), Math.max(s * IZ(z0), s * IZ(z1))];
+  const roof = (x0, z0, x1, z1, y, h) => gable(...span(x0, z0, x1, z1), y, h, s > 0 ? '#efe6cf' : '#cfd6bd', s > 0 ? '#d08a68' : 0);
   // trim on the outer walls: ax and c as in walls(), out says which side is outside
-  const rim = (ax, c, out, list) => { for (const [f, g, sill] of list) for (const [face, n] of [[c + (out > 0 ? .3 : 0), out], [c + (out > 0 ? 0 : .3), -out]]) { frame(ax, s * face, s * n, s * (f + g) / 2, g - f, sill, sill ? 2.3 : 2.35, !!sill); } };
-  const cube = (x, z, c, y = 0) => crate(s * x, s * z, c, y), stone = (x, z, w, d, h) => rock(s * x, s * z, w, d, h), bush = (x0, z0, x1, z1, h) => put(x0, z0, x1, z1, 0, h, 'hedge', h < 2 ? { pen: true } : 0);
+  const rim = (ax, c, out, list) => { for (const [f, g, sill] of list) for (const [face, n] of [[c + (out > 0 ? .3 : 0), out], [c + (out > 0 ? 0 : .3), -out]]) { frame(ax, s * (ax === 'x' ? IZ(face) : IX(face)), s * n, s * (ax === 'x' ? IX((f + g) / 2) : IZ((f + g) / 2)), g - f, sill, sill ? 2.3 : 2.35, !!sill); } };
+  const cube = (x, z, c, y = 0) => crate(s * IX(x), s * IZ(z), c, y), stone = (x, z, w, d, h) => rock(s * IX(x), s * IZ(z), w, d, h), bush = (x0, z0, x1, z1, h) => put(x0, z0, x1, z1, 0, h, 'hedge', h < 2 ? { pen: true } : 0);
   const lane = (x0, z0, x1, z1, lo, hi, d) => { deck(x0, z0, x1, z1, lo - .22, lo); put(x0, z0, x1, z1, lo, hi, 'wood', { ramp: flip(d), top: 'wood', side: 'wood' }); };
   const slope = (x0, z0, x1, z1, h, d, top) => put(x0, z0, x1, z1, 0, h, 'stone', { ramp: flip(d), top }), wall = s > 0 ? 'concrete' : 'stone';
   // a wall with openings: gaps = [from, to, sill], sill 0 is a door, anything else a window
   const walls = (along, c, a, b, h, gaps, out) => { const t = .3, go = (p, q, lo, hi) => q - p > .01 && (along === 'x' ? put(p, c, q, c + t, lo, hi, wall, { plain: 1 }) : put(c, p, c + t, q, lo, hi, wall, { plain: 1 })); let p = a; for (const [f, g, sill] of gaps) { go(p, f, 0, h); if (sill) go(f, g, 0, sill); go(f, g, sill ? 2.3 : 2.35, h); p = g; } go(p, b, 0, h); rim(along, c, out, gaps); };
 
-  const trim = (x0, z0, x1, z1, h) => { const a = [Math.min(s * x0, s * x1), Math.min(s * z0, s * z1), Math.max(s * x0, s * x1), Math.max(s * z0, s * z1)]; corners(...a, 0, h); };
+  const trim = (x0, z0, x1, z1, h) => { corners(...span(x0, z0, x1, z1), 0, h); };
   // Barn (west) and Manor (east): a hall you can fight through, a floor above it, a pitched roof
   { const x0 = -35, x1 = -27, z0 = -7, z1 = 3, F = 3.55, T = 6.1;
     for (const c of [x0, x1 - .3]) walls('z', c, z0, z1, 3.3, [[-5.9, -4.3, 1.05], [-3.1, -.9, 0], [.3, 1.9, 1.05]], c === x0 ? -1 : 1);
@@ -154,7 +145,7 @@ for (const s of [1, -1]) {
     trim(x0, z0, x1, z1, 3.3);
     deck(x0 - .2, z0 - .2, x1 + .2, z1 + .2, 3.3, F); leg(-31, -4.6, 0, 3.3, .2); leg(-31, .6, 0, 3.3, .2);
     cube(-33.6, 1.7, 1.4); cube(-28.6, -5.6, 1.4); cube(-28.7, -5.5, .9, 1.4); put(-34.4, -6.4, -32.6, -5.6, 0, 1, 'timber', { pen: true });
-    storey(Math.min(s * x0, s * x1), Math.min(s * z0, s * z1), Math.max(s * x0, s * x1), Math.max(s * z0, s * z1), F, T - .2, s > 0 ? '#efe6cf' : '#cfd6bd', 'nswe'); leg(-31, -2, F, T - .2, .15); chimney(s * -33.6, s * 1.2, T, T + 2.3);
+    storey(...span(x0, z0, x1, z1), F, T - .2, s > 0 ? '#efe6cf' : '#cfd6bd', 'nswe'); leg(-31, -2, F, T - .2, .15); chimney(s * IX(-33.6), s * 1.2, T, T + 2.3);
     deck(x0 - .4, z0 - .4, x1 + .4, z1 + .4, T - .2, T); roof(x0 - .4, z0 - .4, x1 + .4, z1 + .4, T, 1.6);
     lane(-36.7, -.9, -35.2, 6.4, 0, F, 'z-'); deck(-36.7, -3.1, -35.2, -.9, F - .25, F); leg(-36.5, -2.9, 0, F - .25); // ramp up the outside
     lane(-26.8, -3.4, -17, -1.6, 3.4, F, 'x-'); for (const x of [-25.4, -20.2]) for (const z of [-3.25, -1.75]) leg(x, z, 0, 3.2, .14); } // walkway over the gate to the middle
@@ -167,26 +158,26 @@ for (const s of [1, -1]) {
   // Quarry terrace along the long side: up 1.2 m, a ramp at each end and one in front
   put(-9, -28.6, 5, -24.4, 0, 1.2, 'stone', { rise: 1, top: s > 0 ? undefined : 'turf' }); slope(-12, -28.2, -9, -25, 1.2, 'x+', 'turf'); slope(5, -28.2, 8, -25, 1.2, 'x-', 'turf'); slope(-3.4, -24.4, -.6, -21.6, 1.2, 'z-', 'turf');
   put(-8, -24.7, -4.4, -24.4, 1.2, 2.1, wall, { plain: 1 }); put(.6, -24.7, 4, -24.4, 1.2, 2.1, wall, { plain: 1 }); cube(-6.4, -27.4, 1.3, 1.2); cube(2.6, -26.2, 1.2, 1.2); put(-2.6, -28, -1.6, -26.2, 1.2, 3.6, 'rock');
-  stone(-14.8, -23.6, 2.6, 2.2, 2.3); stone(-17.6, -27.4, 1.9, 1.7, 1.2); stone(10.6, -22.6, 2.2, 2, 2.1); cube(13.6, -27.2, 1.5); cube(13.5, -25.9, 1.05); cube(13.7, -27.25, 1.1, 1.5); put(-22.6, -28, -22, -24, 0, 2.7, wall); put(17, -24.4, 20.4, -23.8, 0, 1.05, 'stone');
+  stone(-14.8, -23.6, 2.6, 2.2, 2.3); stone(10.6, -22.6, 2.2, 2, 2.1); cube(13.6, -27.2, 1.5); cube(13.5, -25.9, 1.05); put(17, -24.4, 20.4, -23.8, 0, 1.05, 'stone');
 
   // Cottage in the next corner: two rooms, low roof you can stand on
-  { const x0 = 26, x1 = 34, z0 = -27, z1 = -21.4; walls('z', x0, z0, z1, 3.1, [[-25.2, -23.2, 0]], -1); walls('z', x1 - .3, z0, z1, 3.1, [[-25, -23.4, 1.05]], 1); trim(x0, z0, x1, z1, 3.1); chimney(s * 32.6, s * -25.6, 3.4, 5.5);
+  { const x0 = 26, x1 = 34, z0 = -27, z1 = -21.4; walls('z', x0, z0, z1, 3.1, [[-25.2, -23.2, 0]], -1); walls('z', x1 - .3, z0, z1, 3.1, [[-25, -23.4, 1.05]], 1); trim(x0, z0, x1, z1, 3.1); chimney(s * IX(32.6), s * IZ(-25.6), 3.4, 5.5);
     walls('x', z0, x0 + .3, x1 - .3, 3.1, [[27.2, 28.6, 1.05], [31, 32.6, 0]], -1); walls('x', z1 - .3, x0 + .3, x1 - .3, 3.1, [[27.4, 29.2, 0], [31.4, 32.8, 1.05]], 1);
     put(30, z0 + .3, 30.3, -24.9, 0, 3.1, wall, { plain: 1 }); cube(32.7, -22.6, 1.2); deck(x0 - .4, z0 - .4, x1 + .4, z1 + .4, 3.1, 3.3); roof(x0 - .4, z0 - .4, x1 + .4, z1 + .4, 3.3, 1.5); }
 
   // Orchard and market shelter on the short side
-  bush(-37, 8.6, -32.6, 9.4, 1.1); bush(-29.4, 8.6, -25, 9.4, 1.1); bush(-37, 18, -33, 18.8, 2.4); bush(-28, 18, -24.6, 18.8, 1.1);
+  bush(-37, 8.6, -32.6, 9.4, 1.1); bush(-29.4, 8.6, -25, 9.4, 1.1);
   for (const x of [-34, -28]) for (const z of [12, 15.6]) leg(x, z, 0, 3.4, .18); deck(-34.4, 11.6, -27.6, 16, 3.4, 3.6); roof(-34.4, 11.6, -27.6, 16, 3.6, 1); put(-32.6, 13.4, -29.4, 14.2, 0, 1, 'timber', { pen: true });
   cube(-25.4, 12.6, 1.4); cube(-25.3, 13.85, 1); stone(-36, 14, 1.8, 2.2, 1.9);
   // Wood yard between the barn and the tower
-  put(-30.6, -15.4, -27.4, -14.6, 0, 1.6, 'timber', { pen: true }); put(-30.2, -12.2, -27, -11.4, 0, 1.1, 'timber', { pen: true }); cube(-34.6, -13.6, 1.6); cube(-34.5, -12.2, 1.1); stone(-25.4, -18.4, 2, 1.8, 2); put(-36.6, -18.6, -33, -18, 0, 2.7, wall); bush(-26.4, -9.4, -24.6, -8.6, 1.1);
+  put(-30.6, -15.4, -27.4, -14.6, 0, 1.6, 'timber', { pen: true }); cube(-34.6, -13.6, 1.6); cube(-34.5, -12.2, 1.1); stone(-25.4, -18.4, 2, 1.8, 2);
 }
 
 // Trees people can walk under: solid trunk, crown well above reach
 const tree = (x, z, s, y = 0) => { trees.push([x, y, z, s]); const r = .2 * s; if (y < 3) box(x - r, z - r, x + r, z + r, y, y + 4.6 * s, 'trunk', { tall: 1 }); };
 tree(-16.2, 5.3, 1.05); tree(10.9, 5.2, 1.1); tree(16.2, -5, 1); tree(-10.8, -4.9, 1.05); tree(-15.4, -17.2, 1.1); tree(-15.6, 17, 1.1); tree(20.9, 14.6, 1.05); tree(9.3, -16.8, 1);
 tree(-14.6, -8.3, .85, 3.3); tree(-10.6, -8.9, .75, 3.3); tree(11, 9.2, .85, 3.3); tree(14.9, 8.7, .75, 3.3);
-for (const s of [1, -1]) for (const [x, z, k] of [[-25.6, 6.4, 1.1], [-36.4, 11.4, 1], [-26, 16.4, 1.15], [-31, 21.6, 1.2], [-25, 26.4, 1.05], [-36.4, -10, 1.1], [-26, -21, 1.05], [-19.8, -21.6, 1.15], [-12, -29, 1.1], [9.4, -28.8, 1.15], [15.4, -21, 1], [22.6, -27.8, 1.2], [36.2, -23.4, 1.1], [36, -29, 1]]) tree(s * x, s * z, k);
+for (const s of [1, -1]) for (const [x, z, k] of [[-25.6, 6.4, 1.1], [-36.4, 11.4, 1], [-26, 16.4, 1.15], [-25, 26.4, 1.05], [-36.4, -10, 1.1], [-26, -21, 1.05], [-19.8, -21.6, 1.15], [-12, -29, 1.1], [9.4, -28.8, 1.15], [15.4, -21, 1], [18.8, -27.8, 1.2], [36.2, -23.4, 1.1], [36, -29, 1]]) tree(s * IX(x), s * IZ(z), k);
 
 const sp = (x, z, fx, fz, y = 0) => ({ x, y, z, yaw: Math.atan2(-(fx - x), -(fz - z)) });
 const spawns = [
@@ -195,22 +186,22 @@ const spawns = [
   sp(-8.6, 12.7, -4, 13), sp(14.2, 16.4, 18, 14), sp(1.2, -17, 1, -12.5), sp(2.6, 17, 3, 12.5),
   sp(-20.8, 9.8, -18, 5.5), sp(20.8, -9.8, 18, -5.5),
   // outer ring
-  ...[1, -1].flatMap(s => [[-24.6, .8, -20, -2], [-33, -10, -28, -4], [-31, -20.4, -24, -17], [-23.8, -23, -16, -21], [-15, -20.4, -8, -22], [3.6, -21.4, 0, -14], [12, -20.4, 16, -15], [23.4, -22, 18, -17], [29.6, -19.8, 24, -14], [-31, 6.8, -30, 1], [-23.8, 10.4, -21, 15], [-36.6, 16.4, -30, 14]].map(([x, z, fx, fz]) => sp(s * x, s * z, s * fx, s * fz))),
+  ...[1, -1].flatMap(s => [[-24.6, .8, -20, -2], [-33, -10, -28, -4], [-31, -20.4, -24, -17], [-23.8, -23, -16, -21], [-17.6, -23.6, -8, -22], [3.6, -21.4, 0, -14], [12, -20.4, 16, -15], [23.4, -22, 18, -17], [29.6, -19.8, 24, -14], [-31, 6.8, -30, 1], [-19.6, 13.4, -14, 15], [-36.6, 16.4, -30, 14]].map(([x, z, fx, fz]) => sp(s * IX(x), s * IZ(z), s * IX(fx), s * IZ(fz)))),
 ];
 for (const s of spawns) for (const b of B) if ((b.rise || b.ramp) && s.x > b.x0 - .34 && s.x < b.x1 + .34 && s.z > b.z0 - .34 && s.z < b.z1 + .34) s.y = Math.max(s.y, G.P.topOf(b, s.x, s.z));
 const zones = [
   { x: 0, y: 0, z: 1.8, r: 4, name: 'Middle' },
   { x: -1, y: 0, z: -7.6, r: 3.2, name: 'Pavilion' },
   { x: -1.4, y: 1.2, z: 9, r: 3.4, name: 'South Rise' },
-  { x: -31, y: 0, z: -2, r: 3.6, name: 'Barn' },
-  { x: 31, y: 0, z: 2, r: 3.6, name: 'Manor' },
+  { x: -27, y: 0, z: -2, r: 3.6, name: 'Barn' },
+  { x: 27, y: 0, z: 2, r: 3.6, name: 'Manor' },
 ];
 const callouts = [
   [-6, -11.4, 4, -5.6, 'Pavilion'], [-5, 6.5, 6, 11, 'South Rise'], [-12.8, -6, 12.8, 6.5, 'Middle'], [-17, -6, -12.8, 6.5, 'West Gap'], [12.8, -6, 17, 6.5, 'East Gap'],
   [-8.4, -11, -6, -6, 'North-west Cut'], [4, -11, 6.6, -6, 'North-east Cut'], [-7.5, 6.5, -5, 11.5, 'South-west Cut'], [6, 6.5, 8.4, 11.5, 'South-east Cut'],
   [-17, -18, 17, -11, 'North Lane'], [-17, 11, 17, 18, 'South Lane'], [-22, -18, -17, 18, 'West Side'], [17, -18, 22, 18, 'East Side'],
-  [-37, -8, -26, 5, 'Barn'], [26, -5, 37, 8, 'Manor'], [-37, -29, -24, -20, 'North Tower'], [24, 20, 37, 29, 'South Tower'], [25, -28, 35, -20.4, 'North Cottage'], [-35, 20.4, -25, 28, 'South Cottage'],
-  [-38, 5, -22, 20.4, 'Orchard'], [22, -20.4, 38, -5, 'Market'], [-38, -20, -22, -8, 'Wood Yard'], [22, 8, 38, 20, 'Timber Yard'], [-38, -30, 38, -18, 'Quarry'], [-38, 18, 38, 30, 'Terrace'], [-26, -8, -22, 5, 'West Gate'], [22, -5, 26, 8, 'East Gate'],
+  [-33, -8, -22, 5, 'Barn'], [22, -5, 33, 8, 'Manor'], [-33, -26, -20, -18, 'North Tower'], [20, 18, 33, 26, 'South Tower'], [21, -25, 31, -17.6, 'North Cottage'], [-31, 17.6, -21, 25, 'South Cottage'],
+  [-34, 5, -22, 18, 'Orchard'], [22, -18, 34, -5, 'Market'], [-34, -18, -22, -8, 'Wood Yard'], [22, 8, 34, 18, 'Timber Yard'], [-34, -27, 34, -18, 'Quarry'], [-34, 18, 34, 27, 'Terrace'],
 ].map(([x0, z0, x1, z1, name]) => ({ x0, z0, x1, z1, name }));
 
 /* ---------------------------------------------------------------- textures */
@@ -301,8 +292,8 @@ function pathMask() {
   line(1.9, [-18.8, 15.6], [-13, 16.4], [-8, 14.7], [-3, 12.7], [3, 13], [8, 12.9], [13, 13], [19, 13.2]);
   line(1.7, [-19.3, -15], [-20.2, -8], [-18.6, 0], [-18.3, 8], [-18.8, 15.6]); line(1.7, [19, -15], [18.4, -8], [18.3, 0], [20.2, 7], [19, 13.2]);
   line(2, [-18.6, -1], [-14.4, -1.5], [-12.8, -2.8], [-7, -.9], [0, 1.6], [7, .6], [12.8, 2.8], [14.4, 1.3], [18.3, .6]);
-  for (const s of [1, -1]) { const L = (w, ...p) => line(w, ...p.map(([x, z]) => [s * x, s * z]));
-    L(2, [-24.6, 18], [-24.6, 8], [-25, -2], [-24.4, -12], [-23, -21]); L(2, [-23, -21], [-14, -20.8], [0, -20.6], [12, -20.4], [23.4, -20], [24.6, -10]); L(1.8, [-18.6, -2.5], [-25, -2.4], [-31, -2], [-31, 7], [-31, 14]); L(1.6, [-31, -7], [-31, -13], [-30, -21], [-23, -21]); L(1.5, [-18, -16], [-18, -21]); L(1.5, [.2, -13], [.2, -20.6]); L(1.5, [16, -15.5], [16, -20.4]); L(1.5, [23.4, -22], [26.6, -24.2], [32, -24.2]); L(1.4, [-19, 15.7], [-24.6, 15.7]); L(1.4, [-19.4, -12.8], [-24.4, -12.8]); g.fillRect(MX(Math.min(-35 * s, -27 * s)), MZ(Math.min(-7 * s, 3 * s)), 8 * 16, 10 * 16); }
+  for (const s of [1, -1]) { const L = (w, ...p) => line(w, ...p.map(([x, z]) => [s * IX(x), s * IZ(z)]));
+    L(2, [-24.6, 18], [-24.6, 8], [-25, -2], [-24.4, -12], [-23, -21]); L(2, [-23, -21], [-14, -20.8], [0, -20.6], [12, -20.4], [23.4, -20], [24.6, -10]); L(1.8, [-18.6, -2.5], [-25, -2.4], [-31, -2], [-31, 7], [-31, 14]); L(1.6, [-31, -7], [-31, -13], [-30, -21], [-23, -21]); L(1.5, [-18, -16], [-18, -21]); L(1.5, [.2, -13], [.2, -20.6]); L(1.5, [16, -15.5], [16, -20.4]); L(1.5, [23.4, -22], [26.6, -24.2], [32, -24.2]); L(1.4, [-19, 15.7], [-24.6, 15.7]); L(1.4, [-19.4, -12.8], [-24.4, -12.8]); g.fillRect(MX(Math.min(-31 * s, -23 * s)), MZ(Math.min(-7 * s, 3 * s)), 8 * 16, 10 * 16); }
   line(1.4, [-7.2, -12.4], [-7.2, -6], [-5, -1]); line(1.4, [5.3, -12.6], [5.3, -6], [4, 1]); line(1.4, [-6.2, 14], [-6.2, 6], [-4, 1]); line(1.4, [7.2, 13], [7.2, 7], [4.5, 2]);
   line(1.5, [-1.9, 6], [-1.6, 2]); line(1.5, [3.1, 12], [3.1, 13.4]); line(1.4, [2, -5.6], [2.6, -1]); line(1.4, [-3.8, -11.4], [-3.8, -13]);
   g.beginPath(); g.ellipse(MX(0), MZ(.6), 62, 48, 0, 0, 7); g.fill(); g.filter = 'none';
