@@ -148,7 +148,7 @@ function onKill(vid, by, w, part) {
   fx.steam({ x: v.x, y: v.y + 1.2, z: v.z }, true); Sfx.play(v === me ? 'fah' : 'death', v === me ? null : v);
   if (a && a !== v && a.mine) { a.kills++; a.streak++; if (a.streak % 2 === 0 && a.dashN < DASHES && ++a.dashN === DASHES) a.dashCd = 0; }
   if (a === me && v !== me) { Sfx.play('kill', null); marker('kill'); say('', (part === 'head' ? 'Headshot: ' : 'Eliminated: ') + v.name, 1.6); }
-  if (v === me) { deathCam(); $('dead').hidden = false; $('killer').textContent = a && a !== me ? a.name : 'yourself'; $('killw').textContent = a ? `${W[w] ? W[w].name : ''}${part === 'head' ? ', headshot' : ''}, ${Math.max(0, Math.ceil(a.hp + a.shield))} health left` : ''; keys.ads = false; }
+  if (v === me) { tip('dtip'); deathCam(); $('dead').hidden = false; $('killer').textContent = a && a !== me ? a.name : 'yourself'; $('killw').textContent = a ? `${W[w] ? W[w].name : ''}${part === 'head' ? ', headshot' : ''}, ${Math.max(0, Math.ceil(a.hp + a.shield))} health left` : ''; keys.ads = false; }
   feedLine([[a ? a.name : '?', a && css(a)], [(W[w] ? W[w].name : '') + (part === 'head' ? ' headshot' : ''), '', 'w'], [v.name, css(v)]], a === me || v === me); if (!tut) streaks(v, a);
 }
 function strike(a, v, dmg, part, w, p) {
@@ -236,6 +236,7 @@ function fly(n, h) {
 // the edge of the map sends it back, even above the wall
 function keepIn(n) { const b = MAP.bounds, r = .12; if (n.x < b.x0 + r) { n.x = b.x0 + r; n.vx = Math.abs(n.vx) * .4; } else if (n.x > b.x1 - r) { n.x = b.x1 - r; n.vx = -Math.abs(n.vx) * .4; } if (n.z < b.z0 + r) { n.z = b.z0 + r; n.vz = Math.abs(n.vz) * .4; } else if (n.z > b.z1 - r) { n.z = b.z1 - r; n.vz = -Math.abs(n.vz) * .4; } }
 function boom(n) {
+  if (tut) tut.boom(n);
   const w = W.nade, m = blasts.sort((a, b) => b.t - a.t)[0], c = { x: n.x, y: n.y + .15, z: n.z }; m.t = 0; m.position.set(c.x, c.y, c.z); Sfx.play('boom', n); fx.steam({ x: n.x, y: n.y + .4, z: n.z }, true);
   const a = ents.get(n.id); if (!a || !a.mine) return;
   for (const v of [...ents.values()]) {
@@ -279,7 +280,7 @@ function pickTick(dt) {
 }
 
 /* ---------- health bars over everyone you can see ---------- */
-const BAR = .86, plane = new THREE.PlaneGeometry(1, 1).translate(.5, 0, 0), flat = (c, o) => new THREE.MeshBasicMaterial({ color: c, fog: false, transparent: true, opacity: o, depthWrite: false }), barMat = [flat('#0b0f11', .85), flat('#5fe06a', 1), flat('#8fd0ff', 1)];
+const BAR = .86, plane = new THREE.PlaneGeometry(1, 1).translate(.5, 0, 0), flat = (c, o) => new THREE.MeshBasicMaterial({ color: c, fog: false, transparent: true, opacity: o, depthWrite: false }), barMat = [flat('#0b0f11', .85), flat(RED, 1), flat('#eef3f5', 1)], barBlue = flat(BLUE, 1);
 function barOf(e) { const g = new THREE.Group(); e.bars = barMat.map((m, i) => { const q = new THREE.Mesh(plane, m); q.renderOrder = 20 + i; q.position.z = i * .002; g.add(q); return q; }); e.bars[0].scale.set(BAR + .05, .14, 1); e.bars[0].position.x = -BAR / 2 - .025; g.visible = false; scene.add(g); e.bar = g; }
 // Name over the bar, with the streak title above it, redrawn only when either changes
 const tagPlane = new THREE.PlaneGeometry(1, 1);
@@ -294,7 +295,7 @@ function barTick() {
   for (const e of ents.values()) {
     if (e === me) continue; if (!e.bar) barOf(e); const top = e.crouch ? .75 : 1.7;
     if ((barN + i++) % 6 === 0 || e.seeL !== e.life) { e.seeL = e.life; e.see = !foe(me, e) || P.sees(eye, { x: e.x, y: e.y + P.SHAPE(e.crouch).hy, z: e.z }) || P.sees(eye, { x: e.x, y: e.y + P.SHAPE(e.crouch).mid, z: e.z }); }
-    e.bar.visible = e.alive && e.see && me.alive; if (!e.bar.visible) continue; tagOf(e);
+    e.bar.visible = e.alive && e.see && me.alive; if (!e.bar.visible) continue; tagOf(e); e.bars[1].material = css(e) === BLUE ? barBlue : barMat[1];
     e.bar.position.set(e.x, (e.showY === undefined ? e.y : e.showY) + top, e.z); e.bar.quaternion.copy(cam.quaternion); const d = Math.hypot(e.x - eye.x, e.z - eye.z); e.bar.scale.setScalar(clamp(d / 14, 1, 2) * cam.fov / 70 + .0001);
     const h = Math.max(.0001, e.hp / (HP + SH) * BAR), s = Math.max(.0001, e.shield / (HP + SH) * BAR); e.bars[1].scale.set(h, .09, 1); e.bars[1].position.x = -BAR / 2; e.bars[2].scale.set(s, .09, 1); e.bars[2].position.x = -BAR / 2 + h; e.bars[2].visible = e.shield > 0;
   }
@@ -331,7 +332,7 @@ function step(e, i, dt) {
     fx.dash({ x: e.x, y: e.y + .9, z: e.z }, { x: e.dx, y: 0, z: e.dz }); Sfx.play('dash', e === me ? null : e); if (e === me) vm.dash();
   }
   if ((i.nadeHold || i.nade) && (e.nadeCd <= 0 || e.spare > 0) && !stop) { if (!e.cook) { e.cook = true; e.power = 0; } e.power = Math.min(1, e.power + dt / W.nade.charge); }
-  if (e.cook && (stop || !i.nadeHold)) { e.cook = false; if (!stop) toss(e, e.power); }
+  if (e.cook && (stop || !i.nadeHold)) { e.cook = false; if (!stop) { toss(e, e.power); if (tut && e === me) { nades[nades.length - 1].p = e.power; tut.threw(e.power); } } }
   e.dashReady = e.dashN > 0;
   if (e.dashT > 0) { e.dashT -= dt; e.vx = e.dx * 23; e.vz = e.dz * 23; e.vy = 0; if (e.dashT <= 0) { e.vx = e.dx * 4; e.vz = e.dz * 4; } }
   else {
@@ -471,7 +472,7 @@ function noLock(e) { if (e && /exit|SecurityError/i.test(e.name + e.message) && 
 let unl = -9999;
 document.addEventListener('pointerlockchange', () => { locked = document.pointerLockElement === canvas; if (!locked) { unl = performance.now(); for (const k in keys) keys[k] = false; if (playing && !storeOn && $('tutend').hidden) pause(true); } else pause(false); });
 document.addEventListener('pointerlockerror', () => { if (!rawTry) noLock(); });
-const pause = on => { $('pause').hidden = !on || !playing; if (on) $('ptip').textContent = tut ? 'The tutorial waits for you.' : 'The match keeps going while you are here.'; };
+const pause = on => { if (on && $('pause').hidden && playing) tip('patip'); $('pause').hidden = !on || !playing; if (on) $('ptip').textContent = tut ? 'The tutorial waits for you.' : 'The match keeps going while you are here.'; };
 document.addEventListener('mousemove', e => { if (!playing || !locked || !me.alive) return; const mx = clamp(e.movementX, -2000, 2000), my = clamp(e.movementY, -2000, 2000), k = set.sens * .07 * Math.PI / 180 / lerp(1, W[me.weapon].adsZoom || 1, me.ads); look.yaw -= mx * k; look.pitch = clamp(look.pitch - my * k, -1.5, 1.5); sway[0] += mx; sway[1] += my; });
 const WHEEL = /^Wheel/;
 function press(c) { for (const a of actsOf(c)) {
@@ -562,7 +563,7 @@ function minimap() {
   mm.setTransform(1, 0, 0, 1, 0, 0); mm.clearRect(0, 0, 336, 336); mm.drawImage(base, 0, 0); mm.scale(2, 2); const X = x => (x - mB.x0) * mS, Z = z => (z - mB.z0) * mS;
   if (match.mode === 'koth') { const z = MAP.zones[match.z]; mm.strokeStyle = match.own === 0 || match.own === 1 ? sideC(match.own) : '#fff'; mm.lineWidth = 2.5; mm.beginPath(); mm.arc(X(z.x), Z(z.z), z.r * mS, 0, 7); mm.stroke(); }
   mm.fillStyle = '#d4ff4f'; mm.strokeStyle = '#10161a'; mm.lineWidth = 1; for (const p of match.pk) if (!taken.has(p[0])) { mm.beginPath(); mm.arc(X(p[1]), Z(p[3]), 3, 0, 7); mm.fill(); mm.stroke(); }
-  for (const e of ents.values()) { if (!e.alive || (e !== me && foe(me, e) && !(T - (e.loud || -9) < 1.2))) continue; mm.save(); mm.translate(X(e.x), Z(e.z)); mm.rotate(-e.yaw); mm.fillStyle = e === me ? '#fffdf4' : css(e); mm.strokeStyle = '#10161a'; mm.lineWidth = 1; mm.beginPath(); mm.moveTo(0, -6); mm.lineTo(4.2, 4.5); mm.lineTo(-4.2, 4.5); mm.closePath(); mm.fill(); mm.stroke(); mm.restore(); }
+  for (const e of ents.values()) { if (!e.alive || (e !== me && foe(me, e) && !(T - (e.loud || -9) < 1.2))) continue; mm.save(); mm.translate(X(e.x), Z(e.z)); mm.rotate(-e.yaw); mm.fillStyle = css(e); mm.strokeStyle = e === me ? '#fff' : '#10161a'; mm.lineWidth = e === me ? 2 : 1; mm.beginPath(); mm.moveTo(0, -6); mm.lineTo(4.2, 4.5); mm.lineTo(-4.2, 4.5); mm.closePath(); mm.fill(); mm.stroke(); mm.restore(); }
 }
 const proj = new THREE.Vector3(); let scoped = false, hudN = 0, slotOn = '', vigV = '';
 function hud(dt) {
@@ -592,7 +593,7 @@ function hud(dt) {
 // Death camera: your own body where it fell, and the clearest high viewpoint around it
 let fallen = null, ghost = null;
 function deathCam() {
-  if (!ghost) { ghost = Art.makeCharacter('#3d8bff'); scene.add(ghost.group); }
+  if (!ghost) { ghost = Art.makeCharacter(BLUE); scene.add(ghost.group); }
   const c = { x: me.x, y: me.y + .7, z: me.z }; let best = null, bs = -1;
   for (const el of [1.15, .9, .65, 1.45]) for (let i = 0; i < 12; i++) { const a = look.yaw + Math.PI + i * Math.PI / 6 * (i % 2 ? 1 : -1), d = { x: -Math.sin(a) * Math.cos(el), y: Math.sin(el), z: -Math.cos(a) * Math.cos(el) }, h = P.ray(c, d, 8.5), l = (h ? h.t - .35 : 8.5), s = Math.min(l, 8) + (el === 1.15 ? .6 : 0) - i * .04; if (l > .6 && s > bs) { bs = s; best = { x: c.x + d.x * l, y: c.y + d.y * l, z: c.z + d.z * l }; } }
   best = best || { x: c.x, y: c.y + .8, z: c.z + .01 }; const m = new THREE.Matrix4().lookAt(new THREE.Vector3(best.x, best.y, best.z), new THREE.Vector3(c.x, c.y - .4, c.z), new THREE.Vector3(0, 1, 0));
@@ -606,7 +607,7 @@ function frame() {
 function tick(dt) {
   T += dt; world3 && world3.update && world3.update(dt, T); fx.update(dt); if (!playing) return menuCam(dt);
   if (tut) { if (!$('pause').hidden || !$('tutend').hidden) return; } else { sync(dt); if (host) hostTick(dt); }
-  noises = noises.filter(n => T - n.t < 3); const n = Math.max(1, Math.ceil(dt / .018)), h = dt / n, inp = input(), all = [...ents.values()];
+  noises = noises.filter(n => T - n.t < 3); const n = Math.max(1, Math.ceil(dt / .018)), h = dt / n, inp = input(), all = [...ents.values()]; if (tut) tut.lock(inp);
   const zone = tut ? tut.ring : match.mode === 'koth' ? MAP.zones[match.z] : null;
   for (const e of all) if (e.mine && e.bot) {
     if (e.dummy) { e.inp = tut.input(e); continue; }
@@ -681,8 +682,12 @@ function startTut() {
 }
 function tutTick(dt) { tut.tick(dt); if (!tut || !$('tutend').hidden) return; match.own = tut.ring ? tut.own : -1; tut.gateTick(dt, (id, k) => course.gate(id, k)); course.follow(me.z); }
 function endTut() { tut.stop(); tut = null; course.show(false); MAP = G.MAP = PARK; match.id = 0; match.own = -1; $('tutend').hidden = true; if (wasGun) { set.gun = wasGun; save(); } }
+/* ---------- tips: on the menu, when you are out, and on the pause screen ---------- */
+const TIPS = ['Stop moving before you shoot. Running makes you miss.', 'The club takes one hit from behind and two from the front.', 'Hold {nade} to load a grenade. The longer you hold, the further it flies.', 'Go flat with {crouch}, then press {jump} for a super jump over the buildings.', 'Stand on a flat teammate, go flat too, then jump. You both fly almost twice as high.', 'You carry two dashes. Save one to get away.', 'Dash works in the air. Jump first to cross big gaps.', 'The sniper shoots through crates and thin walls.', 'The shotgun drops anyone in one shot, but only right up close.', 'Up close the AK needs two headshots. Far away it needs three.', 'Going flat behind low cover hides you completely.', 'A grenade leaves smoke for 5 seconds. Use it to cross open ground.', 'Green balls on the ground are spare grenades.', 'Hold {jump} to keep hopping. You stay fast and get harder to hit.', 'Hold {walk} to walk quietly. Running can be heard.', 'Stay out of trouble for 8 seconds and you start healing.', 'Three kills in a row puts a title over your head. Everyone can see it.', 'Press {store} to switch between the AK, sniper and shotgun.', 'Press {reload} behind cover. Do not wait for an empty gun.', 'The roofs are solid. Fight from on top or hide underneath.'];
+let tipN = Math.floor(rnd() * TIPS.length); const tip = id => { tipN = (tipN + 7) % TIPS.length; chips($(id), 'Tip: ' + TIPS[tipN]); };
+tip('mtip'); setInterval(() => { if (!playing && !document.hidden) tip('mtip'); }, 8000);
 const PARK = G.MAP, newHere = () => { $('tutnew').hidden = !!set.tut; };
-$('tutb').onclick = startTut; $('tutskip').onclick = () => { lock(); tut && tut.skip(); }; $('tutplay').onclick = async () => { await quit(); start(); }; $('tutagain').onclick = async () => { await quit(); startTut(); }; $('tutmenu').onclick = quit; newHere();
+$('tutb').onclick = startTut; $('tutplay').onclick = async () => { await quit(); start(); }; $('tutagain').onclick = async () => { await quit(); startTut(); }; $('tutmenu').onclick = quit; newHere();
 const bind = (id, k, f) => { const e = $(id); e.value = set[k]; const o = e.parentElement.querySelector('output'), show = () => { if (o) o.textContent = set[k]; }; show(); e.addEventListener('input', () => { set[k] = e.type === 'range' || e.type === 'number' ? num(+e.value, set[k]) : e.value; show(); save(); f && f(); }); };
 bind('sens', 'sens'); bind('fov', 'fov'); bind('vol', 'vol', () => Sfx.volume(set.vol)); for (const id of ['bots', 'botsp']) $(id).addEventListener('change', e => { setBots(e.target.value); showBots(); e.target.blur(); }); function showBots() { const v = playing ? match.bl : set.bots; for (const id of ['bots', 'botsp']) if (document.activeElement !== $(id)) $(id).value = v; } showBots(); setInterval(showBots, 500);
 // sounds: pick how guns sound on your side, and try every sound in the game
