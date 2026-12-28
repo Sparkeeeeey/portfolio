@@ -14,7 +14,9 @@ const pit = (a, b) => pits.push([Z(a), Z(b)]);
 const sign = (d, text, y = 3.5) => { signs.push({ z: -Z(d), text, y }); box(-W, -d - .1, W, -d + .1, y, y + .9, 'wood', { plain: 1, ghost: 1, noshot: 1 }); };
 // Gates are solid at any height, so nothing jumps over them. Shots and grenades still clear a low one.
 const gate = (id, a, b, h, w = W) => { gates[id] = Object.assign(box(-w, -b, w, -a, 0, h, 'timber', { gate: id, tall: 1 }), { open: 0 }); };
-CUTS.forEach((c, k) => { const p = Z(c); gates['s' + k] = Object.assign(raw(-W, -p - 7.4, W, -p - 7, 0, 5, 'timber', { gate: 's' + k, tall: 1 }), { open: 0 }); signs.push({ z: -p - 6.85, text: 'SHOOT THE BOT', y: 3.6 }); raw(-W, -p - 6.95, W, -p - 6.75, 3.6, 4.5, 'wood', { plain: 1, ghost: 1, noshot: 1 }); });
+// Firing lines: invisible, solid for people at any height, open to shots and grenades. Only a stripe on the floor shows. They go away with the target.
+const line = (id, z) => { gates[id] = Object.assign(raw(-W, -z - .1, W, -z, 0, 5, 'line', { gate: id, line: 1, tall: 1, noshot: 1 }), { open: 0 }); };
+CUTS.forEach((c, k) => { const p = Z(c); line('l' + k, p + 2); gates['s' + k] = Object.assign(raw(-W, -p - 7.4, W, -p - 7, 0, 5, 'timber', { gate: 's' + k, tall: 1 }), { open: 0 }); signs.push({ z: -p - 6.85, text: 'SHOOT THE BOT', y: 3.6 }); raw(-W, -p - 6.95, W, -p - 6.75, 3.6, 4.5, 'wood', { plain: 1, ghost: 1, noshot: 1 }); });
 
 // 1 walk
 across(-2.8, -2, -5, 5, 'concrete', { tall: 1 }); floor(-2, 25); sides(-2, 12); sign(1.6, 'WALK');
@@ -34,11 +36,11 @@ sides(90, 100, 11); sign(91, 'TEAM JUMP'); across(96, 97.5, 0, 9, 'stone');
 // 9 to 15 shooting range
 floor(97.5, 122); sides(100, 122, 5, 'stone'); sign(101.5, 'SHOOTING RANGE');
 for (const [a, b] of [[-W, -1], [1, W]]) box(a, -114.6, b, -114.2, 0, 1.06, 'stone');
-const thin = box(-.9, -117.2, .9, -116.8, 0, 2.1, 'concrete'); gate('range', 121.4, 121.8, 3.4);
+const thin = box(-.9, -117.2, .9, -116.8, 0, 2.1, 'concrete'); gate('range', 121.4, 121.8, 3.4); line('lrange', Z(105));
 // 16 sneaking
 floor(122, 134.5); sides(122, 134.5); sign(123, 'BE QUIET'); gate('guard', 133.6, 134, 3.4);
-// 17 grenade over a wall
-floor(134.5, 150); sides(134.5, 150, 5, 'stone'); sign(135.5, 'GRENADE'); gate('pit', 141, 141.5, 2.3); sign(144.2, 'LAND IT HERE', 3.7); const target = { z: -Z(145.6), r: 2.4 }; gate('arena', 149.2, 149.6, 3.4);
+// 17 grenade across a gap, with the landing circle in plain sight
+floor(134.5, 140.5); pit(140.5, 143); floor(143, 150); sides(134.5, 150, 5, 'stone'); sign(135.5, 'GRENADE'); sign(144.2, 'LAND IT HERE', 3.7); line('lnade', Z(140.3)); const target = { z: -Z(145.6), r: 2.4 }; gate('arena', 149.2, 149.6, 3.4);
 // 18, 19 small arena
 const A = 8; floor(150, 169, A); sides(150, 169, 5, 'concrete', A); across(169, 169.8, -5, 5, 'concrete', { tall: 1 }, A + .8);
 for (const s of [-1, 1]) box(Math.min(s * 4, s * (A + .8)), -150, Math.max(s * 4, s * (A + .8)), -149.2, -5, 5, 'concrete', { tall: 1 });
@@ -52,7 +54,7 @@ const MAP = { name: 'Training', boxes: B, bounds: { x0: -A, x1: A, z0: -Z(169), 
 // api: what main.js lends us. {name} in a text is the player's own key for that action.
 const LOAD = .4; // how full the throw bar has to be for a grenade to count
 function make(api) {
-  const { me, mk, drop, ents, W: GUN } = api, by = new Map(); let i = -1, n = 0, warn = 0, ring = null, load = 0, hops = 0, vy = 0, held = 0, t = 0, falls = 0, over = false, quiet = 0, opened = [];
+  const { me, mk, drop, ents, W: GUN } = api, by = new Map(); let i = -1, n = 0, warn = 0, ring = null, load = 0, far = true, hops = 0, vy = 0, held = 0, t = 0, falls = 0, over = false, quiet = 0, opened = [];
   const dummy = (id, x, d, o = {}) => { const e = mk(id, { bot: true, mine: true, dummy: true, team: 1, name: 'Dummy', main: 'knife', weapon: 'knife', x, y: 0, z: -Z(d), home: [x, -Z(d)], face: Math.PI, hp: 100, shield: 0, alive: true, life: 1, ...o }); e.yaw = e.face; by.set(id, e); return e; };
   const clear = () => { for (const e of [...by.values()]) if (ents.has(e.id)) drop(e); by.clear(); };
   const open = id => { const g = gates[id]; if (g.open || !B.includes(g)) return; opened.push(g); B.splice(B.indexOf(g), 1); g.open = 1e-4; api.sound('zoneMine', .8); };
@@ -78,15 +80,15 @@ function make(api) {
     { name: 'Sidearm', text: 'Press {pistol} for your sidearm and knock out the dummy with it. {ak} goes back to your main gun.', ...drill([[0, 108]], w => w === 'pistol', 'Use the sidearm') },
     { name: 'Shotgun', text: 'Press {store} for the store and pick the Shotgun. Get super close: one shot does it.', ...drill([[0, 107]], w => w === 'shotgun', 'Use the shotgun') },
     { name: 'Sniper', text: 'Open the store with {store} and pick the Sniper. Hold {ads} for the scope and hit the dummy at the far end.', ...drill([[2.2, 119.6]], w => w === 'sniper', 'Use the sniper') },
-    { name: 'Shoot through walls', text: 'A sniper shot goes through thin walls and crates. Someone is hiding behind the painted target. Shoot it.', ...drill([[0, 118.2]], w => w === 'sniper', 'Use the sniper, through the wall'), end() { open('range'); } },
+    { name: 'Shoot through walls', text: 'A sniper shot goes through thin walls and crates. Someone is hiding behind the painted target. Shoot it.', ...drill([[0, 118.2]], w => w === 'sniper', 'Use the sniper, through the wall'), end() { open('range'); open('lrange'); } },
     { name: 'Sneak up', text: 'Press {knife} for the club. Hold {walk} to walk quietly behind the guard and hit him with {fire}. From behind, one hit is enough. If he hears you, you start this part again.', begin() { n = 0; clear(); dummy('d0', 0, 131.2, { name: 'Guard', face: 0, guard: true }); }, done: () => n > 0,
       kill(v, w) { const a = me(); if (w === 'knife' && Math.cos(a.yaw - v.yaw) > .5) { n++; return; } warn = 3; api.tip(w === 'knife' ? 'Hit him from behind' : 'Use the club'); v.back = t + 1.2; }, end() { open('guard'); } },
-    { name: 'Grenade', text: 'Hold {nade} to load it: the bar fills up. Let go to throw it over the wall and land it in the red circle. A quick tap does not count. It ticks, explodes, then leaves smoke.', pick: [[1.8, 138.5], [-1.8, 138.5]], ...drill([[-1.1, 145.2, { hp: 60 }], [1.1, 146, { hp: 60 }]], w => w === 'nade', 'Use a grenade'), kill(v, w) { if (w === 'nade' && load >= LOAD) { n++; return; } warn = 3; api.tip(w === 'nade' ? 'Hold it longer to load the throw' : 'Use a grenade'); v.back = t + 1.2; }, end() { open('pit'); open('arena'); } },
+    { name: 'Grenade', text: 'Hold {nade} to load it: the bar fills up. Let go to throw it across the gap and land it in the red circle. A quick tap does not count.', pick: [[1.8, 138.5], [-1.8, 138.5]], ...drill([[-1.1, 145.2, { hp: 60 }], [1.1, 146, { hp: 60 }]], w => w === 'nade', 'Use a grenade'), kill(v, w) { if (w === 'nade' && far && load >= LOAD) { n++; return; } warn = 3; api.tip(w === 'nade' ? far ? 'Hold it longer to load the throw' : 'Throw it from before the gap' : 'Use a grenade'); v.back = t + 1.2; }, end() { open('arena'); open('lnade'); } },
     { name: 'Real fight', text: 'These two shoot back. Use the cover, your dashes and your jumps. Stay safe for 8 seconds and you start healing.', begin() { n = 0; clear(); }, run() { if (!by.size && me().z < -Z(151.6)) for (const [k, x] of [[0, -5], [1, 5]]) by.set('x' + k, api.rival('x' + k, x, -Z(166.5))); }, done: () => n >= 2, count: () => n + ' of 2', kill() { n++; } },
     { name: 'Hold the ring', text: 'In King of the Hill, your team scores while you stand in the ring with no enemies inside. Hold it for 5 seconds.', begin() { clear(); held = 0; ring = { x: 0, y: 0, z: -Z(159.5), r: 3 }; }, done: () => held >= 5, count: () => Math.min(5, held).toFixed(0) + ' of 5 seconds' },
   ];
   const enter = k => { i = k; up = shot = false; hops = 0; const s = S[k]; api.picks((s.pick || []).map(([x, d], q) => [k * 10 + q + 1, x, 0, -Z(d)])); if (s.begin) s.begin(); api.show(k, S.length, s.name, s.text); };
-  function next() { const s = S[i]; if (s.pad) open('s' + i); if (s.end) s.end(); if (i + 1 >= S.length) { over = true; ring = null; clear(); api.finish(t, falls); return; } api.sound('reloadEnd', .8); enter(i + 1); }
+  function next() { const s = S[i]; if (s.pad) { open('s' + i); open('l' + i); } if (s.end) s.end(); if (i + 1 >= S.length) { over = true; ring = null; clear(); api.finish(t, falls); return; } api.sound('reloadEnd', .8); enter(i + 1); }
   const spot = () => { let d = 0; for (const c of cps) if (me().far >= c) d = c; return d; };
   const place = () => { const s = MAP.spawns[0]; s.z = -spot(); s.x = 0; };
   return {
@@ -95,8 +97,8 @@ function make(api) {
     kill(v, a, w, part) { if (over || v === me()) return; const s = S[i]; if (s.pad) { if (v.id === 'g' + i) { if (a === me() && w !== 'knife') shot = true; else { warn = 3; api.tip('Shoot it with your gun'); v.back = t + 1.2; } } return; } if (a === me() && s.kill) s.kill(v, w, part); else if (by.has(v.id) && !v.rival) v.back = t + 1.2; else if (v.rival) n++; },
     // Moves stay locked until the lesson that teaches them, so no part of the course can be skipped
     lock(inp) { const no = (k, name) => { warn = 2.5; api.tip(name + ' unlocks in step ' + (k + 1)); }; if (i < 3 && inp.dash) { inp.dash = null; no(3, 'Dash'); } if (i < 5 && inp.crouch) { inp.crouch = false; no(5, 'Going flat'); } if (i < 16 && (inp.nade || inp.nadeHold)) { inp.nade = null; inp.nadeHold = false; no(16, 'The grenade'); } },
-    threw(p) { if (i === 16 && p < LOAD) { warn = 3; api.tip('Too short. Hold it longer to load the throw'); } },
-    boom(b) { load = b.p || 0; if (i === 16 && load >= LOAD && Math.hypot(b.x, b.z - target.z) > target.r + .6) { warn = 3; api.tip('Missed. Land it in the circle behind the wall'); } },
+    threw(p) { far = me().z > -Z(141); if (i === 16 && !far) { warn = 3; api.tip('Throw it from before the gap'); } else if (i === 16 && p < LOAD) { warn = 3; api.tip('Too short. Hold it longer to load the throw'); } },
+    boom(b) { load = b.p || 0; if (i === 16 && far && load >= LOAD && Math.hypot(b.x, b.z - target.z) > target.r + .6) { warn = 3; api.tip('Missed. Land it in the red circle'); } },
     input(e) { if (e.slide && Math.abs(e.x) > 1.9) e.slide = e.x > 0 ? 1 : -1; return { yaw: e.face, pitch: 0, crouch: !!e.pal && !e.leap, s: e.slide ? e.slide * .45 : 0 }; },
     tick(dt) {
       if (over) return; t += dt; const e = me(); if (warn > 0 && (warn -= dt) <= 0) api.tip('');

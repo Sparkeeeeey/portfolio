@@ -265,7 +265,7 @@ function drawRamp(b) {
   side([x0, z1], [x1, z1], [0, 0, 1]); side([x1, z0], [x0, z0], [0, 0, -1]); side([x1, z1], [x1, z0], [1, 0, 0]); side([x0, z0], [x0, z1], [-1, 0, 0]);
 }
 function drawBox(b) {
-  const { x0, y0, z0, x1, y1, z1 } = b; if (b.mat === 'ground') return; if (b.ramp) return drawRamp(b);
+  const { x0, y0, z0, x1, y1, z1 } = b; if (b.mat === 'ground' || b.mat === 'line') return; if (b.ramp) return drawRamp(b);
   if (y1 > y0 + .3 && y0 < 1.3 && !b.rise && b.mat !== 'trunk') { const k = b.mat === 'rock' ? .09 : 0, w = (x1 - x0) * k, d = (z1 - z0) * k; shade({ x0: x0 + w, x1: x1 - w, z0: z0 + d, z1: z1 - d, y0, y1 }); }
   if (b.mat === 'rock') return boulder(b);
   if (b.mat === 'trunk') return;
@@ -364,14 +364,14 @@ function build(scene) {
     const water = new THREE.MeshLambertMaterial({ color: color(0x3f8fb0), emissive: color(0x123a4a) }); for (const [a, b] of C.pits) { const w = new THREE.Mesh(new THREE.PlaneGeometry(6.4, b - a).rotateX(-Math.PI / 2), water); w.position.set(0, -1.7, -(a + b) / 2); g.add(w); }
     const T2 = []; for (let i = 0; i < 44; i++) { const s = i % 2 ? 1 : -1; T2.push([s * rr(13, 42), -5, 8 - i * 5.8 + rr(-2, 2), rr(1.2, 1.9), rnd() * 6.3]); }
     const im = new THREE.InstancedMesh(shape, wood, T2.length); im.frustumCulled = false; T2.forEach(([x, y, z, s, r], i) => { D.position.set(x, y, z); D.rotation.set(0, r, 0); D.scale.setScalar(s); D.updateMatrix(); im.setMatrixAt(i, D.matrix); im.setColorAt(i, new THREE.Color(1, 1, 1)); }); g.add(im);
-    for (const id in C.gates) { const b = C.gates[id], p = piece([b]), lamp = new THREE.Mesh(new THREE.BoxGeometry(b.x1 - b.x0 - .6, .18, b.z1 - b.z0 + .06), new THREE.MeshBasicMaterial({ color: '#e5482f' })); lamp.position.set(0, b.y1 * .6, (b.z0 + b.z1) / 2); p.add(lamp); p.lamp = lamp; p.h = b.y1; gate[id] = p; g.add(p); }
+    for (const id in C.gates) { const b = C.gates[id]; if (b.line) { const m = new THREE.Mesh(new THREE.PlaneGeometry(b.x1 - b.x0, .16).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#e5482f' })); m.position.set(0, .025, b.z1); m.line = true; gate[id] = m; g.add(m); continue; } const p = piece([b]), lamp = new THREE.Mesh(new THREE.BoxGeometry(b.x1 - b.x0 - .6, .18, b.z1 - b.z0 + .06), new THREE.MeshBasicMaterial({ color: '#e5482f' })); lamp.position.set(0, b.y1 * .6, (b.z0 + b.z1) / 2); p.add(lamp); p.lamp = lamp; p.h = b.y1; gate[id] = p; g.add(p); }
     for (const s of C.signs) { const m = new THREE.Mesh(new THREE.PlaneGeometry(6, .8), new THREE.MeshBasicMaterial({ transparent: true, map: tex(1024, 136, (c, w, h) => { c.font = '800 108px "Saira Condensed","Arial Narrow",sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round'; c.lineWidth = 16; c.strokeStyle = '#2a190c'; c.strokeText(s.text, w / 2, h / 2 + 6); c.fillStyle = '#fff3d6'; c.fillText(s.text, w / 2, h / 2 + 6); }, false) })); m.position.set(0, s.y + .45, s.z + .115); g.add(m); }
     { const m = new THREE.Mesh(new THREE.RingGeometry(C.target.r - .3, C.target.r, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#e5482f' })), d = new THREE.Mesh(new THREE.CircleGeometry(.6, 28).rotateX(-Math.PI / 2), m.material); m.position.set(0, .03, C.target.z); d.position.copy(m.position); g.add(m, d); }
     { const b = C.thin, m = new THREE.Mesh(new THREE.CircleGeometry(.42, 32), new THREE.MeshBasicMaterial({ transparent: true, map: tex(128, 128, (c, w) => { for (const [r, f] of [[62, '#f4efe2'], [48, '#d8452e'], [32, '#f4efe2'], [16, '#d8452e']]) { c.fillStyle = f; c.beginPath(); c.arc(w / 2, w / 2, r, 0, 7); c.fill(); } }, false) })); m.position.set(0, .72, b.z1 + .012); g.add(m); }
     g.visible = false; scene.add(g);
     return { group: g,
       show(on) { g.visible = on; if (on && !hidden) { hidden = root.children.filter(o => o.isMesh && o !== sky && o.visible); hidden.forEach(o => o.visible = false); for (const id in gate) this.gate(id, 0); } else if (!on && hidden) { hidden.forEach(o => o.visible = true); hidden = null; sun.position.z = SUN.z * 1.6; sun.target.position.z = 0; } },
-      gate(id, k) { const p = gate[id]; p.position.y = -k * (p.h + .1); p.visible = k < 1; p.lamp.material.color.set(k ? '#5fe06a' : '#e5482f'); },
+      gate(id, k) { const p = gate[id]; if (p.line) { p.visible = !k; return; } p.position.y = -k * (p.h + .1); p.visible = k < 1; p.lamp.material.color.set(k ? '#5fe06a' : '#e5482f'); },
       follow(z) { sun.position.z = SUN.z * 1.6 + z; sun.target.position.z = z; } };
   }
   return { group: root, sun, course, update() {}, quality(low) {
