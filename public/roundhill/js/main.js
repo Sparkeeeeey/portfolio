@@ -281,7 +281,7 @@ function step(e, i, dt) {
   e.trig = !!i.fire;
   if (T - e.hurtAt > REST) { if (e.hp < HP) e.hp = Math.min(HP, e.hp + REGEN * dt); else e.shield = Math.min(SH, e.shield + REGEN * dt); }
 }
-const GAP = .92;
+const GAP = .76;
 function apart(e, dt) {
   for (const o of ents.values()) {
     if (o === e || !o.alive || o.dashT > 0 || Math.abs(o.y - e.y) > 1.3) continue; let dx = e.x - o.x, dz = e.z - o.z, d = Math.hypot(dx, dz); if (d >= GAP) continue;

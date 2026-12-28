@@ -106,8 +106,8 @@ const parts = {
 
 const vmGeo = w => memo('vm' + w, () => { const p = parts[w](), o = {}; for (const k in p) o[k] = p[k].geo(); return o; });
 
-// ---- character: a ball with a smaller ball for a head, weapon floating at its right side ----
-const BY = 0.64, BR = 0.48, HY = 1.27, HR = 0.18, PIV = 1.0;   // body and head centres + radii (hit shapes: P.rayBody), weapon pivot
+// ---- character: a cylinder with a small ball for a head, weapon floating at its right side ----
+const BY = 0.59, BR = 0.36, BH = 1.02, HY = 1.27, HR = 0.18, PIV = 1.0;   // body and head centres + radii (hit shapes: P.rayBody), weapon pivot
 const hold = { sniper: [0.42, 0.0, -0.36], ak: [0.42, 0.0, -0.42], pistol: [0.42, 0.02, -0.42], knife: [0.44, 0.0, -0.4] }, GS = 1.12;
 const gunGeo = w => memo('gun' + w, () => {
   const b = new Build(), p = parts[w](), m = new T.Matrix4().compose(V(...hold[w]), new T.Quaternion().setFromEuler(new T.Euler(w === 'knife' ? 0.45 : 0, 0, 0)), V(GS, GS, GS));
@@ -115,7 +115,7 @@ const gunGeo = w => memo('gun' + w, () => {
 });
 const ballGeo = hex => memo('b' + hex, () => {
   const tint = new T.Color(hex).lerp(new T.Color(0xffffff), 0.45);
-  return { body: new Build().ball(BR, hex, 0, 0, 0, 1, 1, 1, 24).geo(), head: new Build().ball(HR, tint, 0, 0, 0, 1, 1, 1, 20).geo() };
+  return { body: new Build().add(new T.LatheGeometry([[0, 0], [BR - .05, 0], [BR - .015, .015], [BR, .05], [BR, BH - .05], [BR - .015, BH - .015], [BR - .05, BH], [0, BH]].map(p => new T.Vector2(p[0], p[1] - BH / 2)), 24), hex).geo(), head: new Build().ball(HR, tint, 0, 0, 0, 1, 1, 1, 20).geo() };
 });
 
 function makeCharacter(color) {
@@ -125,7 +125,7 @@ function makeCharacter(color) {
   const body = mk(g.body, bodyMat, BY), head = mk(g.head, bodyMat, HY), arms = new T.Group(); arms.position.y = PIV; root.add(arms);
   const guns = {}; for (const w of ['ak', 'pistol', 'knife', 'sniper']) { guns[w] = mk(gunGeo(w), gunMat, 0, arms); guns[w].visible = w === 'ak'; }
   let cur = 'ak', cr = 0, kick = 0, mel = 0, rel = 0, dash = 0, dead = -1, t = Math.random() * 9, drop = 0, was = true;
-  const lean = V(0, 0, 0), tmp = V(0, 0, 0), fall = [body, head, arms].map((o, i) => ({ o, v: V(0, 0, 0), r: [BR, HR, 0.06][i] }));
+  const lean = V(0, 0, 0), tmp = V(0, 0, 0), fall = [body, head, arms].map((o, i) => ({ o, v: V(0, 0, 0), r: [BH / 2, HR, 0.06][i] }));
   function reset() {
     dead = -1; cr = kick = mel = rel = dash = drop = 0; was = true; lean.set(0, 0, 0); root.position.set(0, 0, 0); root.rotation.set(0, 0, 0);
     [[body, BY], [head, HY], [arms, PIV]].forEach(([o, y]) => { root.add(o); o.position.set(0, y, 0); o.rotation.set(0, 0, 0); o.scale.set(1, 1, 1); });
@@ -151,7 +151,7 @@ function makeCharacter(color) {
       const yaw = group.rotation.y, c = Math.cos(yaw), n = Math.sin(yaw), vx = (s.vx || 0) * c - (s.vz || 0) * n, vz = (s.vx || 0) * n + (s.vz || 0) * c, gr = s.ground !== false, pitch = s.pitch || 0;
       cr = damp(cr, s.crouch ? 1 : 0, 16, dt); rel = damp(rel, s.reload ? 1 : 0, 10, dt); dash = damp(dash, s.dash ? 1 : 0, 18, dt); if (gr && !was) drop = 1; was = gr; drop = damp(drop, 0, 11, dt);
       const k = 1 + dash * 0.8; lean.x = damp(lean.x, clamp(vz * 0.02 * k, -0.2, 0.2), 10, dt); lean.z = damp(lean.z, clamp(-vx * 0.02 * k, -0.2, 0.2), 10, dt); root.rotation.set(lean.x, 0, lean.z);
-      const h = lerp(1, 0.72, cr), br = Math.sin(t * 1.8) * 0.006; body.position.y = Math.max(BR, BY * h) - drop * 0.05; head.position.y = HY * h + br - drop * 0.08;
+      const h = lerp(1, 0.72, cr), br = Math.sin(t * 1.8) * 0.006; body.scale.y = h; body.position.y = BY * h - drop * 0.03; head.position.y = HY * h + br - drop * 0.08;
       const mv = mel ? Math.sin(mel * PI) : 0;
       arms.rotation.set(pitch * 0.95 - lean.x + kick * 0.06 - rel * 0.45 - mv * 0.35, mel ? Math.sin(mel * PI) * 0.7 : 0, rel * 0.3 - lean.z); arms.position.set(0, PIV * h + br * 1.5 - drop * 0.06, kick * 0.06 - mv * 0.3);
     },

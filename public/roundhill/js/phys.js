@@ -1,4 +1,4 @@
-// Everyone has 150 (100 health + 50 shield). AK: 3 headshots or 8 body shots. Sniper: 1 headshot or 2 body shots.
+// Everyone has 150 (100 health + 50 shield). AK: 3 headshots or 7 body shots. Sniper: 1 headshot or 2 body shots.
 // Shared rules: collision, ray casts, weapon numbers. No rendering in here.
 window.G = window.G || {};
 {
@@ -68,16 +68,18 @@ const cyl = (o, d, e, r, y0, y1) => {
   const t = (-b - Math.sqrt(q)) / a, y = o.y + d.y * t - e.y; return t > 0 && y >= y0 && y <= y1 ? t : null;
 };
 const sph = (o, d, x, y, z, r) => { const ox = o.x - x, oy = o.y - y, oz = o.z - z, b = ox * d.x + oy * d.y + oz * d.z, q = b * b - (ox * ox + oy * oy + oz * oz - r * r); if (q < 0) return null; const t = -b - Math.sqrt(q); return t > 0 ? t : null; };
-// Ray against one character: {t, part:'head'|'body'|'legs'} or null
+// Flat top of the body, for shots from above
+const lid = (o, d, e, r, y) => { if (d.y >= -1e-6) return null; const t = (e.y + y - o.y) / d.y; return t > 0 && Math.hypot(o.x + d.x * t - e.x, o.z + d.z * t - e.z) <= r ? t : null; };
+// Ray against one character: {t, part:'head'|'body'} or null. A cylinder with a small ball for a head, the same shapes that are drawn.
 function rayBody(o, d, e) {
-  const c = e.crouch ? 0.72 : 1, hits = [[sph(o, d, e.x, e.y + 1.27 * c, e.z, 0.18), 'head'], [sph(o, d, e.x, e.y + 0.64 * c, e.z, 0.48), 'body'], [cyl(o, d, e, 0.3, 0.05, 0.42 * c), 'legs']];
+  const c = e.crouch ? 0.72 : 1, hits = [[sph(o, d, e.x, e.y + 1.27 * c, e.z, 0.18), 'head'], [cyl(o, d, e, 0.36, 0.08 * c, 1.1 * c), 'body'], [lid(o, d, e, 0.36, 1.1 * c), 'body']];
   let r = null; for (const [t, part] of hits) if (t != null && (!r || t < r.t)) r = { t, part }; return r;
 }
 const deg = Math.PI / 180;
 G.dirOf = (yaw, pitch) => ({ x: -Math.sin(yaw) * Math.cos(pitch), y: Math.sin(pitch), z: -Math.cos(yaw) * Math.cos(pitch) });
 G.P = { topOf, R, STEP, GRAV, H, EYE, hitBox, floorAt, move, ray, los, rayBody };
 G.W = {
-  ak: { name: 'AK', auto: true, gap: 0.2, mag: 15, reserve: 60, reload: 2.4, equip: 0.9, run: 4.6, head: 52, body: 19, legs: 15, spread: 0.22 * deg, bloom: 0.17 * deg, maxBloom: 1.5 * deg, moveSpread: 5 * deg, kick: 0.62 * deg, adsZoom: 1.3, reset: 0.38 },
+  ak: { name: 'AK', auto: true, gap: 0.2, mag: 15, reserve: 60, reload: 2.4, equip: 0.9, run: 4.6, head: 56, body: 22, legs: 15, spread: 0.22 * deg, bloom: 0.17 * deg, maxBloom: 1.5 * deg, moveSpread: 5 * deg, kick: 0.62 * deg, adsZoom: 1.3, reset: 0.38 },
   pistol: { name: 'Sidearm', auto: false, gap: 0.26, mag: 15, reserve: 45, reload: 1.7, equip: 0.6, run: 4.95, head: 38, body: 17, legs: 13, spread: 0.32 * deg, bloom: 0.5 * deg, maxBloom: 2.2 * deg, moveSpread: 2 * deg, kick: 0.8 * deg, adsZoom: 1.2, reset: 0.45 },
   // bolt action: wild from the hip, exact through the scope while standing still
   sniper: { name: 'Sniper', auto: false, scope: true, gap: 1.25, mag: 5, reserve: 15, reload: 2.8, equip: 1.1, run: 4.3, head: 160, body: 90, legs: 75, spread: 4 * deg, bloom: 0, maxBloom: 0, moveSpread: 5 * deg, kick: 2 * deg, adsZoom: 3.4, adsRun: 0.5, reset: 0.5 },
