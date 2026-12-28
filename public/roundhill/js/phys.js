@@ -85,6 +85,6 @@ G.W = {
   sniper: { name: 'Sniper', auto: false, scope: true, gap: 1.25, mag: 5, reserve: 15, reload: 2.8, equip: 1.1, run: 4.3, head: 160, body: 90, legs: 75, spread: 4 * deg, bloom: 0, maxBloom: 0, moveSpread: 5 * deg, kick: 2 * deg, adsZoom: 3.4, adsRun: 0.5, reset: 0.5 },
   // thrown, not held: one at a time, back after cd seconds. Not enough to finish a full-health player alone
   nade: { name: 'Grenade', cd: 10, fuse: 1.6, near: 7, far: 25, charge: 1.1, radius: 5, dmg: 125 },
-  knife: { name: 'Knife', melee: true, gap: 0.5, altGap: 1.0, run: 5.75, equip: 0.35, dmg: 50, alt: 80, range: 2.1 },
+  knife: { name: 'Club', melee: true, gap: 0.5, altGap: 1.0, run: 5.75, equip: 0.35, dmg: 50, alt: 80, range: 2.1 },
 };
 }

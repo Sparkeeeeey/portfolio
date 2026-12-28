@@ -8,7 +8,7 @@ const damp = (a, b, k, dt) => lerp(a, b, 1 - Math.exp(-k * dt));
 const span = (t, a, b) => ease((t - a) / (b - a));
 // The renderer writes sRGB, so every colour is converted to linear once, here.
 const lin = c => new T.Color(c).convertSRGBToLinear();
-const C = { steel: 0x3d4146, dark: 0x25282b, edge: 0x6d7276, wood: 0x7a4c2a, woodD: 0x5a361d, poly: 0x1d1f21, slide: 0x3a3d41, frame: 0x26292c, pale: 0xcfd0c8, black: 0x101113, blade: 0xa9aeb2, spine: 0x7e8488 };
+const C = { club: 0x7b4a24, grip: 0x3f2614, steel: 0x3d4146, dark: 0x25282b, edge: 0x6d7276, wood: 0x7a4c2a, woodD: 0x5a361d, poly: 0x1d1f21, slide: 0x3a3d41, frame: 0x26292c, pale: 0xcfd0c8, black: 0x101113, blade: 0xa9aeb2, spine: 0x7e8488 };
 
 // Vertex-coloured material with a soft fill fixed to the view, so nothing goes murky when it faces away from the sun.
 const mat = (fill, extra) => {
@@ -65,7 +65,7 @@ class Build {
 const cache = {}, memo = (k, f) => cache[k] || (cache[k] = f());
 
 // ---- weapons: barrel along -Z, origin at the top of the pistol grip ----
-const TIP = { sniper: [0, 0.047, -0.86], ak: [0, 0.047, -0.69], pistol: [0, 0.052, -0.17], knife: [0, 0.01, -0.3] };
+const TIP = { sniper: [0, 0.047, -0.86], ak: [0, 0.047, -0.69], pistol: [0, 0.052, -0.17], knife: [0, 0, -0.42] };
 const SIGHT = { sniper: 0.125, ak: 0.122, pistol: 0.088 };
 const parts = {
   ak() {
@@ -96,10 +96,10 @@ const parts = {
     bolt.box(0.034, 0.05, 0.2, C.slide, 0, 0.047, -0.05); bolt.box(0.006, s - 0.07, 0.01, C.edge, 0, (s + 0.07) / 2, -0.135);
     return { main: m, mag, bolt };
   },
-  knife() {
+  knife() { // a plain brown club: thin at the hand, thicker at the end, dark grip wrap
     const m = new Build();
-    m.side([[-0.045, 0.022], [-0.045, -0.022], [-0.24, -0.022], [-0.3, 0.022]], 0.008, C.blade, 0);
-    m.box(0.026, 0.036, 0.13, C.poly, 0, 0, 0.02);
+    m.rod([0, 0, 0.09], [0, 0, -0.4], 0.017, 0.029, C.club, true, 12);
+    m.rod([0, 0, 0.075], [0, 0, -0.035], 0.0205, 0.0215, C.grip, false, 12);
     return { main: m };
   },
 };
