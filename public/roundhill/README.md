@@ -1,6 +1,6 @@
 # Roundhill
 
-A small browser arena shooter. Everyone who opens the page and presses Play joins the same lobby. Four bots join in, and anyone can change or switch them off.
+A small browser arena shooter. Everyone who opens the page and presses Play joins the same lobby. Bots join in (four per team, or four in free for all), and anyone can change or switch them off.
 
 Static files only: turn on GitHub Pages for the branch and open the page. Players connect browser to browser through [PeerJS](https://peerjs.com), so players in a match can see each other's IP address.
 

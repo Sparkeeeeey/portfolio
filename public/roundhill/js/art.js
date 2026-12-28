@@ -115,7 +115,7 @@ const gunGeo = w => memo('gun' + w, () => {
 });
 const ballGeo = hex => memo('b' + hex, () => {
   const tint = new T.Color(hex).lerp(new T.Color(0xffffff), 0.45);
-  return { body: new Build().add(new T.LatheGeometry([[0, 0], [BR - .05, 0], [BR - .015, .015], [BR, .05], [BR, BH - .05], [BR - .015, BH - .015], [BR - .05, BH], [0, BH]].map(p => new T.Vector2(p[0], p[1] - BH / 2)), 24), hex).geo(), head: new Build().ball(HR, tint, 0, 0, 0, 1, 1, 1, 20).geo() };
+  return { body: new Build().add(new T.LatheGeometry([...Array(17)].map((_, k) => { const a = (k - (k > 8 ? 9 : 8)) / 8 * PI / 2 + (k > 8 ? PI / 16 : 0), up = k > 8; return new T.Vector2(Math.max(0, Math.cos(a) * BR), Math.sin(a) * .28 + (up ? 1 : -1) * (BH / 2 - .28)); }), 24), hex).geo(), head: new Build().ball(HR, tint, 0, 0, 0, 1, 1, 1, 20).geo() };
 });
 
 function makeCharacter(color) {

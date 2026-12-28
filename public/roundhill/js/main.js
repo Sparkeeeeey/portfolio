@@ -7,7 +7,8 @@ const COLORS = ['#d8452e', '#2f7fd6', '#f0a81e', '#8a4fd0', '#e8468f', '#18b3c4'
 // Colours are relative to whoever is looking: you and your team are blue, every enemy is red
 const BLUE = '#2f7fd6', RED = '#d8452e', sideC = t => !me || t === me.team ? BLUE : RED;
 const RULES = { ffa: { name: 'Free for all', goal: 20, time: 360 }, koth: { name: 'King of the Hill', goal: 100, time: 480, move: 45 } };
-const CAP = 12, HP = 100, SH = 50, DASH_CD = 9, DASHES = 2, REST = 8, REGEN = 3, BOTS = 4, SKILL = { off: 0, easy: .2, normal: .48, hard: .8 }, HOP_STEP = .8, HOP_MAX = 7.2;
+const CAP = 12, HP = 100, SH = 50, DASH_CD = 9, DASHES = 2, REST = 8, REGEN = 3, BOTS = { ffa: 4, koth: 8 }, // 4 bots in free for all, 4 on each team in King of the Hill
+  MOST = 14, SKILL = { off: 0, easy: .2, normal: .48, hard: .8 }, HOP_STEP = .8, HOP_MAX = 7.2;
 
 /* ---------- settings ---------- */
 const set = { name: '', sens: 0.45, fov: 103, vol: 0.7, gfx: 'low', bots: 'normal', gun: 'ak', mode: 'ffa', xType: 'cross', xColor: '#7dffb2', xSize: 7, xThick: 2, xGap: 3, xAlpha: 1, xOut: 'on', xMove: 'on', binds: {} };
@@ -78,20 +79,14 @@ function setBots(v, tell = true) {
 function useBots(v) { if (match.bl === v) return; match.bl = v; for (const e of ents.values()) if (e.bot && e.brain) e.brain.skill = SKILL[v]; botNews(); }
 function botNews() { say('', match.bl === 'off' ? 'Bots turned off' : 'Bots set to ' + match.bl, 2.2); }
 function hostTick(dt) {
-  const R = RULES[match.mode], hs = humans(), bots = [...ents.values()].filter(e => e.bot), want = match.bl === 'off' ? 0 : Math.min(BOTS, Math.max(0, CAP - hs.length));
-  if (bots.length > want) { // a person took a place: remove a bot from the fuller team, weakest score first
-    const c = [0, 0]; for (const e of ents.values()) c[e.team]++; const big = c[0] > c[1] ? 0 : 1;
-    drop(bots.sort((a, b) => (match.mode === 'koth' ? (b.team === big) - (a.team === big) : 0) || a.kills - b.kills)[0]);
-  }
+  const R = RULES[match.mode], hs = humans(), bots = [...ents.values()].filter(e => e.bot), want = match.bl === 'off' ? 0 : Math.min(BOTS[match.mode], Math.max(0, MOST - hs.length) & (match.mode === 'koth' ? ~1 : ~0));
+  const nb = [0, 0]; for (const b of bots) nb[b.team]++; const more = nb[0] > nb[1] ? 0 : 1; // bots are split evenly, people even themselves out in sync()
+  if (bots.length > want) drop(bots.filter(b => match.mode !== 'koth' || b.team === more).sort((a, b) => a.kills - b.kills)[0]);
   else if (bots.length < want) {
     let i = 0; while (ents.has('b' + i)) i++;
     const used = new Set(bots.map(b => b.ni)); let ni = 0; do ni = rnd() * Bots.names.length | 0; while (used.has(ni));
-    const all = [...ents.values()], t0 = all.filter(e => e.team === 0).length;
-    const b = mk('b' + i, { bot: true, mine: true, ni, name: Bots.names[ni], color: i + 1, team: t0 * 2 > all.length ? 1 : 0, brain: Bots.newBrain(clamp(SKILL[match.bl] + (rnd() - .5) * .2, 0, 1)) }); spawn(b);
-  } else if (match.mode === 'koth') { // keep teams even with bots
-    const c = [0, 0]; for (const e of ents.values()) c[e.team]++; const big = c[0] > c[1] ? 0 : 1;
-    if (c[big] - c[1 - big] > 1) { const b = bots.find(b => b.team === big); if (b) { b.team = 1 - big; spawn(b); } }
-  }
+    spawn(mk('b' + i, { bot: true, mine: true, ni, name: Bots.names[ni], color: i + 1, team: nb[0] === nb[1] ? i % 2 : 1 - more, brain: Bots.newBrain(clamp(SKILL[match.bl] + (rnd() - .5) * .2, 0, 1)) }));
+  } else if (match.mode === 'koth' && nb[more] - nb[1 - more] > 1) { const b = bots.find(b => b.team === more); b.team = 1 - more; spawn(b); }
   if (match.ph === 'play' && ents.size < 2) return; // alone: the clock and scoring wait for someone to join
   match.left -= dt;
   if (match.ph === 'end') { if (match.left <= 0) fresh(); return; }
@@ -367,8 +362,8 @@ function sync(dt) {
   }
   for (const e of [...ents.values()]) if (!live.has(e.id) && !(e.bot && (host || !hp))) drop(e);
   for (const k of [...seen.keys()]) if (!others.some(p => p.peer === k)) seen.delete(k);
-  if (match.mode === 'koth' && humans().length === ents.size && (evenT += dt) > 1.5) { evenT = 0;
-    const n = [0, 0]; for (const e of ents.values()) n[e.team]++;
+  if (match.mode === 'koth' && (evenT += dt) > 1.5) { evenT = 0;
+    const n = [0, 0]; for (const e of humans()) n[e.team]++;
     if (n[me.team] - n[1 - me.team] > 1 && others.every(p => { const e = ents.get(p.peer); return !e || e.team !== me.team || num(p.presence.j) < joinT || (num(p.presence.j) === joinT && p.peer < pid); })) { me.team = 1 - me.team; spawn(me); say('Teams evened up', 'You switched sides. Your team is still blue.', 3); }
   }
   acc += dt; if (acc > .045) { acc = 0;

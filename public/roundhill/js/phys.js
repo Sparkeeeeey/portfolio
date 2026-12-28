@@ -68,11 +68,11 @@ const cyl = (o, d, e, r, y0, y1) => {
   const t = (-b - Math.sqrt(q)) / a, y = o.y + d.y * t - e.y; return t > 0 && y >= y0 && y <= y1 ? t : null;
 };
 const sph = (o, d, x, y, z, r) => { const ox = o.x - x, oy = o.y - y, oz = o.z - z, b = ox * d.x + oy * d.y + oz * d.z, q = b * b - (ox * ox + oy * oy + oz * oz - r * r); if (q < 0) return null; const t = -b - Math.sqrt(q); return t > 0 ? t : null; };
-// Flat top of the body, for shots from above
-const lid = (o, d, e, r, y) => { if (d.y >= -1e-6) return null; const t = (e.y + y - o.y) / d.y; return t > 0 && Math.hypot(o.x + d.x * t - e.x, o.z + d.z * t - e.z) <= r ? t : null; };
-// Ray against one character: {t, part:'head'|'body'} or null. A cylinder with a small ball for a head, the same shapes that are drawn.
+// Rounded end of the body: a ball squashed to height ry
+const dome = (o, d, x, y, z, r, ry) => { const k = r / ry, ox = o.x - x, oy = (o.y - y) * k, oz = o.z - z, dy = d.y * k, a = d.x * d.x + dy * dy + d.z * d.z, b = ox * d.x + oy * dy + oz * d.z, q = b * b - a * (ox * ox + oy * oy + oz * oz - r * r); if (q < 0) return null; const t = (-b - Math.sqrt(q)) / a; return t > 0 ? t : null; };
+// Ray against one character: {t, part:'head'|'body'} or null. Straight middle, round ends, small ball head: the same shapes that are drawn.
 function rayBody(o, d, e) {
-  const c = e.crouch ? 0.72 : 1, hits = [[sph(o, d, e.x, e.y + 1.27 * c, e.z, 0.18), 'head'], [cyl(o, d, e, 0.36, 0.08 * c, 1.1 * c), 'body'], [lid(o, d, e, 0.36, 1.1 * c), 'body']];
+  const c = e.crouch ? 0.72 : 1, hits = [[sph(o, d, e.x, e.y + 1.27 * c, e.z, 0.18), 'head'], [cyl(o, d, e, 0.36, 0.36 * c, 0.82 * c), 'body'], [dome(o, d, e.x, e.y + 0.82 * c, e.z, 0.36, 0.28 * c), 'body'], [dome(o, d, e.x, e.y + 0.36 * c, e.z, 0.36, 0.28 * c), 'body']];
   let r = null; for (const [t, part] of hits) if (t != null && (!r || t < r.t)) r = { t, part }; return r;
 }
 const deg = Math.PI / 180;
