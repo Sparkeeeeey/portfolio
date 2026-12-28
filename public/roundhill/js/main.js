@@ -3,7 +3,9 @@
 const { P, W, MAP, Art, Sfx, Net, Bots } = G, $ = id => document.getElementById(id), WN = ['ak', 'pistol', 'knife'];
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v, lerp = (a, b, t) => a + (b - a) * t, rnd = Math.random, now = () => performance.now() / 1000;
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), num = (v, d = 0) => Number.isFinite(v) ? v : d, r2 = v => Math.round(v * 100) / 100, r3 = v => Math.round(v * 1000) / 1000;
-const COLORS = ['#d8452e', '#2f7fd6', '#f0a81e', '#8a4fd0', '#e8468f', '#18b3c4', '#f2f2ee', '#3b3f8f'], TEAM = [{ name: 'Red', c: '#d8452e' }, { name: 'Blue', c: '#2f7fd6' }];
+const COLORS = ['#d8452e', '#2f7fd6', '#f0a81e', '#8a4fd0', '#e8468f', '#18b3c4', '#f2f2ee', '#3b3f8f'];
+// Colours are relative to whoever is looking: you and your team are blue, every enemy is red
+const BLUE = '#2f7fd6', RED = '#d8452e', sideC = t => !me || t === me.team ? BLUE : RED;
 const RULES = { ffa: { name: 'Free for all', goal: 20, time: 360, fill: 6 }, koth: { name: 'King of the Hill', goal: 100, time: 480, fill: 8, move: 45 } };
 const CAP = 12, HP = 100, SH = 50, DASH_CD = 9, DASHES = 2, HOP_STEP = .8, HOP_MAX = 7.2, SKILL = { easy: .2, normal: .48, hard: .8 };
 
@@ -44,7 +46,7 @@ function mk(id, o = {}) {
   ents.set(id, e); return e;
 }
 function drop(e) { if (e.model) { scene.remove(e.model.group); e.model.dispose(); e.model = null; } ents.delete(e.id); }
-const css = e => match.mode === 'koth' ? TEAM[e.team].c : COLORS[e.color % COLORS.length];
+const css = e => e === me || (match.mode === 'koth' && me && e.team === me.team) ? BLUE : RED;
 const foe = (a, b) => a !== b && (match.mode === 'ffa' || a.team !== b.team);
 function dress(e) { const c = css(e); if (e.model && e.tint === c) return; if (e.model) { scene.remove(e.model.group); e.model.dispose(); } e.model = Art.makeCharacter(c); e.tint = c; e.model.group.traverse(o => { if (o.isMesh) o.castShadow = true; }); scene.add(e.model.group); e.model.group.visible = false; }
 function spawn(e) {
@@ -102,7 +104,7 @@ function endScreen() {
   if (shownEnd === match.id) { $('endt').textContent = 'Next round in ' + Math.max(0, Math.ceil(match.left)); return; }
   shownEnd = match.id; let win, txt;
   if (match.mode === 'ffa') { const l = leader(); win = l === me; txt = win ? 'You win' : l.name + ' wins'; }
-  else { const [a, b] = match.sc, t = a > b ? 0 : 1; win = a !== b && me.team === t; txt = Math.floor(a) === Math.floor(b) ? 'Draw' : TEAM[t].name + ' team wins'; }
+  else { const [a, b] = match.sc, t = a > b ? 0 : 1; win = a !== b && me.team === t; txt = Math.floor(a) === Math.floor(b) ? 'Draw' : (me.team === t ? 'Your team wins' : 'Enemy team wins'); }
   $('endh').textContent = txt; $('ends').textContent = `You: ${me.kills} kills, ${me.deaths} deaths`; $('end').hidden = false; Sfx.play(win ? 'win' : 'lose', null);
 }
 
@@ -364,8 +366,8 @@ const mm = $('map').getContext('2d'), mB = MAP.bounds, mS = 168 / Math.max(mB.x1
 $('map').width = 336; $('map').height = Math.ceil((mB.z1 - mB.z0) * mS * 2); $('map').style.height = $('map').height / 2 + 'px';
 function minimap() {
   mm.setTransform(1, 0, 0, 1, 0, 0); mm.clearRect(0, 0, 336, 336); mm.drawImage(base, 0, 0); mm.scale(2, 2); const X = x => (x - mB.x0) * mS, Z = z => (z - mB.z0) * mS;
-  if (match.mode === 'koth') { const z = MAP.zones[match.z]; mm.strokeStyle = match.own === 0 || match.own === 1 ? TEAM[match.own].c : '#fff'; mm.lineWidth = 2.5; mm.beginPath(); mm.arc(X(z.x), Z(z.z), z.r * mS, 0, 7); mm.stroke(); }
-  for (const e of ents.values()) { if (!e.alive || (e !== me && foe(me, e) && !(T - (e.loud || -9) < 1.2))) continue; mm.save(); mm.translate(X(e.x), Z(e.z)); mm.rotate(-e.yaw); mm.fillStyle = e === me ? '#fffdf4' : foe(me, e) ? '#d3202a' : css(e); mm.strokeStyle = '#10161a'; mm.lineWidth = 1; mm.beginPath(); mm.moveTo(0, -6); mm.lineTo(4.2, 4.5); mm.lineTo(-4.2, 4.5); mm.closePath(); mm.fill(); mm.stroke(); mm.restore(); }
+  if (match.mode === 'koth') { const z = MAP.zones[match.z]; mm.strokeStyle = match.own === 0 || match.own === 1 ? sideC(match.own) : '#fff'; mm.lineWidth = 2.5; mm.beginPath(); mm.arc(X(z.x), Z(z.z), z.r * mS, 0, 7); mm.stroke(); }
+  for (const e of ents.values()) { if (!e.alive || (e !== me && foe(me, e) && !(T - (e.loud || -9) < 1.2))) continue; mm.save(); mm.translate(X(e.x), Z(e.z)); mm.rotate(-e.yaw); mm.fillStyle = e === me ? '#fffdf4' : css(e); mm.strokeStyle = '#10161a'; mm.lineWidth = 1; mm.beginPath(); mm.moveTo(0, -6); mm.lineTo(4.2, 4.5); mm.lineTo(-4.2, 4.5); mm.closePath(); mm.fill(); mm.stroke(); mm.restore(); }
 }
 const proj = new THREE.Vector3(); let hudN = 0, slotOn = '', vigV = '';
 function hud(dt) {
@@ -375,14 +377,14 @@ function hud(dt) {
   $('dash').className = 'n' + me.dashN; $('dashf').style.transform = `scaleY(${me.dashN === DASHES ? 1 : (1 - me.dashCd / DASH_CD).toFixed(2)})`; txt('dasht', me.dashN ? dashKey : Math.ceil(me.dashCd));
   const t = Math.max(0, match.left | 0); txt('clock', match.ph === 'end' ? '0:00' : (t / 60 | 0) + ':' + String(t % 60).padStart(2, '0'));
   if (match.mode === 'ffa') { const l = [...ents.values()].filter(e => e !== me).sort((a, b) => b.kills - a.kills)[0]; txt('sa', me.kills); txt('sb', l ? l.kills : 0); txt('la', 'You'); txt('lb', l ? l.name : ''); $('sa').style.background = css(me); $('sb').style.background = l ? css(l) : '#555'; txt('sub', 'First to 20'); }
-  else { const m = me.team, s = match.sc; txt('sa', s[m] | 0); txt('sb', s[1 - m] | 0); txt('la', TEAM[m].name + ' (you)'); txt('lb', TEAM[1 - m].name); $('sa').style.background = TEAM[m].c; $('sb').style.background = TEAM[1 - m].c; txt('sub', match.own === 2 ? 'Contested' : match.own < 0 ? 'Ring is open' : (match.own === m ? 'Your team holds it' : TEAM[match.own].name + ' holds it')); }
+  else { const m = me.team, s = match.sc; txt('sa', s[m] | 0); txt('sb', s[1 - m] | 0); txt('la', 'Your team'); txt('lb', 'Enemies'); $('sa').style.background = BLUE; $('sb').style.background = RED; txt('sub', match.own === 2 ? 'Contested' : match.own < 0 ? 'Ring is open' : (match.own === m ? 'Your team holds it' : 'Enemies hold it')); }
   // crosshair: gap follows the real spread
   const px = clamp(spreadOf(me, w) / (cam.fov * Math.PI / 180) * innerHeight, 0, 80), gap = Math.round((set.xGap + (w.melee || set.xMove !== 'on' ? 0 : px * .8)) * 1) / 1; if (gap !== crossG) { crossG = gap; drawCross($('cross'), gap); } $('cross').style.opacity = me.alive && me.ads < .6 ? 1 : 0; $('dot').style.opacity = me.alive && me.ads >= .6 ? 1 : 0;
   if (sayT > 0 && (sayT -= dt) <= 0) $('say').hidden = true; if (mkT > 0 && (mkT -= dt) <= 0) $('mark').style.opacity = 0;
   for (let i = 0; i < 4; i++) { const h = hurts[i], a = h ? 1 - (T - h.t) : 0, q = hurtEl[i]; if (a > 0) { q.style.transform = `rotate(${(Math.atan2(h.x - me.x, -(h.z - me.z)) + look.yaw).toFixed(3)}rad)`; q.style.opacity = a.toFixed(2); q.on = 1; } else if (q.on) { q.style.opacity = 0; q.on = 0; } } while (hurts.length && T - hurts[0].t > 1.1) hurts.shift();
   { const v = me.alive ? (clamp((60 - me.hp) / 60, 0, 1) * .6 + clamp(.3 - (T - me.hurtAt), 0, .3) * .6).toFixed(2) : '0.00'; if (v !== vigV) $('vig').style.opacity = vigV = v; }
   if (!me.alive) txt('back', Math.max(0, Math.ceil(2.6 - (T - me.deadAt))));
-  const zm = $('zm'); if (match.mode === 'koth') { const z = MAP.zones[match.z]; proj.set(z.x, z.y + 2.4, z.z).project(cam); const beh = proj.z > 1; let x = (proj.x * (beh ? -1 : 1) * .5 + .5) * innerWidth, y = beh ? innerHeight * .82 : (-proj.y * .5 + .5) * innerHeight; if (beh) x = proj.x < 0 ? innerWidth - 60 : 60; zm.hidden = false; zm.style.transform = `translate(${clamp(x, 50, innerWidth - 50)}px,${clamp(y, 110, innerHeight - 130)}px) translate(-50%,-50%)`; zm.style.background = match.own === 0 || match.own === 1 ? TEAM[match.own].c : '#10161a'; txt('zd', Math.round(Math.hypot(z.x - me.x, z.z - me.z)) + ' m'); txt('zn', z.name); } else zm.hidden = true;
+  const zm = $('zm'); if (match.mode === 'koth') { const z = MAP.zones[match.z]; proj.set(z.x, z.y + 2.4, z.z).project(cam); const beh = proj.z > 1; let x = (proj.x * (beh ? -1 : 1) * .5 + .5) * innerWidth, y = beh ? innerHeight * .82 : (-proj.y * .5 + .5) * innerHeight; if (beh) x = proj.x < 0 ? innerWidth - 60 : 60; zm.hidden = false; zm.style.transform = `translate(${clamp(x, 50, innerWidth - 50)}px,${clamp(y, 110, innerHeight - 130)}px) translate(-50%,-50%)`; zm.style.background = match.own === 0 || match.own === 1 ? sideC(match.own) : '#10161a'; txt('zd', Math.round(Math.hypot(z.x - me.x, z.z - me.z)) + ' m'); txt('zn', z.name); } else zm.hidden = true;
   if (hudN++ % (set.gfx === 'high' ? 4 : 8) === 0) minimap(); if (hudN % 15 === 0) { drawList(); if (!$('board').hidden) drawBoard(); const c = MAP.callouts.find(c => me.x >= c.x0 && me.x <= c.x1 && me.z >= c.z0 && me.z <= c.z1); txt('place', c ? c.name : MAP.name); txt('net', Net.online ? `${humans().length} playing, ${Net.info().here} connected` : 'Offline, bots only'); }
 }
 
@@ -415,12 +417,12 @@ function tick(dt) {
   cam.rotation.set(clamp(look.pitch + me.rp, -1.55, 1.55), look.yaw + me.ry, me.alive ? 0 : .5);
   const fv = baseFov(), f2 = 2 * Math.atan(Math.tan(fv * Math.PI / 360) / lerp(1, W[me.weapon].adsZoom || 1, me.ads)) * 180 / Math.PI + (me.dashT > 0 ? 7 : 0), nf = lerp(cam.fov, f2, 1 - Math.exp(-dt * 24)); if (Math.abs(nf - cam.fov) > .01) { cam.fov = nf; cam.updateProjectionMatrix(); }
   vm.group.visible = me.alive; vm.update(dt, { speed: sp, ground: me.ground, ads: me.ads, swayX: sway[0], swayY: sway[1] }); sway = [0, 0]; Sfx.listener(cam.position.x, cam.position.y, cam.position.z, look.yaw);
-  if (zone) { ring.visible = true; ring.position.set(zone.x, zone.y, zone.z); ring.scale.set(zone.r, 1, zone.r); const c = match.own === 0 || match.own === 1 ? TEAM[match.own].c : match.own === 2 ? '#ffdf5a' : '#ffffff'; ring.children.forEach(m => m.material.color.set(c)); if (match.z !== lastZ) { if (lastZ >= 0) { say('Hill moved', zone.name, 2.5); Sfx.play('count', null); } lastZ = match.z; } if (match.own !== lastOwn) { if (match.own === me.team) Sfx.play('zoneMine', null, .7); lastOwn = match.own; } if ((zTick += dt) > 1) { zTick = 0; if (match.own === 0 || match.own === 1) Sfx.play('zoneTick', null, .25); } } else ring.visible = false;
+  if (zone) { ring.visible = true; ring.position.set(zone.x, zone.y, zone.z); ring.scale.set(zone.r, 1, zone.r); const c = match.own === 0 || match.own === 1 ? sideC(match.own) : match.own === 2 ? '#ffdf5a' : '#ffffff'; ring.children.forEach(m => m.material.color.set(c)); if (match.z !== lastZ) { if (lastZ >= 0) { say('Hill moved', zone.name, 2.5); Sfx.play('count', null); } lastZ = match.z; } if (match.own !== lastOwn) { if (match.own === me.team) Sfx.play('zoneMine', null, .7); lastOwn = match.own; } if ((zTick += dt) > 1) { zTick = 0; if (match.own === 0 || match.own === 1) Sfx.play('zoneTick', null, .25); } } else ring.visible = false;
   endScreen(); hud(dt);
 }
 function menuCam(dt) {
   menuA += dt * .06; const z = MAP.zones[0], yw = .5 + Math.sin(menuA) * .5; vm.group.visible = false; ring.visible = false;
-  if (!hero) { hero = Art.makeCharacter(COLORS[0]); scene.add(hero.group); }
+  if (!hero) { hero = Art.makeCharacter(BLUE); scene.add(hero.group); }
   hero.group.visible = true; hero.group.position.set(z.x, z.y, z.z); hero.group.rotation.y = yw + Math.PI - .35; hero.update(dt, { vx: 0, vz: 0, yaw: hero.group.rotation.y, pitch: 0, crouch: false, ground: true, weapon: 'ak' });
   const wide = innerWidth > 820; cam.position.set(z.x + Math.sin(yw + Math.PI) * -3.1, z.y + 1.35, z.z + Math.cos(yw + Math.PI) * -3.1); cam.rotation.set(-.04, yw + (wide ? .38 : 0), 0); if (cam.fov !== 55) { cam.fov = 55; cam.updateProjectionMatrix(); }
 }
@@ -440,7 +442,7 @@ async function start() {
   const c = [0, 0], cols = new Set(); for (const p of Net.peers()) if (!p.sameTab && p.presence.a) { c[p.presence.a[12] ? 1 : 0]++; cols.add(p.presence.c); }
   let col = 0; while (cols.has(col) && col < 7) col++;
   me = mk('me', { mine: true, name: set.name, color: col, team: c[0] > c[1] ? 1 : 0 }); if (hero) hero.group.visible = false;
-  playing = true; spawn(me); camY = me.y; document.body.className = 'in'; b.disabled = false; b.textContent = 'Play'; pause(!locked); say(RULES[match.mode].name, match.mode === 'ffa' ? 'First to 20 kills' : `You are on the ${TEAM[me.team].name} team. Hold the ring.`, 3.5);
+  playing = true; spawn(me); camY = me.y; document.body.className = 'in'; b.disabled = false; b.textContent = 'Play'; pause(!locked); say(RULES[match.mode].name, match.mode === 'ffa' ? 'First to 20 kills' : 'Your team is blue, enemies are red. Hold the ring.', 3.5);
 }
 async function quit() { playing = false; for (const e of [...ents.values()]) drop(e); me = null; document.body.className = ''; for (const i of ['pause', 'dead', 'end', 'board', 'say']) $(i).hidden = true; if (document.pointerLockElement) document.exitPointerLock(); free = locked = false; feed.textContent = ''; await Net.leave(); }
 const bind = (id, k, f) => { const e = $(id); e.value = set[k]; const o = e.parentElement.querySelector('output'), show = () => { if (o) o.textContent = set[k]; }; show(); e.addEventListener('input', () => { set[k] = e.type === 'range' || e.type === 'number' ? num(+e.value, set[k]) : e.value; show(); save(); f && f(); }); };
