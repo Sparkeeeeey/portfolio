@@ -123,10 +123,19 @@ const retro = {
     m.tube([[0.026, 0, -0.07], [0.034, 0.008, -0.13], [0.03, 0.004, -0.2]], 0.0035, c.stripe, 8); return { main: m };
   },
 };
+// Special shape: the handle carries on into a guard that sweeps under the hand, round the front and back to the stock, with studs along it and a flared muzzle
+const GUARD = { ak: [[[-0.098, 0.066], [-0.122, 0.012], [-0.108, -0.055], [-0.05, -0.098], [0.012, -0.09]], [[-0.098, 0.066], [-0.118, 0.13], [-0.085, 0.215], [-0.025, 0.3]], 0.031], sniper: [[[-0.098, 0.066], [-0.122, 0.012], [-0.108, -0.055], [-0.05, -0.098], [0.012, -0.09]], [[-0.098, 0.066], [-0.118, 0.13], [-0.095, 0.215], [-0.045, 0.3]], 0.034],
+  shotgun: [[[-0.086, 0.07], [-0.112, 0.015], [-0.1, -0.05], [-0.05, -0.088], [0.004, -0.08]], [[-0.086, 0.07], [-0.11, 0.13], [-0.095, 0.2], [-0.055, 0.262]], 0], pistol: [[[-0.09, 0.044], [-0.112, -0.005], [-0.092, -0.062], [-0.04, -0.088], [0.012, -0.075]], [[-0.09, 0.044], [-0.086, 0.078], [-0.045, 0.094], [0.018, 0.078]], 0.027], knife: [[[0, 0.098], [-0.058, 0.094], [-0.084, 0.035], [-0.07, -0.035], [-0.012, -0.072]], null, 0] };
+function guard(w, m, c) {
+  const [front, back, bell] = GUARD[w], r = w === 'knife' || w === 'pistol' ? 0.0062 : 0.0075;
+  for (const path of [front, back]) if (path) { for (const x of [-0.011, 0, 0.011]) m.tube(path.map(([y, z]) => [x, y, z]), r, x ? c.trim : c.stripe, 20); path.slice(1, -1).forEach(([y, z]) => { for (const s of [-1, 1]) m.ball(0.0062, c.lamp, s * 0.019, y, z, 1, 1, 1, 8); }); const [y, z] = path[path.length - 1]; m.ball(0.0145, c.trim, 0, y, z, 1.1, 1, 1, 10); }
+  if (bell) { const [, y, z] = TIP[w]; m.rod([0, y, z + 0.075], [0, y, z + 0.004], bell * 0.72, bell * 1.35, c.trim, false, 14); m.rod([0, y, z + 0.012], [0, y, z + 0.002], bell * 1.42, bell * 1.42, c.lamp, false, 14); }
+}
 // A skin is the same gun in other colours (see js/skins.js). code '' is the default look
 function partsOf(w, code) {
   const k = code && G.Skins && G.Skins.unpack(code); if (!k) return retro[w](LOOK);
   const [body, panel, stripe, metal, dark, trim, grip, light] = k.c, p = retro[w]({ body, panel, stripe, metal, dark, trim, grip, lamp: lamp(light, 0.8 + k.glow / 15 * 1.4), club: body });
+  if (k.shape) guard(w, p.main, { trim, stripe, metal, lamp: lamp(light, 0.8 + k.glow / 15 * 1.4) });
   if (k.pat) { const two = new T.Color(k.two).convertSRGBToLinear(), z0 = TIP[w][2], z1 = 0.2; for (const q in p) { const { p: P, c: C } = p[q]; for (let i = 0; i < C.length; i += 3) {
     const v = (i / 3 / 36 | 0) * 12.9898, m = k.pat === 1 ? clamp((z1 - P[i + 2]) / (z1 - z0), 0, 1) * 0.85 : (Math.abs(Math.sin(v) * 43758.5) % 1 < 0.38 ? 0.9 : 0); C[i] = lerp(C[i], two.r, m); C[i + 1] = lerp(C[i + 1], two.g, m); C[i + 2] = lerp(C[i + 2], two.b, m); } } }
   return p;

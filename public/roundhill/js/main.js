@@ -218,7 +218,7 @@ function shotFx(e, wn, b, ends) {
   if (e === me) { vm.muzzle(tmp); vm.fire(false); } else if (e.model) { e.model.muzzle(tmp); e.model.fire(); } else return;
   const a = { x: tmp.x, y: tmp.y, z: tmp.z }; const tint = e === me ? 0xffd04d : foe(me, e) ? 0xff5a3c : 0x5ab4ff; if ((wn === 'ak' || wn === 'pistol')) fx.bolt(a, b, tint); else fx.tracer(a, b, tint, wn === 'sniper' ? 'heavy' : W[wn] && W[wn].pellets ? 'thin' : ''); if (W[wn] && W[wn].pellets) for (let k = 1; k < 7; k++) { // the other pellets: real ones for your own shots, a matching spray for others
     if (ends) fx.tracer(a, ends[k], tint, 'thin'); else { const l = Math.min(12, Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z)), u = l / (Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z) || 1), j = () => (rnd() - .5) * l * .11; fx.tracer(a, { x: a.x + (b.x - a.x) * u + j(), y: a.y + (b.y - a.y) * u + j(), z: a.z + (b.z - a.z) * u + j() }, tint, 'thin'); } }
-  if (e !== me) fx.flash(a); Sfx.play(wn, e === me ? null : e); noises.push({ x: e.x, z: e.z, t: T, id: e.id });
+  if (e !== me) fx.flash(a); { const deep = Skins.shaped(e === me ? Skins.look() : e.skin), at = e === me ? null : e; Sfx.play(wn, at, 1, deep ? .6 : 1); if (deep) Sfx.play('deep', at, wn === 'pistol' ? .6 : wn === 'ak' ? .8 : 1); } noises.push({ x: e.x, z: e.z, t: T, id: e.id });
 }
 function stab(e, alt) {
   const w = W.knife, o = eyeOf(e); let r = null, bd = null;
@@ -760,7 +760,7 @@ function drawTop() {
   const put = (id, n) => { $(id).replaceChildren(...l.slice(0, n).map(row), ...(my >= n ? [row(l[my], my)] : [])); }; put('toprows', 10); put('allrows', 100); $('topnone').hidden = $('allnone').hidden = l.length > 0;
   const m = Board.me; txt('ackills', m.k.toLocaleString('en-US')); txt('acreal', m.p.toLocaleString('en-US')); txt('acdeaths', m.d.toLocaleString('en-US')); txt('acbest', m.b); txt('acrank', my < 0 ? 'Not ranked yet' : `#${my + 1} of ${l.length}`); txt('acname', set.name || 'no name yet');
 }
-const wearSkin = () => vm.skin(Skins.look()); Skins.on(wearSkin); if (Skins.look()) wearSkin(); Skins.ui({ draw: c => Art.picture(renderer, 'ak', 420, 130, c), sound: n => { Sfx.init(); Sfx.play(n, null, .6); } });
+const wearSkin = () => vm.skin(Skins.look()); Skins.on(wearSkin); if (Skins.look()) wearSkin(); Skins.ui({ draw: c => Art.picture(renderer, 'ak', 420, 130, c), sound: n => { Sfx.init(); Sfx.play(n, null, .6); }, user: () => { const n = typed(); if (nameWrong(n)) return ''; if (n !== set.name) { set.name = n; save(); Board.name(n); } return n; } });
 Board.on(() => { drawTop(); if (!playing && document.activeElement !== $('name')) nameNote(); }); drawTop(); nameNote(); Board.ready.then(() => { if (!nameWrong(set.name)) Board.name(set.name); drawTop(); nameNote(); });
 document.querySelectorAll('.topopen').forEach(b => b.onclick = () => { drawTop(); txt('acsaid', ''); $('accode').value = ''; $('ranks').hidden = false; $('ranksx').focus(); }); $('ranksx').onclick = () => { $('ranks').hidden = true; };
 $('accopy').onclick = async () => { const c = Board.code(); if (!c) return txt('acsaid', 'This browser cannot make an account code.'); let ok = false; try { await navigator.clipboard.writeText(c); ok = true; } catch {} if (!ok) { $('accode').value = c; $('accode').select(); } txt('acsaid', ok ? 'Copied. Paste it on your other computer. Keep it private: anyone with it can play as you.' : 'Select the code and copy it. Keep it private.'); };

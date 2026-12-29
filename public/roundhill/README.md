@@ -18,4 +18,4 @@ The tutorial runs alone on its own channel-shaped course and never joins the lob
 
 Accounts and the all-time leaderboard are in `js/board.js`. There is no server: an account is a key pair kept in the browser, totals are signed with it, and open copies of the game pass the list to each other over their own channel.
 
-Gun skins, coin boxes and skin codes are in `js/skins.js`. They are built but switched off: set `OPEN` to `true` there to open them.
+Gun skins are in `js/skins.js`. Boxes are switched off: set `OPEN` to `true` there to open them. Special skins are unlocked with a code tied to one username; only its hash is stored.

@@ -107,6 +107,8 @@ const S = {
   hurt: [.36, 6, .5, 30, t => { for (let i = 0; i < 15; i++) { const a = Math.pow(R(), 1.6) * .22; t.hiss(a, rr(.0012, .004), 'bp', rr(1400, 4600), 1300, rr(1.2, 2.5), rr(.35, 1) * (1 - a * 2.8)); } t.thump(0, .018, 260, 150, .09, .012); }],
   // you go down: f, then a long falling ah
   fah: [3, 3, .85, 30, t => { t.hiss(0, .04, 'bp', 5200, 4200, .9, .16, .05).hiss(.02, .04, 'hp', 3200, 2600, .8, .04, .05).vowel(.11, 2.5, 182, 84, [[760, 7, 1.3], [1180, 8, 1], [2500, 9, .4], [3400, 9, .16]], 5, .05, .4, 1.2).yard(.55, 1.2); }],
+  // under the shot of a special skin: a long, low thud
+  deep: [.75, 3, 1, 60, t => { t.thump(0, .2, 118, 36, 2.6, .07).thump(0, .07, 210, 62, 1.6, .03).hiss(0, .12, 'lp', 620, 130, .8, 3.4).drive(2.2).yard(.7, 1.2); }],
   // a balloon going: a snap with no tail
   pop: [.3, 4, 1, 46, t => { t.crack(0, .45, 3.2).hiss(0, .011, 'hp', 2600, 1500, .8, 3).hiss(0, .03, 'bp', rr(900, 1250), 420, .8, 5).thump(0, .035, rr(460, 560), 150, 2, .012).drive(2.6).hiss(.012, .05, 'bp', 700, 300, .8, 1.2); }],
   death: [.8, 3, .65, 34, t => { t.thump(0, .07, 260, 90, 1.2, .03).hiss(0, .06, 'lp', 1500, 300, .8, 5, .003).drive(1.6).thump(.2, .035, 190, 100, .6, .015).hiss(.2, .025, 'lp', 1000, 400, .8, 1.8).yard(.4); }],
@@ -160,7 +162,7 @@ function take(name) {
 }
 // Played over everything: straight to the volume knob, past the leveller, while the rest of the game dips for a moment
 const LOUD = { kill: 1 };
-function play(name, pos, gain = 1) {
+function play(name, pos, gain = 1, rate = 1) { // rate below 1 plays it slower and deeper
   const s = S[name]; if (!ctx || !s || !(gain > 0)) return; const range = s[3]; let g = gain * s[2], pan = 0, cut = 0;
   if (pos) {
     const dx = pos.x - ear.x, dy = (pos.y || 0) - ear.y, dz = pos.z - ear.z, d = Math.hypot(dx, dy, dz); if (d > range) return;
@@ -168,7 +170,7 @@ function play(name, pos, gain = 1) {
   }
   if (g < .004 || live > 32) return;
   try {
-    const n = ctx.createBufferSource(), v = ctx.createGain(); n.buffer = take(name); n.playbackRate.value = SIZE[name] ? climb(name, pos ? pos.id || 'x' : '') : S[name][1] > 1 ? .975 + Math.random() * .05 : 1; v.gain.value = g; n.connect(v); let end = v;
+    const n = ctx.createBufferSource(), v = ctx.createGain(); n.buffer = take(name); n.playbackRate.value = SIZE[name] ? climb(name, pos ? pos.id || 'x' : '') : S[name][1] > 1 ? .975 + Math.random() * .05 : 1; n.playbackRate.value *= rate; v.gain.value = g; n.connect(v); let end = v;
     if (cut) { const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.Q.value = .5; f.frequency.value = cut; end.connect(f); end = f; if (ctx.createStereoPanner) { const p = ctx.createStereoPanner(); p.pan.value = pan; end.connect(p); end = p; } }
     if (LOUD[name] && !pos) { v.gain.value = LOUD[name] * gain; end.connect(master); const q = out.gain, t = ctx.currentTime; q.cancelScheduledValues(t); q.setTargetAtTime(.35, t, .01); q.setTargetAtTime(1, t + .75, .12); } else end.connect(out); live++; n.onended = () => { live = Math.max(0, live - 1); end.disconnect(); }; n.start();
   } catch { /* audio must never stop the game */ }
