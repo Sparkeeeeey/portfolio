@@ -10,11 +10,11 @@ const int = v => Number.isInteger(v) && v >= 0 && v <= TOP, body = r => new Text
 const ok = r => r && typeof r === 'object' && typeof r.i === 'string' && /^[\w-]{86}$/.test(r.i) && typeof r.n === 'string' && r.n.length <= 14 && int(r.k) && int(r.p) && int(r.d) && int(r.b) && r.p <= r.k && r.b <= r.k && Number.isInteger(r.t) && r.t < Date.now() + 864e5 && (r.c === undefined || Number.isInteger(r.c) && r.c > 0 && r.c <= r.t) && typeof r.s === 'string' && /^[\w-]{86}$/.test(r.s);
 const pick = r => ({ i: r.i, n: r.n, k: r.k, p: r.p, d: r.d, b: r.b, t: r.t, s: r.s, ...(r.c ? { c: r.c } : {}) });
 const pub = i => ({ kty: 'EC', crv: 'P-256', x: i.slice(0, 43), y: i.slice(43) });
-// me: i = public key, n = name, k = kills, p = kills on real players, d = deaths, b = best streak, t = when it last changed, c = when this name was taken: the earliest owner keeps it
+// me: i = public key, n = name, k = kills with bots, p = kills on real players (what the board ranks and shows), d = deaths, b = best streak, t = when it last changed, c = when this name was taken: the earliest owner keeps it
 const list = new Map(), me = { i: '', n: 'Player', k: 0, p: 0, d: 0, b: 0, t: 0, s: '' }; let priv = null, jwk = null, subs = [], ready;
 const tell = () => subs.forEach(f => f());
 for (const r of load(LIST, [])) if (ok(r)) list.set(r.i, r);
-const store = () => { const a = [...list.values()].sort((x, y) => y.k - x.k); for (const r of a.splice(MAX)) if (r.i !== me.i) list.delete(r.i); keep(LIST, a); };
+const store = () => { const a = [...list.values()].sort((x, y) => y.p - x.p || y.k - x.k); for (const r of a.splice(MAX)) if (r.i !== me.i) list.delete(r.i); keep(LIST, a); };
 const save = () => keep(KEY, { jwk, r: pick(me) });
 async function use(j) { priv = await crypto.subtle.importKey('jwk', { ...j, key_ops: ['sign'], ext: true }, ALG, true, ['sign']); jwk = { kty: 'EC', crv: 'P-256', d: j.d, x: j.x, y: j.y }; me.i = j.x + j.y; }
 async function begin() {
@@ -31,7 +31,7 @@ let signT = 0;
 async function sign() { save(); if (!priv || !me.k && !me.c) return; const r = { ...pick(me), t: Math.max(Date.now(), me.t + 1) }; r.s = b64(await crypto.subtle.sign(SIG, priv, body(r))); me.t = r.t; me.s = r.s; list.set(me.i, r); store(); save(); tell(); post({ r: [r] }); }
 const changed = () => { save(); tell(); if (!signT) signT = setTimeout(() => { signT = 0; sign(); }, 2500); };
 async function learn(rs) {
-  let c = false; for (const x of rs.slice(0, 12)) { if (!ok(x)) continue; const r = pick(x), o = list.get(r.i); if (o && o.t >= r.t || (!o && list.size >= MAX && r.k <= Math.min(...[...list.values()].map(v => v.k)))) continue;
+  let c = false; for (const x of rs.slice(0, 12)) { if (!ok(x)) continue; const r = pick(x), o = list.get(r.i); if (o && o.t >= r.t || (!o && list.size >= MAX && r.p <= Math.min(...[...list.values()].map(v => v.p)))) continue;
     try { if (!await crypto.subtle.verify(SIG, await crypto.subtle.importKey('jwk', pub(r.i), ALG, true, ['verify']), raw(r.s), body(r))) continue; } catch { continue; }
     if (r.i === me.i) { if (grow(r)) changed(); continue; } list.set(r.i, r); c = true; }
   if (c) { store(); tell(); }
@@ -40,7 +40,7 @@ async function learn(rs) {
 /* ---------- passing the list around: say what I have, get what I am missing ---------- */
 let ws = null, back = 1500, askT = 0, owe = new Map(), oweT = 0;
 const post = m => { if (ws && ws.readyState === 1 && ws.bufferedAmount < 40000) try { ws.send(JSON.stringify({ b: 1, ...m })); } catch {} };
-const ask = () => { askT = Date.now(); post({ q: [...list.values()].sort((a, b) => b.k - a.k).slice(0, 200).map(r => [r.i.slice(0, 12), r.t]) }); };
+const ask = () => { askT = Date.now(); post({ q: [...list.values()].sort((a, b) => b.p - a.p || b.k - a.k).slice(0, 200).map(r => [r.i.slice(0, 12), r.t]) }); };
 function pay() { oweT = 0; const a = [...owe.values()].slice(0, 8); for (const r of a) owe.delete(r.i); if (a.length) post({ r: a }); if (owe.size) oweT = setTimeout(pay, 700); }
 function open() {
   if (!URL_ || !C || ws) return; let s; try { s = new WebSocket(URL_ + '?announce=true'); } catch { return; } ws = s;
@@ -52,7 +52,7 @@ function open() {
   s.onclose = s.onerror = () => { if (ws !== s) return; ws = null; setTimeout(open, back + Math.random() * 1000); back = Math.min(60000, back * 2); };
 }
 G.Board = {
-  me, on: f => subs.push(f), top: () => [...list.values()].filter(r => r.k > 0 && r.i !== me.i).concat(me.k ? [me] : []).sort((a, b) => b.k - a.k || a.d - b.d),
+  me, on: f => subs.push(f), top: () => [...list.values()].filter(r => r.p > 0 && r.i !== me.i).concat(me.p ? [me] : []).sort((a, b) => b.p - a.p || a.d - b.d),
   kill(person, run) { me.k = Math.min(TOP, me.k + 1); if (person) me.p++; me.b = Math.max(me.b, Math.min(me.k, run | 0)); changed(); }, death() { me.d = Math.min(TOP, me.d + 1); changed(); },
   // taken by somebody else? Mine if I had it first
   taken(n) { const h = holder(n); return !!h && !(same(n) === same(me.n) && me.c && since(me) <= since(h)); },

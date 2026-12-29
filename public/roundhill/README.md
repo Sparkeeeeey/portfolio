@@ -17,6 +17,6 @@ The guns are original designs built in `js/art.js` (`LOOK` for colours, `retro` 
 The tutorial runs alone on its own channel-shaped course and never joins the lobby. Course and lessons are in `js/tutor.js`.
 The practice range runs alone too: yard, bot modes and scoring are in `js/range.js`. Its bot menu is the `#yard` dialog.
 
-Accounts and the all-time leaderboard are in `js/board.js`. There is no server: an account is a key pair kept in the browser, totals are signed with it, and open copies of the game pass the list to each other over their own channel.
+Accounts and the all-time leaderboard are in `js/board.js`. It ranks kills on real players only. There is no server: an account is a key pair kept in the browser, totals are signed with it, and open copies of the game pass the list to each other over their own channel.
 
 Gun skins are in `js/skins.js`. Boxes are switched off: set `OPEN` to `true` there to open them. Special skins are unlocked with a code tied to one username; only its hash is stored.

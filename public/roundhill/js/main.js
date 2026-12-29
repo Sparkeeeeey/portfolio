@@ -162,7 +162,7 @@ function onKill(vid, by, w, part, aid = []) {
   if (a === me && v !== me) { Sfx.play('kill', null); marker('kill'); say('', (part === 'head' ? 'Headshot: ' : 'Eliminated: ') + v.name + (tut ? '' : `  +${v.bot ? 10 : 20} points`), 1.6); }
   if (v === me) { tip('dtip'); deathCam(); $('dead').hidden = false; $('killer').textContent = a && a !== me ? a.name : 'yourself'; $('killw').textContent = a ? `${W[w] ? W[w].name : ''}${part === 'head' ? ', headshot' : ''}, ${Math.max(0, Math.ceil(a.hp + a.shield + (a.boost || 0)))} health left` : ''; keys.ads = false; }
   if (!tut) { if (a === me && v !== me) { Board.kill(!v.bot, (me.run | 0) + 1); Skins.earn(v.bot ? 10 : 20); } if (v === me) Board.death(); }
-  const all = e => !tut && e && !e.bot ? [['\u2605' + (e === me ? Board.me.k : e.all | 0).toLocaleString('en-US'), '', 'all']] : []; // people show their all-time kills
+  const all = e => !tut && e && !e.bot ? [['\u2605' + (e === me ? Board.me.p : e.all | 0).toLocaleString('en-US'), '', 'all']] : []; // people show their all-time kills
   feedLine([[a ? a.name : '?', a && css(a)], ...(a === v ? [] : all(a)), ...help.flatMap(e => [['+', '', 'w'], [e.name, css(e), 'aid']]), [(W[w] ? W[w].name : '') + (part === 'head' ? ' headshot' : ''), '', 'w'], [v.name, css(v)], ...all(v)], a === me || v === me); if (!tut) streaks(v, a);
 }
 function strike(a, v, dmg, part, w, p) {
@@ -472,7 +472,7 @@ function sync(dt) {
     if (n[me.team] - n[1 - me.team] > 1 && others.every(p => { const e = ents.get(p.peer); return !e || e.team !== me.team || num(p.presence.j) < joinT || (num(p.presence.j) === joinT && p.peer < pid); })) { me.team = 1 - me.team; spawn(me); say('Teams evened up', 'You switched sides. Your team is still blue.', 3); }
   }
   acc += dt; if (acc > .045) { acc = 0;
-    const o = { n: set.name, r: me.run | 0, t: Board.me.k, g: Skins.look() || null, c: me.color, j: joinT, a: enc(me), s: evS.slice(), h: evH.slice(), idle: null };
+    const o = { n: set.name, r: me.run | 0, t: Board.me.p, g: Skins.look() || null, c: me.color, j: joinT, a: enc(me), s: evS.slice(), h: evH.slice(), idle: null };
     if (host) { o.m = { id: match.id, mode: match.mode, left: r2(match.left), ph: match.ph, z: match.z, zt: r2(match.zt), sc: match.sc.map(r2), own: match.own, pk: match.pk, bl: match.bl }; o.b = [...ents.values()].filter(e => e.bot).map(e => [e.id, e.ni, e.color, ...enc(e)]); }
     Net.send(o); }
 }
@@ -579,7 +579,7 @@ function drawList() {
 function board(on) { $('board').hidden = !on; if (on) drawBoard(); }
 function drawBoard() {
   const l = [...ents.values()].sort((a, b) => (match.mode === 'koth' ? a.team - b.team : 0) || b.kills - a.kills || a.deaths - b.deaths);
-  $('rows').replaceChildren(...l.map(e => { const tr = document.createElement('tr'); if (e === me) tr.className = 'me'; for (const [v, c] of [[e.name, css(e)], [e.kills], [e.aids | 0], [e.deaths], [e.bot ? '' : (e === me ? Board.me.k : e.all | 0).toLocaleString('en-US')]]) { const td = document.createElement('td'); td.textContent = v; if (c) { const i = document.createElement('i'); i.style.background = c; td.prepend(i); const tt = titleOf(e.run); if (tt) { const s = document.createElement('small'); s.textContent = tt; td.append(s); } } tr.append(td); } return tr; }));
+  $('rows').replaceChildren(...l.map(e => { const tr = document.createElement('tr'); if (e === me) tr.className = 'me'; for (const [v, c] of [[e.name, css(e)], [e.kills], [e.aids | 0], [e.deaths], [e.bot ? '' : (e === me ? Board.me.p : e.all | 0).toLocaleString('en-US')]]) { const td = document.createElement('td'); td.textContent = v; if (c) { const i = document.createElement('i'); i.style.background = c; td.prepend(i); const tt = titleOf(e.run); if (tt) { const s = document.createElement('small'); s.textContent = tt; td.append(s); } } tr.append(td); } return tr; }));
   txt('bhead', RULES[match.mode].name + (Net.online ? ', online' : ', offline'));
 }
 const mm = $('map').getContext('2d'), mB = MAP.bounds, mS = 168 / Math.max(mB.x1 - mB.x0, mB.z1 - mB.z0), base = document.createElement('canvas'); {
@@ -789,9 +789,9 @@ drawBinds(); recross();
 $('name').value = set.name; $('name').addEventListener('input', () => nameNote()); $('name').addEventListener('change', () => { if (nameNote()) return; set.name = typed(); save(); Board.name(set.name); });
 /* ---------- all-time leaderboard and account: the numbers live in js/board.js ---------- */
 function drawTop() {
-  const l = Board.top(), my = l.indexOf(Board.me), row = (r, i) => { const tr = document.createElement('tr'); if (r === Board.me) tr.className = 'me'; for (const v of [i + 1, r.n, r.k.toLocaleString('en-US')]) { const td = document.createElement('td'); td.textContent = v; tr.append(td); } return tr; };
+  const l = Board.top(), my = l.indexOf(Board.me), row = (r, i) => { const tr = document.createElement('tr'); if (r === Board.me) tr.className = 'me'; for (const v of [i + 1, r.n, r.p.toLocaleString('en-US')]) { const td = document.createElement('td'); td.textContent = v; tr.append(td); } return tr; };
   const put = (id, n) => { $(id).replaceChildren(...l.slice(0, n).map(row), ...(my >= n ? [row(l[my], my)] : [])); }; put('toprows', 10); put('allrows', 100); $('topnone').hidden = $('allnone').hidden = l.length > 0;
-  const m = Board.me; txt('ackills', m.k.toLocaleString('en-US')); txt('acreal', m.p.toLocaleString('en-US')); txt('acdeaths', m.d.toLocaleString('en-US')); txt('acbest', m.b); txt('acrank', my < 0 ? 'Not ranked yet' : `#${my + 1} of ${l.length}`); txt('acname', set.name || 'no name yet');
+  const m = Board.me; txt('ackills', m.p.toLocaleString('en-US')); txt('acbots', (m.k - m.p).toLocaleString('en-US')); txt('acdeaths', m.d.toLocaleString('en-US')); txt('acbest', m.b); txt('acrank', my < 0 ? 'Not ranked yet' : `#${my + 1} of ${l.length}`); txt('acname', set.name || 'no name yet');
 }
 const wearSkin = () => vm.skin(Skins.look()); Skins.on(wearSkin); if (Skins.look()) wearSkin(); Skins.ui({ draw: c => Art.picture(renderer, 'ak', 420, 130, c), sound: n => { Sfx.init(); Sfx.play(n, null, .6); }, user: () => { const n = typed(); if (nameWrong(n)) return ''; if (n !== set.name) { set.name = n; save(); Board.name(n); } return n; } });
 Board.on(() => { drawTop(); if (!playing && document.activeElement !== $('name')) nameNote(); }); drawTop(); nameNote(); Board.ready.then(() => { if (!nameWrong(set.name)) Board.name(set.name); drawTop(); nameNote(); });
