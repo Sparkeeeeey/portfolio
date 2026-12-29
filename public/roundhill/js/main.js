@@ -177,7 +177,7 @@ const tmp = new THREE.Vector3();
 const eyeOf = e => ({ x: e.x, y: e.y + (e.eye || P.EYE(e.crouch)), z: e.z });
 function spreadOf(e, w) {
   const sp = Math.hypot(e.vx, e.vz) / w.run; let s = w.spread + e.bloom;
-  if (!e.ground) s += w.moveSpread * 1.5; else if (sp > .3) s += w.moveSpread * Math.min(1, (sp - .3) * 1.6);
+  if (!e.ground) s += w.moveSpread * (e.bot ? 2.4 : 1.5); else if (sp > .3) s += w.moveSpread * Math.min(1, (sp - .3) * 1.6);
   if (w.scope) return s - w.spread * Math.min(1, e.ads * 1.02); // the scope removes everything but movement
   return s * (e.crouch && e.ground ? .8 : 1) * lerp(1, .7, e.ads);
 }

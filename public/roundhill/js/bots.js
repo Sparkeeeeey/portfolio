@@ -219,7 +219,6 @@ function think(B, me, W, dt) {
 
   // ----- where to go -----
   const mag = me.mag || {}, main = me.main || 'ak', ak = mag[main] ?? 1, pi = mag.pistol ?? 1, have = me.weapon === 'knife' ? 1 : mag[me.weapon] ?? 1;
-  if (ak > 0) B.dryAt = t; const noAk = t - B.dryAt > 6; // still empty after that long: nothing left to load
   const fd = foe ? Math.hypot(foe.x - me.x, foe.z - me.z) : 1e9;
   let dir = null, go = 1;
   if (zone) { const key = zone.x + ',' + zone.z; if (key !== B.zoneKey) { B.zoneKey = key; B.hold = 0; B.goalAt = 0; if (!foe) stop(B); } }
@@ -269,9 +268,11 @@ function think(B, me, W, dt) {
     B.ex += -B.ex * k + g() * q; B.ey += -B.ey * k + g() * q * 0.36;
     const lead = lerp(0.35, 0.85, s) / sharp, lx = foe.x + (foe.vx || 0) * lead - me.x, lz = foe.z + (foe.vz || 0) * lead - me.z;
     const ay = foe.crouch ? chest(foe) + 0.05 : B.headAim || vis && !vis.body ? head(foe) - 0.05 : chest(foe) - lerp(0.25, 0.12, s);
+    // Shaky while either of the two is in the air, steady on someone who stands still
+    const fs = Math.hypot(foe.vx || 0, foe.vz || 0), m = (me.ground ? 1 : 3.2) * (foe.ground === false ? 1.8 : fs < 0.6 ? 0.6 : fs < 2.5 ? 0.9 : 1.15); B.shake = lerp(B.shake || 1, m, Math.min(1, dt * (m > (B.shake || 1) ? 14 : 3)));
     // Pull down against the climb, but never quite right
     const w = G.W[me.weapon], hold = lerp(0.8, 0.95, s), comp = (me.rp ?? (w && w.kick ? w.kick * Math.min(B.shots, 7) : 0)) * hold;
-    B.trueYaw = yawTo(lx, lz) + B.ex - (me.ry || 0) * hold; B.truePitch = Math.atan2(ay - ey, Math.hypot(lx, lz)) + B.ey - comp;
+    B.trueYaw = yawTo(lx, lz) + B.ex * B.shake - (me.ry || 0) * hold; B.truePitch = Math.atan2(ay - ey, Math.hypot(lx, lz)) + B.ey * B.shake - comp;
     wy = B.trueYaw; wp = B.truePitch;
   } else if (B.look && t < B.lookUntil && t > B.lookAt) { wy = yawTo(B.look.x - me.x, B.look.z - me.z); }
   else if (B.last && !fleeing && t - B.last.t < 2.5) { wy = yawTo(B.last.x - me.x, B.last.z - me.z); wp = Math.atan2(B.last.y + 1.35 - ey, Math.hypot(B.last.x - me.x, B.last.z - me.z) + 0.5); }
@@ -293,11 +294,11 @@ function think(B, me, W, dt) {
   else if (sp > 1.1) steer(-vx / sp, -vz / sp); // counter-strafe
 
   // ----- hands -----
-  const busy = me.reloading; let want = noAk ? 'pistol' : main; const shot = main === 'shotgun', snipe = main === 'sniper';
+  const busy = me.reloading; let want = main; const shot = main === 'shotgun', snipe = main === 'sniper';
   if (foe) {
     if (fd < 2.4 && have === 0) want = 'knife';
     else if (me.weapon === 'knife' && fd < 2.6 && B.runKnife) want = 'knife';
-    else if (ak === 0 && pi > 0 && fd < 13) want = 'pistol';
+    else if (ak === 0 && pi > 0 && fd < (shot ? 4 : 13) && !(busy && me.weapon === main)) want = 'pistol'; // finish them off, then come back and load
     else if (pi > 0 && (shot && fd > (me.weapon === 'pistol' ? 10 : 15) || snipe && fd < (me.weapon === 'pistol' ? 6 : 4))) want = 'pistol'; // wrong distance for the big gun
   } else if (B.runKnife && dir && !B.last && !zone && t > B.quietAt && !busy) want = 'knife';
   else if (zone && !inZone && zd > 14 && !B.last && B.boldness > 0.45 && ak >= G.W[main].mag * .8) want = 'knife';
