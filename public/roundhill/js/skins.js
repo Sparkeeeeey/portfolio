@@ -21,12 +21,13 @@ const CAT = [
   ['solar', 'Solar Crown', 'legendary', 0xd89a10, 0xffcc3a, 0xfff6d0, 0xb88a28, 0x5a3a08, 0xfff0a8, 0x3a2408, 0xfff080, 0xff7a1a, 1, 15], ['aurora', 'Aurora', 'legendary', 0x18a088, 0x30d8a8, 0xff70d0, 0x5a88b0, 0x102a48, 0xc0fff0, 0x142038, 0x80ffe0, 0x9a40e8, 1, 15], ['orchid', 'Void Orchid', 'legendary', 0x0c0a12, 0x1a1428, 0xff30a8, 0x3a3050, 0x050408, 0xffa8e0, 0x0c0814, 0xff50c0, 0x6a10a0, 2, 15],
 ].map(([id, name, rarity, ...v]) => ({ id, name, rarity, look: pack({ c: v.slice(0, 8), two: v[8], pat: v[9], glow: v[10] }) }));
 // Special skins: never in boxes. lock = SHA-256 of "CODE|username", so neither the code nor who it fits can be read from here
-const SPECIAL = [{ id: 'sunset-guard', name: 'Sunset Guard', rarity: 'special', lock: '761dfeb73c9f1a70e2570735893e6ea9dade8f9069dd68dbf76ebd5f6f58a3d4', look: pack({ c: [0xf0683a, 0xf7934a, 0x4a1f66, 0x7a4a78, 0x2c1238, 0xffd27a, 0x5a2470, 0xffe27a], two: 0x7a2a9a, pat: 1, glow: 13, shape: 1 }) }];
+const SPECIAL = [{ id: 'sunset-guard', name: 'Sunset Guard', rarity: 'special', lock: '761dfeb73c9f1a70e2570735893e6ea9dade8f9069dd68dbf76ebd5f6f58a3d4', look: pack({ c: [0xf0683a, 0xf7934a, 0x4a1f66, 0x7a4a78, 0x2c1238, 0xffd27a, 0x5a2470, 0xffe27a], two: 0x7a2a9a, pat: 1, glow: 13, shape: 1 }) },
+  { id: 'onyx-line', name: 'Onyx Line', rarity: 'special', lock: 'a30655b262ed04e92fb2355f084ac25648db0893da0ca00522c95da71a46e482', look: pack({ c: [0x1d1e21, 0x282a2e, 0x1d1e21, 0x3c3f44, 0x101113, 0x565a60, 0x151618, 0x2fa3bd], two: 0x94979d, pat: 0, glow: 2, shape: 2 }) }];
 const byId = new Map([...CAT, ...SPECIAL].map(s => [s.id, s])), KINDS = { ...RARITY, special: { name: 'Special', hex: '#e0457b' } };
 function pack({ c, two, pat, glow, shape = 0 }) { const b = []; for (const n of [...c, two]) b.push(n >> 16 & 255, n >> 8 & 255, n & 255); b.push(shape << 6 | pat << 4 | glow); return btoa(String.fromCharCode(...b)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
 function unpack(t) {
   if (typeof t !== 'string' || !LOOK_RE.test(t)) return null; let b; try { b = Uint8Array.from(atob(t.replace(/-/g, '+').replace(/_/g, '/')), x => x.charCodeAt(0)); } catch { return null; }
-  if (b.length !== 28 || b[27] >> 6 > 1 || (b[27] >> 4 & 3) >= PATTERNS) return null; const n = [...Array(9)].map((_, i) => b[i * 3] << 16 | b[i * 3 + 1] << 8 | b[i * 3 + 2]); return { c: n.slice(0, 8), two: n[8], pat: b[27] >> 4 & 3, shape: b[27] >> 6, glow: b[27] & 15 };
+  if (b.length !== 28 || b[27] >> 6 > 2 || (b[27] >> 4 & 3) >= PATTERNS) return null; const n = [...Array(9)].map((_, i) => b[i * 3] << 16 | b[i * 3 + 1] << 8 | b[i * 3 + 2]); return { c: n.slice(0, 8), two: n[8], pat: b[27] >> 4 & 3, shape: b[27] >> 6, glow: b[27] & 15 };
 }
 const S = { c: 0, o: [], e: '', n: 0 }, subs = [], tell = () => subs.forEach(f => f());
 const whole = (v, m) => Number.isInteger(v) && v >= 0 && v <= m ? v : 0;

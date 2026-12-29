@@ -132,11 +132,40 @@ function guard(w, m, c) {
   for (const path of [front, back]) if (path) { for (const x of [-0.011, 0, 0.011]) m.tube(path.map(([y, z]) => [x, y, z]), r, x ? c.trim : c.stripe, 20); path.slice(1, -1).forEach(([y, z]) => { for (const s of [-1, 1]) m.ball(0.0062, c.lamp, s * 0.019, y, z, 1, 1, 1, 8); }); const [y, z] = path[path.length - 1]; m.ball(0.0145, c.trim, 0, y, z, 1.1, 1, 1, 10); }
   if (bell) { const [, y, z] = TIP[w]; m.rod([0, y, z + 0.075], [0, y, z + 0.004], bell * 0.72, bell * 1.35, c.trim, false, 14); m.rod([0, y, z + 0.012], [0, y, z + 0.002], bell * 1.42, bell * 1.42, c.lamp, false, 14); }
 }
+// Second special shape: a matte black gun with a boxy front and a solid stock, painted with silver slashes and one thin bright line. Paint is a thin slab right through the gun, so it shows on both sides
+const slash = (m, w, z, y0, y1, t, lean, col) => m.side([[z, y0], [z + t, y0], [z + t + lean, y1], [z + lean, y1]], w, col, 0);
+function onyx(w, p, c) {
+  const m = p.main, silver = c.two, teal = c.light;
+  if (w === 'ak') {
+    m.box(0.056, 0.066, 0.26, c.body, 0, 0.045, -0.43); m.box(0.03, 0.008, 0.26, c.dark, 0, 0.082, -0.43); for (let i = 0; i < 9; i++) m.box(0.032, 0.007, 0.012, c.metal, 0, 0.088, -0.315 - i * 0.0285);
+    for (const y of [0.06, 0.03]) for (const z of [-0.53, -0.47]) m.box(0.0572, 0.011, 0.045, c.dark, 0, y, z);
+    slash(m, 0.0586, -0.445, 0.0115, 0.0785, 0.05, 0.062, silver); slash(m, 0.0586, -0.383, 0.0115, 0.0785, 0.009, 0.062, teal);
+    slash(m, 0.0536, -0.125, 0.007, 0.056, 0.011, 0.056, teal); slash(m, 0.0536, -0.074, 0.05, 0.0585, 0.142, 0.007, teal);
+    m.side([[0.09, 0.066], [0.09, 0.024], [0.2, 0.006], [0.3, -0.03], [0.3, 0.068]], 0.034, c.body, 0.002);
+    slash(m, 0.0364, 0.17, 0.013, 0.0665, 0.007, 0.05, teal); slash(m, 0.0364, 0.194, 0.009, 0.0675, 0.045, 0.054, silver);
+    p.mag.side([[-0.199, -0.118], [-0.199, -0.095], [-0.122, -0.055], [-0.122, -0.078]], 0.0392, silver, 0); p.mag.side([[-0.196, -0.085], [-0.196, -0.079], [-0.119, -0.039], [-0.119, -0.045]], 0.0392, teal, 0);
+  } else if (w === 'sniper') {
+    m.box(0.052, 0.05, 0.26, c.body, 0, 0.045, -0.44); for (const z of [-0.54, -0.485]) m.box(0.0532, 0.012, 0.042, c.dark, 0, 0.045, z);
+    slash(m, 0.0546, -0.455, 0.0195, 0.0705, 0.05, 0.048, silver); slash(m, 0.0546, -0.392, 0.0195, 0.0705, 0.008, 0.048, teal);
+    slash(m, 0.0536, -0.18, 0.006, 0.05, 0.01, 0.05, teal); slash(m, 0.0536, -0.135, 0.045, 0.053, 0.19, 0.007, teal);
+    slash(m, 0.0446, 0.145, -0.002, 0.045, 0.007, 0.04, teal); slash(m, 0.0446, 0.168, -0.006, 0.042, 0.042, 0.042, silver);
+  } else if (w === 'shotgun') {
+    slash(p.brl, 0.0546, -0.275, 0.004, 0.0365, 0.045, 0.034, silver); slash(p.brl, 0.0546, -0.218, 0.004, 0.0365, 0.008, 0.034, teal);
+    slash(m, 0.0636, -0.09, 0.004, 0.05, 0.01, 0.045, teal); slash(m, 0.0636, -0.049, 0.045, 0.0535, 0.088, 0.006, teal);
+    slash(m, 0.0436, 0.128, -0.016, 0.036, 0.007, 0.04, teal); slash(m, 0.0436, 0.15, -0.021, 0.03, 0.04, 0.042, silver);
+  } else if (w === 'pistol') {
+    slash(p.bolt, 0.0462, -0.048, 0.025, 0.0695, 0.026, 0.034, silver); slash(p.bolt, 0.0462, -0.012, 0.025, 0.0695, 0.006, 0.034, teal);
+    m.side([[0.009, -0.058], [0.009, -0.042], [0.053, -0.02], [0.053, -0.036]], 0.0384, silver, 0);
+  } else {
+    m.tube([...Array(13)].map((_, i) => { const a = i * 0.62, z = -0.08 - i * 0.026, r = 0.0205 + (0.09 - z) / 0.49 * 0.01; return [Math.cos(a) * r, Math.sin(a) * r, z]; }), 0.0042, teal, 40);
+    for (const z of [-0.1, -0.24, -0.32]) { const r = 0.0185 + (0.09 - z) / 0.49 * 0.0105; tubeZ(m, 0, 0, z, z - 0.026, r * 1.06, r * 1.08, silver); }
+  }
+}
 // A skin is the same gun in other colours (see js/skins.js). code '' is the default look
 function partsOf(w, code) {
   const k = code && G.Skins && G.Skins.unpack(code); if (!k) return retro[w](LOOK);
-  const [body, panel, stripe, metal, dark, trim, grip, light] = k.c, p = retro[w]({ body, panel, stripe, metal, dark, trim, grip, lamp: lamp(light, 0.8 + k.glow / 15 * 1.4), club: body });
-  if (k.shape) guard(w, p.main, { trim, stripe, metal, lamp: lamp(light, 0.8 + k.glow / 15 * 1.4) });
+  const [body, panel, stripe, metal, dark, trim, grip, light] = k.c, glows = lamp(light, 0.8 + k.glow / 15 * 1.4), p = retro[w]({ body, panel, stripe, metal, dark, trim, grip, lamp: k.shape === 2 ? metal : glows, club: body });
+  if (k.shape === 2) onyx(w, p, { body, metal, dark, two: k.two, light: glows }); if (k.shape === 1) guard(w, p.main, { trim, stripe, metal, lamp: lamp(light, 0.8 + k.glow / 15 * 1.4) });
   if (k.pat) { const two = new T.Color(k.two).convertSRGBToLinear(), z0 = TIP[w][2], z1 = 0.2; for (const q in p) { const { p: P, c: C } = p[q]; for (let i = 0; i < C.length; i += 3) {
     const v = (i / 3 / 36 | 0) * 12.9898, m = k.pat === 1 ? clamp((z1 - P[i + 2]) / (z1 - z0), 0, 1) * 0.85 : (Math.abs(Math.sin(v) * 43758.5) % 1 < 0.38 ? 0.9 : 0); C[i] = lerp(C[i], two.r, m); C[i + 1] = lerp(C[i + 1], two.g, m); C[i + 2] = lerp(C[i + 2], two.b, m); } } }
   return p;
