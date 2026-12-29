@@ -109,6 +109,10 @@ const S = {
   fah: [3, 3, .85, 30, t => { t.hiss(0, .04, 'bp', 5200, 4200, .9, .16, .05).hiss(.02, .04, 'hp', 3200, 2600, .8, .04, .05).vowel(.11, 2.5, 182, 84, [[760, 7, 1.3], [1180, 8, 1], [2500, 9, .4], [3400, 9, .16]], 5, .05, .4, 1.2).yard(.55, 1.2); }],
   // under the shot of a special skin: a long, low thud
   deep: [.75, 3, 1, 60, t => { t.thump(0, .2, 118, 36, 2.6, .07).thump(0, .07, 210, 62, 1.6, .03).hiss(0, .12, 'lp', 620, 130, .8, 3.4).drive(2.2).yard(.7, 1.2); }],
+  // under every sniper shot: a hard supersonic snap, a chest-heavy slam, then the report rolling away
+  heavy: [2.2, 3, 1.3, 85, t => { t.crack(0, .55, 3.6).crack(.004, 1.8, 2.6).hiss(0, .02, 'hp', 3000, 1500, .8, 2.6).hiss(0, .07, 'bp', 1250, 320, .8, 8).thump(0, .13, 300, 74, 3.2, .035).thump(.022, .1, 180, 66, 2, .03).drive(4.4); for (let i = 0; i < 6; i++) t.hiss(.09 + i * .085 * rr(.85, 1.15), .07, 'lp', 700, 200, .9, .5 * Math.pow(.68, i), .015); t.yard(1.3, 1.5); }],
+  // working the bolt: up, back, forward, down
+  bolt: [.6, 3, .75, 22, t => { clack(t, 0, 1900, .8); t.hiss(.07, .03, 'bp', 900, 1700, 1.4, .55, .02); clack(t, .13, 1050, 1.2); t.hit(.16, rr(3000, 3400), .035, .14, METAL).hiss(.24, .03, 'bp', 1700, 900, 1.4, .55, .02); clack(t, .3, 950, 1.2); clack(t, .4, 1500, 1); t.thump(.4, .02, 230, 120, .7, .01); }],
   // a balloon going: a snap with no tail
   pop: [.3, 4, 1, 46, t => { t.crack(0, .45, 3.2).hiss(0, .011, 'hp', 2600, 1500, .8, 3).hiss(0, .03, 'bp', rr(900, 1250), 420, .8, 5).thump(0, .035, rr(460, 560), 150, 2, .012).drive(2.6).hiss(.012, .05, 'bp', 700, 300, .8, 1.2); }],
   death: [.8, 3, .65, 34, t => { t.thump(0, .07, 260, 90, 1.2, .03).hiss(0, .06, 'lp', 1500, 300, .8, 5, .003).drive(1.6).thump(.2, .035, 190, 100, .6, .015).hiss(.2, .025, 'lp', 1000, 400, .8, 1.8).yard(.4); }],
@@ -150,7 +154,7 @@ function init(custom) {
   try { ctx = custom || new AC({ latencyHint: 'interactive' }); } catch { ctx = null; return; }
   live = 0; for (const k in bufs) delete bufs[k]; for (const k in rec) delete rec[k];
   master = ctx.createGain(); master.gain.value = vol; const c = ctx.createDynamicsCompressor(); c.threshold.value = -10; c.knee.value = 8; c.ratio.value = 4; c.attack.value = .003; c.release.value = .14;
-  out = ctx.createGain(); out.connect(c); c.connect(master); master.connect(ctx.destination); if (!custom && ctx.state === 'suspended') ctx.resume(); for (const k in FILES) decode(k);
+  out = ctx.createGain(); out.connect(c); c.connect(master); const lim = ctx.createDynamicsCompressor(); lim.threshold.value = -2; lim.knee.value = 0; lim.ratio.value = 20; lim.attack.value = .001; lim.release.value = .08; master.connect(lim); lim.connect(ctx.destination); if (!custom && ctx.state === 'suspended') ctx.resume(); for (const k in FILES) decode(k);
 }
 // Spamming: each quick shot in a row is a touch higher, up to about two semitones. A short pause resets it.
 const run = {}, CLIMB = .011, TOP = 11;
@@ -161,9 +165,9 @@ function take(name) {
   let i = Math.random() * l.length | 0; if (l.length > 1 && i === last[name]) i = (i + 1) % l.length; last[name] = i; return l[i];
 }
 // Played over everything: straight to the volume knob, past the leveller, while the rest of the game dips for a moment
-const LOUD = { kill: 1 };
+const LOUD = { kill: 1, sniper: 1.4, heavy: 2.4 }, DIP = { kill: .75, sniper: .3, heavy: .3 };
 function play(name, pos, gain = 1, rate = 1) { // rate below 1 plays it slower and deeper
-  const s = S[name]; if (!ctx || !s || !(gain > 0)) return; const range = s[3]; let g = gain * s[2], pan = 0, cut = 0;
+  const s = S[name]; if (!ctx || !s || !(gain > 0)) return; if (name === 'sniper') play('heavy', pos, gain, rate); const range = s[3]; let g = gain * s[2], pan = 0, cut = 0;
   if (pos) {
     const dx = pos.x - ear.x, dy = (pos.y || 0) - ear.y, dz = pos.z - ear.z, d = Math.hypot(dx, dy, dz); if (d > range) return;
     g *= Math.pow(1 - d / range, 1.6); pan = (dx * Math.cos(ear.yaw) - dz * Math.sin(ear.yaw)) / (d || 1) * .85 * Math.min(1, d / 2); cut = Math.min(19000, 20000 / (1 + d * d * .01));
@@ -172,7 +176,7 @@ function play(name, pos, gain = 1, rate = 1) { // rate below 1 plays it slower a
   try {
     const n = ctx.createBufferSource(), v = ctx.createGain(); n.buffer = take(name); n.playbackRate.value = SIZE[name] ? climb(name, pos ? pos.id || 'x' : '') : S[name][1] > 1 ? .975 + Math.random() * .05 : 1; n.playbackRate.value *= rate; v.gain.value = g; n.connect(v); let end = v;
     if (cut) { const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.Q.value = .5; f.frequency.value = cut; end.connect(f); end = f; if (ctx.createStereoPanner) { const p = ctx.createStereoPanner(); p.pan.value = pan; end.connect(p); end = p; } }
-    if (LOUD[name] && !pos) { v.gain.value = LOUD[name] * gain; end.connect(master); const q = out.gain, t = ctx.currentTime; q.cancelScheduledValues(t); q.setTargetAtTime(.35, t, .01); q.setTargetAtTime(1, t + .75, .12); } else end.connect(out); live++; n.onended = () => { live = Math.max(0, live - 1); end.disconnect(); }; n.start();
+    if (LOUD[name] && !pos) { v.gain.value = LOUD[name] * gain; end.connect(master); const q = out.gain, t = ctx.currentTime; q.cancelScheduledValues(t); q.setTargetAtTime(.35, t, .01); q.setTargetAtTime(1, t + DIP[name], .12); } else end.connect(out); live++; n.onended = () => { live = Math.max(0, live - 1); end.disconnect(); }; n.start();
   } catch { /* audio must never stop the game */ }
 }
 // Prepare one sound at a time while the menu is up

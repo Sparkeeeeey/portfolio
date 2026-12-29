@@ -97,7 +97,8 @@ const retro = {
     m.box(0.04, 0.05, 0.2, c.panel, 0, 0.022, 0.18, 0.1); m.box(0.043, 0.014, 0.2, c.stripe, 0, 0.0, 0.18, 0.1); m.box(0.04, 0.105, 0.03, c.dark, 0, 0.0, 0.31); tubeZ(m, 0, 0.06, 0.1, 0.27, 0.012, 0.012, c.grip, 10);
     m.box(0.034, 0.1, 0.045, c.grip, 0, -0.04, 0.04, -0.25); for (let i = 0; i < 4; i++) m.box(0.037, 0.005, 0.047, c.dark, 0, -0.018 - i * 0.017, 0.035 + i * 0.0045, -0.25);
     mag.rod([-0.026, -0.022, -0.13], [0.026, -0.022, -0.13], 0.038, 0.038, c.dark, false, 14); mag.rod([-0.029, -0.022, -0.13], [0.029, -0.022, -0.13], 0.022, 0.022, c.lamp, false, 12); mag.rod([-0.031, -0.022, -0.13], [0.031, -0.022, -0.13], 0.008, 0.008, c.trim, false, 8);
-    bolt.box(0.044, 0.01, 0.012, c.trim, 0.038, 0.05, -0.02); bolt.ball(0.011, c.stripe, 0.062, 0.05, -0.02, 1, 1, 1, 8); return { main: m, mag, bolt };
+    tubeZ(bolt, 0, 0.047, 0.085, -0.06, 0.0125, 0.0125, c.metal, 10); tubeZ(bolt, 0, 0.047, 0.1, 0.085, 0.016, 0.016, c.dark, 10); bolt.rod([0.008, 0.047, -0.01], [0.064, 0.034, 0.004], 0.0065, 0.0055, c.trim, false, 8); bolt.ball(0.0145, c.stripe, 0.068, 0.033, 0.005, 1, 1, 1, 10);
+    const shell = new Build(); tubeZ(shell, 0, 0.04, -0.04, -0.085, 0.0085, 0.0085, c.trim, 8); tubeZ(shell, 0, 0.04, -0.085, -0.1, 0.0085, 0.005, c.trim, 8); return { main: m, mag, bolt, shell };
   },
   shotgun(c) { // two fat pipes with flared mouths, bolted together
     const m = new Build(), mag = new Build(), mag2 = new Build(), bolt = new Build(), brl = new Build(), s = SIGHT.shotgun;
@@ -248,7 +249,7 @@ function makeViewmodel(camera) {
       kz = Math.min(1.4, kz + 1); kr = Math.min(1.4, kr + 1); side = (Math.random() - 0.5) * 2; slide = 1; flash = 0.045; cyc = 0;
       const s = O[cur].star; s.rotation.z = Math.random() * 6; s.scale.setScalar((cur === 'shotgun' ? 0.17 : cur === 'ak' ? 0.1 : 0.075) * (0.8 + Math.random() * 0.45));
     },
-    reload(sec) { if (cur && cur !== 'knife') { rt = 0; rd = sec || 2; } },
+    reload(sec) { if (cur && cur !== 'knife') { cyc = 9; rt = 0; rd = sec || 2; } },
     dash() { da = 1; },
     update(dt, s) {
       if (!cur) return; s = s || {};
@@ -291,7 +292,16 @@ function makeViewmodel(camera) {
         if (rt >= 1) rt = -1;
       }
       if (rt < 0 && o.mag) parts0();
-      if (cur === 'sniper' && rt < 0 && cyc < 0.75) { cyc += dt; const b = span(cyc, 0.3, 0.42) * (1 - span(cyc, 0.5, 0.64)), m = 1 - ads; o.bolt.position.z = b * 0.1; rz -= b * 0.16 * m; rx += b * 0.05 * m; px -= b * 0.015 * m; } // works the bolt after every shot
+      if (cur === 'sniper') { // works the bolt after every shot: tip the gun, handle up, back, a shell flies, forward, handle down
+        const pose = (up, back) => { const a = up * 1.15, c = Math.cos(a), n = Math.sin(a), y = 0.047; o.bolt.rotation.z = a; o.bolt.position.set(n * y, y - c * y, back * 0.1); };
+        const go = rt < 0 && cyc < 0.8, sh = o.shell; if (go) cyc += dt; else if (rt < 0) pose(0, 0); else o.bolt.rotation.z = 0;
+        sh.visible = go && cyc > 0.31;
+        if (go) {
+          const k = span(cyc, 0.08, 0.2) * (1 - span(cyc, 0.62, 0.78)), lift = span(cyc, 0.19, 0.27) * (1 - span(cyc, 0.55, 0.62)), back = span(cyc, 0.26, 0.34) * (1 - span(cyc, 0.43, 0.52)), u = Math.max(0, cyc - 0.31);
+          pose(lift, back); rz += k * 0.62; ry += k * 0.3; rx += k * 0.12 + back * 0.07; px -= k * 0.075; py += k * 0.05 - lift * 0.008; pz += k * 0.05 + back * 0.03;
+          sh.position.set(u * 0.55, 0.03 + u * 1.5 - u * u * 5.2, 0.03 + u * 0.35); sh.rotation.set(u * 4, u * 7, 0);
+        }
+      }
       // knife swings
       if (sl >= 0) {
         sl += dt / (alt ? 0.62 : 0.36); const q = Math.min(1, sl), w = span(q, 0, 0.2) * (1 - span(q, 0.2, 0.42)), c = span(q, 0.18, 0.5) * (1 - span(q, 0.6, 1));
