@@ -13,13 +13,13 @@ const CAP = 12, HP = 100, SH = 50, DASH_CD = 9, DASHES = 2, REST = 8, REGEN = 3,
   MOST = 14, SKILL = { off: 0, easy: .2, normal: .48, hard: .8 }, HOP_STEP = .8, HOP_MAX = 7.2, SUPER = 12.9, SQUASH = .15, LEAP_CD = 3, TEAM = 20.4;
 
 /* ---------- settings ---------- */
-const set = { name: '', sens: 0.45, fov: 103, vol: 0.7, gfx: 'low', bots: 'normal', chat: 'on', gun: 'ak', bang: 4, mode: 'ffa', xType: 'cross', xColor: '#7dffb2', xSize: 7, xThick: 2, xGap: 3, xAlpha: 1, xOutW: 1, xOutC: '#000000', xMove: 'on', xDot: 'off', xDotSize: 3, xTall: 0, xRot: 0, xOuter: 'off', xOuterL: 4, xOuterG: 8, xHit: 'on', xHitC: '#ffffff', xHitS: 1, xAds: 4, xAdsC: '#ff4b2b', binds: {} };
+const set = { name: '', sens: 0.45, fov: 103, vol: 0.7, gfx: 'low', bots: 'normal', chat: 'on', gun: 'ak', bang: 4, mode: 'ffa', rMode: 'still', rN: 6, rSpeed: 'normal', rShoot: 'off', rHp: 'full', rBack: 'on', xType: 'cross', xColor: '#7dffb2', xSize: 7, xThick: 2, xGap: 3, xAlpha: 1, xOutW: 1, xOutC: '#000000', xMove: 'on', xDot: 'off', xDotSize: 3, xTall: 0, xRot: 0, xOuter: 'off', xOuterL: 4, xOuterG: 8, xHit: 'on', xHitC: '#ffffff', xHitS: 1, xAds: 4, xAdsC: '#ff4b2b', binds: {} };
 try { Object.assign(set, JSON.parse(localStorage.getItem('roundhill') || '{}')); } catch {}
 delete set.skin;
 // crosshairs saved by older versions
 if (/-dot$/.test(set.xType)) { set.xType = set.xType.slice(0, -4); set.xDot = 'on'; set.xDotSize = set.xThick + 1; } if (set.xType === 'dot') { set.xType = 'none'; set.xDot = 'on'; set.xDotSize = set.xThick + 1; } if (set.xOut === 'off') set.xOutW = 0; delete set.xOut;
 // action: [label, default key]. Mouse buttons are Mouse0-4; the wheel is WheelUp / WheelDown.
-const ACTS = { fwd: ['Forward', 'KeyW'], back: ['Back', 'KeyS'], left: ['Left', 'KeyA'], right: ['Right', 'KeyD'], jump: ['Jump', 'Space'], crouch: ['Go flat (crouch)', 'KeyC'], walk: ['Walk quietly', 'ShiftLeft'], dash: ['Dash', 'KeyE'], fire: ['Shoot', 'Mouse0'], ads: ['Aim, heavy swing', 'Mouse2'], nade: ['Grenade, hold for distance', 'KeyG'], reload: ['Reload', 'KeyR'], store: ['Store', 'KeyB'], ak: ['Main gun', 'Digit1'], pistol: ['Sidearm', 'Digit2'], knife: ['Club', 'Digit3'], last: ['Last weapon', 'KeyQ'], scores: ['Scores', 'Tab'], chat: ['Chat', 'Enter'] };
+const ACTS = { fwd: ['Forward', 'KeyW'], back: ['Back', 'KeyS'], left: ['Left', 'KeyA'], right: ['Right', 'KeyD'], jump: ['Jump', 'Space'], crouch: ['Go flat (crouch)', 'KeyC'], walk: ['Walk quietly', 'ShiftLeft'], dash: ['Dash', 'KeyE'], fire: ['Shoot', 'Mouse0'], ads: ['Aim, heavy swing', 'Mouse2'], nade: ['Grenade, hold for distance', 'KeyG'], reload: ['Reload', 'KeyR'], store: ['Store', 'KeyB'], ak: ['Main gun', 'Digit1'], pistol: ['Sidearm', 'Digit2'], knife: ['Club', 'Digit3'], last: ['Last weapon', 'KeyQ'], scores: ['Scores', 'Tab'], bots: ['Practice range: bot menu', 'KeyF'], addbot: ['Practice range: add a bot, start', 'KeyT'], chat: ['Chat', 'Enter'] };
 { const b = {}; for (const a in ACTS) b[a] = set.binds && typeof set.binds[a] === 'string' ? set.binds[a] : ACTS[a][1]; set.binds = b; }
 const keyName = c => !c ? 'Not set' : ({ Mouse0: 'Left click', Mouse1: 'Middle click', Mouse2: 'Right click', Mouse3: 'Mouse 4', Mouse4: 'Mouse 5', WheelUp: 'Wheel up', WheelDown: 'Wheel down', ShiftLeft: 'Shift', ShiftRight: 'Right Shift', ControlLeft: 'Ctrl', ControlRight: 'Right Ctrl', AltLeft: 'Alt', AltRight: 'Right Alt', CapsLock: 'Caps' })[c] || c.replace(/^(Key|Digit|Arrow)/, '');
 const actsOf = c => Object.keys(ACTS).filter(a => set.binds[a] === c);
@@ -168,7 +168,7 @@ function onKill(vid, by, w, part, aid = []) {
 function strike(a, v, dmg, part, w, p) {
   if (match.ph !== 'play') return; if (power(a)) dmg *= 2;
   fx.hit(p, part === 'head'); if (v.model && v !== me) v.model.jiggle(clamp(dmg / 45, .5, 2));
-  if (a === me) { marker(part === 'head' ? 'head' : 'hit'); Sfx.play(part === 'head' ? 'headshot' : 'hit', null); }
+  if (tut && tut.hit && a === me) tut.hit(part, w); if (a === me) { marker(part === 'head' ? 'head' : 'hit'); Sfx.play(part === 'head' ? 'headshot' : 'hit', null); }
   if (v.mine) damage(v, dmg, a.id, part, w); else pushH(['h', v.id, a.id, dmg, part, w, v.life]);
 }
 const nearest = (a, o, d, max) => { let r = null; for (const v of ents.values()) { if (!v.alive || !foe(a, v)) continue; const h = P.rayBody(o, d, v); if (h && h.t < max && (!r || h.t < r.t)) r = { ...h, v }; } return r; };
@@ -215,7 +215,7 @@ function blast(e, w) {
   e.rp += w.kick * lerp(1, .8, e.ads); e.ry += (rnd() - .5) * w.kick * .4; e.shots++; e.shotAt = T; e.safeT = 0;
 }
 function shotFx(e, wn, b, ends) {
-  if (e === me) { vm.muzzle(tmp); vm.fire(false); } else if (e.model) { e.model.muzzle(tmp); e.model.fire(); } else return;
+  if (tut && tut.shot && e === me) tut.shot(); if (e === me) { vm.muzzle(tmp); vm.fire(false); } else if (e.model) { e.model.muzzle(tmp); e.model.fire(); } else return;
   const a = { x: tmp.x, y: tmp.y, z: tmp.z }; const tint = e === me ? 0xffd04d : foe(me, e) ? 0xff5a3c : 0x5ab4ff; if ((wn === 'ak' || wn === 'pistol')) fx.bolt(a, b, tint); else fx.tracer(a, b, tint, wn === 'sniper' ? 'heavy' : W[wn] && W[wn].pellets ? 'thin' : ''); if (W[wn] && W[wn].pellets) for (let k = 1; k < 7; k++) { // the other pellets: real ones for your own shots, a matching spray for others
     if (ends) fx.tracer(a, ends[k], tint, 'thin'); else { const l = Math.min(12, Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z)), u = l / (Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z) || 1), j = () => (rnd() - .5) * l * .11; fx.tracer(a, { x: a.x + (b.x - a.x) * u + j(), y: a.y + (b.y - a.y) * u + j(), z: a.z + (b.z - a.z) * u + j() }, tint, 'thin'); } }
   if (e !== me) fx.flash(a); { const deep = Skins.shaped(e === me ? Skins.look() : e.skin), at = e === me ? null : e; Sfx.play(wn, at, 1, deep ? .6 : 1); if (deep) Sfx.play('deep', at, wn === 'pistol' ? .6 : wn === 'ak' ? .8 : 1); } noises.push({ x: e.x, z: e.z, t: T, id: e.id });
@@ -351,7 +351,7 @@ function step(e, i, dt) {
   if (e.dashT > 0) { e.dashT -= dt; e.vx = e.dx * 23; e.vz = e.dz * 23; e.vy = 0; if (e.dashT <= 0) { e.vx = e.dx * 4; e.vz = e.dz * 4; } }
   else {
     // the club is much faster on foot, but sneaking stays quiet, and in the tutorial it keeps the old speed so the gaps still need a dash
-    const quick = w.melee && !tut, HM = quick ? w.hop : HOP_MAX, top = (w.melee && !quick ? 5.9 : w.run) * (e.crouch ? .5 : i.walk ? .52 : 1) * (quick && (e.crouch || i.walk) ? .8 : 1) * lerp(1, w.adsRun || .76, e.ads), tx = wx * top, tz = wz * top, ax = tx - e.vx, az = tz - e.vz, al = Math.hypot(ax, az), back = tx * e.vx + tz * e.vz < 0;
+    const quick = w.melee && !(tut && !tut.range), HM = quick ? w.hop : HOP_MAX, top = (w.melee && !quick ? 5.9 : w.run) * (e.crouch ? .5 : i.walk ? .52 : 1) * (quick && (e.crouch || i.walk) ? .8 : 1) * lerp(1, w.adsRun || .76, e.ads), tx = wx * top, tz = wz * top, ax = tx - e.vx, az = tz - e.vz, al = Math.hypot(ax, az), back = tx * e.vx + tz * e.vz < 0;
     // Bunny hopping: a jump pressed up to 0.12 s early still counts, holding jump repeats it, and a hop on landing skips ground grip.
     // Flat on the ground for a moment, then jump: a super jump, one floor up: ground to the upper level, upper level to the roofs. Tapping jump too early waits for it.
     e.flatT = e.crouch && e.ground ? (e.flatT || 0) + dt : 0; const winding = e.crouch && e.ground && e.flatT < SQUASH && !e.leapCd;
@@ -487,13 +487,13 @@ function lock() { Sfx.init(); if (free) { locked = true; pause(false); return; }
 let rawTry = false; const rawMode = m => txt('raw', m === 'on' ? 'Raw mouse input is on: no acceleration.' : 'This browser refused raw input, so your system\'s mouse acceleration still applies. On Windows, turn off Enhance pointer precision.');
 function noLock(e) { if (e && /exit|SecurityError/i.test(e.name + e.message) && performance.now() - unl < 1800) { $('ptip').textContent = 'One second, then click again.'; return; } free = true; locked = true; pause(false); say('', 'Mouse capture is blocked in this browser. Try Chrome or Edge.', 5); }
 let unl = -9999;
-document.addEventListener('pointerlockchange', () => { locked = document.pointerLockElement === canvas; if (!locked) { unl = performance.now(); for (const k in keys) keys[k] = false; if (playing && !storeOn && $('tutend').hidden) pause(true); } else pause(false); });
+document.addEventListener('pointerlockchange', () => { locked = document.pointerLockElement === canvas; if (!locked) { unl = performance.now(); for (const k in keys) keys[k] = false; if (playing && !storeOn && $('tutend').hidden && $('yard').hidden) pause(true); } else pause(false); });
 document.addEventListener('pointerlockerror', () => { if (!rawTry) noLock(); });
-const pause = on => { if (on) closeChat(); if (on && $('pause').hidden && playing) tip('patip'); $('pause').hidden = !on || !playing; if (on) $('ptip').textContent = tut ? 'The tutorial waits for you.' : 'The match keeps going while you are here.'; };
+const pause = on => { if (on) closeChat(); if (on && $('pause').hidden && playing) tip('patip'); $('pause').hidden = !on || !playing; if (on) $('ptip').textContent = tut ? tut.range ? 'The practice range waits for you.' : 'The tutorial waits for you.' : 'The match keeps going while you are here.'; };
 document.addEventListener('mousemove', e => { if (!playing || !locked || !me.alive) return; const mx = clamp(e.movementX, -2000, 2000), my = clamp(e.movementY, -2000, 2000), k = set.sens * .07 * Math.PI / 180 / lerp(1, W[me.weapon].adsZoom || 1, me.ads); look.yaw -= mx * k; look.pitch = clamp(look.pitch - my * k, -1.5, 1.5); sway[0] += mx; sway[1] += my; });
 const WHEEL = /^Wheel/;
 function press(c) { for (const a of actsOf(c)) {
-  if (a === 'chat') { openChat(); continue; } if (a === 'scores') { board(true); continue; } if (a === 'ak' || a === 'pistol' || a === 'knife') { edge.weapon = a === 'ak' ? me.main : a; continue; } if (a === 'store') { store(true); continue; } if (a === 'last') { edge.weapon = me.last; continue; }
+  if (a === 'chat') { openChat(); continue; } if (a === 'bots' || a === 'addbot') { if (tut && tut.range) a === 'bots' ? yard(true) : tut.more(); continue; } if (a === 'scores') { board(true); continue; } if (a === 'ak' || a === 'pistol' || a === 'knife') { edge.weapon = a === 'ak' ? me.main : a; continue; } if (a === 'store') { store(true); continue; } if (a === 'last') { edge.weapon = me.last; continue; }
   if (!WHEEL.test(c)) keys[a] = true; edge[a] = true;
 } }
 function release(c) { for (const a of actsOf(c)) { keys[a] = false; if (a === 'scores') board(false); } }
@@ -510,6 +510,7 @@ addEventListener('mouseup', e => { if (playing && e.button > 2) e.preventDefault
 canvas.addEventListener('contextmenu', e => e.preventDefault());
 let wheelAt = 0; addEventListener('wheel', e => { if (!playing || !locked || !e.deltaY || performance.now() - wheelAt < 60) return; wheelAt = performance.now(); const c = e.deltaY > 0 ? 'WheelDown' : 'WheelUp'; if (actsOf(c).length) press(c); else { const L = [me.main, 'pistol', 'knife']; edge.weapon = L[(Math.max(0, L.indexOf(me.weapon)) + (e.deltaY > 0 ? 1 : 2)) % 3]; } }, { passive: true });
 addEventListener('keydown', e => {
+  if (!$('yard').hidden) { if (!e.repeat && (e.code === 'Escape' || e.code === set.binds.bots)) { e.preventDefault(); yard(false); } return; }
   if (storeOn) { if (!e.repeat) { if (e.code === 'Digit1') buy('ak'); else if (e.code === 'Digit2') buy('sniper'); else if (e.code === 'Digit3') buy('shotgun'); else if (e.code === 'Escape' || e.code === set.binds.store) { e.preventDefault(); store(false); } } return; }
   if (!playing || typing() || !$('settings').hidden) return; if (free && e.code === 'Escape') { locked = false; pause(true); return; }
   if (e.code !== 'Escape' && !/^F\d/.test(e.code) && (locked || e.code === 'Tab' && $('pause').hidden)) e.preventDefault(); if (e.repeat) return; if (locked || set.binds.scores === e.code) press(e.code);
@@ -631,7 +632,7 @@ function frame() {
 }
 function tick(dt) {
   T += dt; world3 && world3.update && world3.update(dt, T, cam.position.x, cam.position.z); fx.update(dt); if (!playing) return menuCam(dt);
-  if (tut) { if (!$('pause').hidden || !$('tutend').hidden) return; } else { sync(dt); if (host) hostTick(dt); }
+  if (tut) { if (!$('pause').hidden || !$('tutend').hidden || !$('yard').hidden) return; soloDt = dt; } else { sync(dt); if (host) hostTick(dt); }
   noises = noises.filter(n => T - n.t < 3); const n = Math.max(1, Math.ceil(dt / .018)), h = dt / n, inp = input(), all = [...ents.values()]; if (tut) tut.lock(inp);
   const zone = tut ? tut.ring : match.mode === 'koth' ? MAP.zones[match.z] : null;
   for (const e of all) if (e.mine && e.bot) {
@@ -692,14 +693,17 @@ async function start() {
   playing = true; spawn(me); camY = me.y; document.body.className = 'in'; b.disabled = false; b.textContent = 'Play'; pause(!locked); say(RULES[match.mode].name, match.mode === 'ffa' ? `First to ${GOAL} kills, or most kills after 5 minutes.` : 'Your team is blue, enemies are red. Hold the ring.', 3.5);
 }
 Art.onPop = (p, hex) => { const f = P.floorAt(p.x, p.y, p.z); fx.pop(p, hex, f < -5 ? p.y - 1 : f); Sfx.play('pop', p); };
-async function quit() { closeChat(); $('chatlog').textContent = ''; talk.clear(); playing = false; if (tut) endTut(); fallen = null; if (ghost) ghost.group.visible = false; storeOn = false; scoped = false; $('store').hidden = $('scope').hidden = $('charge').hidden = true; nades.length = 0; G.smokes.length = 0; nadeTick(1); match.pk = []; pickM.forEach(g => g.visible = false); for (const e of [...ents.values()]) drop(e); me = null; document.body.className = ''; for (const i of ['pause', 'dead', 'end', 'board', 'say']) $(i).hidden = true; if (document.pointerLockElement) document.exitPointerLock(); free = locked = false; feed.textContent = ''; await Net.leave(); }
+async function quit() { closeChat(); $('chatlog').textContent = ''; talk.clear(); playing = false; if (tut) endTut(); fallen = null; if (ghost) ghost.group.visible = false; storeOn = false; scoped = false; $('store').hidden = $('scope').hidden = $('charge').hidden = true; nades.length = 0; G.smokes.length = 0; nadeTick(1); match.pk = []; pickM.forEach(g => g.visible = false); for (const e of [...ents.values()]) drop(e); me = null; document.body.className = ''; for (const i of ['pause', 'dead', 'end', 'board', 'say', 'yard']) $(i).hidden = true; if (document.pointerLockElement) document.exitPointerLock(); free = locked = false; feed.textContent = ''; await Net.leave(); }
 /* ---------- tutorial: see js/tutor.js for the course and its lessons ---------- */
-let course = null, coachAt = 0, wasGun = null;
+let course = null, soloDt = 0; const courses = new Map(); let coachAt = 0, wasGun = null;
 const chips = (el, text) => el.replaceChildren(...text.split(/(\{\w+\})/).filter(Boolean).map(s => { const m = s.match(/^\{(\w+)\}$/); if (!m) return document.createTextNode(s); const k = document.createElement('kbd'); k.textContent = keyName(set.binds[m[1]]); return k; }));
-function startTut() {
-  if (playing || $('play').disabled) return; Sfx.init(); Sfx.volume(set.vol); Sfx.warm(); document.activeElement && document.activeElement.blur(); if (!nameWrong(typed())) { set.name = typed(); save(); Board.name(set.name); } lock();
+function solo(C) {
+  Sfx.init(); Sfx.volume(set.vol); Sfx.warm(); document.activeElement && document.activeElement.blur(); if (!nameWrong(typed())) { set.name = typed(); save(); Board.name(set.name); } lock();
   for (const e of [...ents.values()]) drop(e); seen.clear(); evS = []; evH = []; host = false; taken.clear(); Object.assign(match, { id: 1, pk: [], bl: 'off', mode: 'ffa', sc: [0, 0], ph: 'play', own: -1, z: 0, left: 999 }); lastZ = lastOwn = -1; T = 0; startT = 0;
-  if (!course) { course = world3.course(G.Tutor); size(); } MAP = G.MAP = G.Tutor.MAP; course.show(true); if (hero) hero.group.visible = false;
+  if (!courses.has(C)) { courses.set(C, world3.course(C)); size(); } course = courses.get(C); MAP = G.MAP = C.MAP; course.show(true); if (hero) hero.group.visible = false;
+}
+function startTut() {
+  if (playing || $('play').disabled) return; solo(G.Tutor);
   tut = G.Tutor.make({
     me: () => me, mk, drop, ents, W, sound: (n, v) => Sfx.play(n, null, v), tip: s => { txt('coacht', s); $('coacht').hidden = !s; }, count: s => txt('coachc', s), picks: l => { match.pk = l; },
     heard: (e, r) => noises.some(q => T - q.t < .1 && q.id === me.id && Math.hypot(q.x - e.x, q.z - e.z) < r),
@@ -711,6 +715,23 @@ function startTut() {
   wasGun = set.gun; me = mk('me', { mine: true, main: 'ak', name: set.name || 'You', color: 0, team: 0 }); storeOn = false; $('store').hidden = true; labels();
   Bots.nav(); playing = true; document.body.className = 'in tut'; spawn(me); me.safeT = 0; me.far = 0; camY = 0; tut.start(); txt('coacht', ''); $('coacht').hidden = true; pause(!locked);
 }
+/* ---------- practice range: see js/range.js for the yard and the bots ---------- */
+function startRange() {
+  if (playing || $('play').disabled) return; solo(G.Range); wasGun = null;
+  tut = G.Range.make({ me: () => me, mk, drop, ents, set, save, spawn, time: () => T, dt: () => soloDt, noises: () => noises, sound: (n, v) => Sfx.play(n, null, v), say: (a, b, s = 2) => say(a, b, s), count: s => txt('coachc', s), show(name, text) { txt('coachn', 'Practice range'); txt('coachh', name); chips($('coachp'), text); } });
+  me = mk('me', { mine: true, main: MAIN.includes(set.gun) ? set.gun : 'ak', name: set.name || 'You', color: 0, team: 0 }); storeOn = false; $('store').hidden = true; labels();
+  Bots.nav(); playing = true; document.body.className = 'in tut range'; spawn(me); me.safeT = 0; camY = 0; $('coacht').hidden = true; tut.start(); if (set.rMode !== 'one') tut.go(); pause(!locked);
+}
+// the bot menu. The range stands still while it is open
+function yard(on) {
+  if (!playing || !tut || !tut.range) return; $('yard').hidden = !on; for (const k in keys) keys[k] = false; for (const k in edge) delete edge[k];
+  if (on) { pause(false); yardShow(); if (document.pointerLockElement) document.exitPointerLock(); locked = false; } else { if (document.activeElement) document.activeElement.blur(); lock(); }
+}
+function yardShow() { document.querySelectorAll('#yard [data-mode]').forEach(b => { const on = b.dataset.mode === set.rMode; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }); const one = set.rMode === 'one'; $('rcount').hidden = one; $('rbackl').hidden = one; $('rspeedl').hidden = set.rMode === 'still' || set.rMode === 'run'; txt('rspeedt', one ? 'How long each bot stays up' : 'Bot speed'); [...$('rSpeed').options].forEach((o, i) => o.textContent = (one ? ['3 seconds', '1.8 seconds', '1 second'] : ['Slow', 'Normal', 'Fast'])[i]); txt('rnum', tut.bots.size); txt('rgo', one ? 'Start' : 'Back to the range'); for (const k of ['rSpeed', 'rShoot', 'rHp', 'rBack']) $(k).value = set[k]; }
+for (const [k, [name, about]] of Object.entries(G.Range.MODES)) { const b = document.createElement('button'), n = document.createElement('b'), p = document.createElement('span'); b.type = 'button'; b.dataset.mode = k; n.textContent = name; p.textContent = about; b.append(n, p); b.onclick = () => { if (set.rMode === k) return; set.rMode = k; if (!set.rN) set.rN = 6; save(); if (k === 'one') tut.clear(); else tut.go(); yardShow(); }; $('rmodes').append(b); }
+for (const k of ['rSpeed', 'rShoot', 'rHp', 'rBack']) $(k).addEventListener('change', e => { set[k] = e.target.value; save(); if (k === 'rHp' && set.rMode !== 'one') tut.go(); });
+for (const [id, d] of [['rless', -1], ['rmore', 1], ['rfive', 5], ['rnone', -99]]) $(id).onclick = () => { tut.count(tut.bots.size + d); save(); yardShow(); };
+$('rwipe').onclick = () => { tut.wipe(); txt('coachc', '0 beaten'); }; $('rgo').onclick = () => { yard(false); if (set.rMode === 'one') tut.go(); }; $('rangeb').onclick = startRange; $('yardb').onclick = () => yard(true);
 function tutTick(dt) { tut.tick(dt); if (!tut || !$('tutend').hidden) return; match.own = tut.ring ? tut.own : -1; tut.gateTick(dt, (id, k) => course.gate(id, k)); course.follow(me.z); }
 function endTut() { tut.stop(); tut = null; course.show(false); MAP = G.MAP = PARK; match.id = 0; match.own = -1; $('tutend').hidden = true; if (wasGun) { set.gun = wasGun; save(); } }
 /* ---------- tips: on the menu, when you are out, and on the pause screen ---------- */
