@@ -152,34 +152,43 @@ function makeCharacter(color) {
   const body = mk(g.body, bodyMat, BY), head = mk(g.head, bodyMat, HY), arms = new T.Group(); arms.position.y = PIV; root.add(arms);
   const guns = {}; for (const w of ['ak', 'pistol', 'knife', 'sniper', 'shotgun']) { guns[w] = mk(gunGeo(w), gunMat, 0, arms); guns[w].visible = w === 'ak'; }
   let sk = '', cur = 'ak', cr = 0, kick = 0, mel = 0, rel = 0, dash = 0, dead = -1, t = Math.random() * 9, drop = 0, was = true;
-  const lean = V(0, 0, 0), tmp = V(0, 0, 0), fall = [body, head, arms].map((o, i) => ({ o, v: V(0, 0, 0), r: [BH / 2, HR, 0.06][i] }));
+  const lean = V(0, 0, 0), tmp = V(0, 0, 0), fly = V(0, 0, 0), blow = { x: 0, z: 0 }; let popped = false;
+  // Jelly: springs for how squashed the body is (sq) and how far the head sways (wx, wz), kicked by landing, stopping, turning and getting hit
+  const J = { sq: 0, sv: 0, wx: 0, wz: 0, ux: 0, uz: 0, vx: 0, vz: 0 }, FILL = 0.14;
+  const jelly = dt => { const n = Math.max(1, Math.ceil(dt / 0.02)), h = dt / n; for (let i = 0; i < n; i++) { J.sv += (-190 * J.sq - 7 * J.sv) * h; J.sq = clamp(J.sq + J.sv * h, -0.3, 0.3); J.ux += (-150 * J.wx - 6 * J.ux) * h; J.wx = clamp(J.wx + J.ux * h, -0.16, 0.16); J.uz += (-150 * J.wz - 6 * J.uz) * h; J.wz = clamp(J.wz + J.uz * h, -0.16, 0.16); } };
   function reset() {
-    dead = -1; cr = kick = mel = rel = dash = drop = 0; was = true; lean.set(0, 0, 0); root.position.set(0, 0, 0); root.rotation.set(0, 0, 0);
+    dead = -1; popped = false; for (const k in J) J[k] = 0; body.visible = head.visible = true; cr = kick = mel = rel = dash = drop = 0; was = true; lean.set(0, 0, 0); root.position.set(0, 0, 0); root.rotation.set(0, 0, 0);
     [[body, BY], [head, HY], [arms, PIV]].forEach(([o, y]) => { root.add(o); o.position.set(0, y, 0); o.rotation.set(0, 0, 0); o.scale.set(1, 1, 1); });
   }
   return {
     group, reset, skin(code) { if (code === sk) return; sk = code; guns[cur].geometry = gunGeo(cur, sk); },
-    fire() { kick = 1; }, melee() { mel = 1; },
+    fire() { kick = 1; J.uz += 0.5; }, jiggle(k) { J.sv -= 3.2 * k; J.ux += (Math.random() - 0.5) * 4 * k; J.uz += (Math.random() - 0.5) * 4 * k; }, melee() { mel = 1; },
     die(d) {
-      if (dead >= 0) return; dead = 0;
+      if (dead >= 0) return; dead = 0; popped = false;
       const y = group.rotation.y, dx = d ? d.x : 0, dz = d ? d.z : 1, l = Math.hypot(dx, dz) || 1, c = Math.cos(y), s = Math.sin(y), lx = (dx * c - dz * s) / l, lz = (dx * s + dz * c) / l;
-      group.updateWorldMatrix(true, true); fall.forEach((f, i) => { group.attach(f.o); const k = [0.5, 1.9, 0.3][i]; f.v.set(lx * k + (Math.random() - 0.5) * 0.4, [0, 1.6, 0.6][i], lz * k + (Math.random() - 0.5) * 0.4); });
+      blow.x = lx; blow.z = lz; blow.b = body.scale.clone(); blow.h = head.scale.clone(); blow.y = head.position.y;
     },
     update(dt, s) {
       t += dt; kick = damp(kick, 0, 16, dt); mel = Math.max(0, mel - dt * 3.2);
       if (dead >= 0) {
-        // the two balls and the weapon come apart and fall
+        // filled with air like a balloon, then pop: scraps fly and only the weapon is left to fall
         dead += dt;
-        for (const f of fall) { const p = f.o.position; f.v.y -= 16 * dt; p.addScaledVector(f.v, dt); if (p.y < f.r) { p.y = f.r; f.v.y = f.v.y < -1 ? f.v.y * -0.28 : 0; const k = Math.exp(-2.5 * dt); f.v.x *= k; f.v.z *= k; } }
+        if (!popped) {
+          const q = Math.min(1, dead / FILL), k = 1 + 0.6 * q * q, w = 1 + Math.sin(dead * 90) * 0.04; body.scale.set(blow.b.x * k * w, blow.b.y * (1 + 0.28 * q) / w, blow.b.z * k * w); head.scale.copy(blow.h).multiplyScalar(k); head.position.y = blow.y + 0.22 * q;
+          if (dead < FILL) return; popped = true; body.visible = head.visible = false; group.updateWorldMatrix(true, true); group.attach(arms); fly.set(blow.x * 1.2 + (Math.random() - 0.5), 2.6, blow.z * 1.2 + (Math.random() - 0.5));
+          if (G.Art.onPop && group.visible) G.Art.onPop({ x: group.position.x, y: group.position.y + (cr > 0.5 ? 0.25 : 0.75), z: group.position.z }, color);
+        }
+        { const p = arms.position; fly.y -= 16 * dt; p.addScaledVector(fly, dt); if (p.y < 0.06) { p.y = 0.06; fly.y = fly.y < -1 ? fly.y * -0.28 : 0; const k = Math.exp(-2.5 * dt); fly.x *= k; fly.z *= k; } }
         arms.rotation.z = damp(arms.rotation.z, 1.3, 7, dt); return;
       }
       if (!s) return;
       const w = guns[s.weapon] ? s.weapon : 'ak'; if (w !== cur) { guns[cur].visible = false; guns[cur = w].visible = true; guns[w].geometry = gunGeo(w, sk); rel = Math.max(rel, 0.8); }
       const yaw = group.rotation.y, c = Math.cos(yaw), n = Math.sin(yaw), vx = (s.vx || 0) * c - (s.vz || 0) * n, vz = (s.vx || 0) * n + (s.vz || 0) * c, gr = s.ground !== false, pitch = s.pitch || 0;
-      cr = damp(cr, s.crouch ? 1 : 0, 20, dt); rel = damp(rel, s.reload ? 1 : 0, 10, dt); dash = damp(dash, s.dash ? 1 : 0, 18, dt); if (gr && !was) drop = 1; was = gr; drop = damp(drop, 0, 11, dt);
+      cr = damp(cr, s.crouch ? 1 : 0, 20, dt); rel = damp(rel, s.reload ? 1 : 0, 10, dt); dash = damp(dash, s.dash ? 1 : 0, 18, dt); if (gr && !was) { drop = 1; J.sv -= 3.4; } if (!gr && was) J.sv += 2.6; was = gr;
+      J.ux -= clamp(vx - J.vx, -4, 4) * 0.34; J.uz -= clamp(vz - J.vz, -4, 4) * 0.34; J.vx = vx; J.vz = vz; if (gr) J.sv += Math.sin(t * 15) * Math.min(7, Math.hypot(vx, vz)) * 2.6 * dt; jelly(dt); drop = damp(drop, 0, 11, dt);
       const k = 1 + dash * 0.8; lean.x = damp(lean.x, clamp(vz * 0.02 * k, -0.2, 0.2), 10, dt); lean.z = damp(lean.z, clamp(-vx * 0.02 * k, -0.2, 0.2), 10, dt); root.rotation.set(lean.x, 0, lean.z);
       const br = Math.sin(t * 1.8) * 0.006 * (1 - cr), wd = lerp(1, 0.62 / BR, cr), q = lerp(1, 0.28 / HR, cr), sag = drop * (1 - cr); // flat: P.SHAPE in phys.js
-      body.scale.set(wd, lerp(1, 0.3 / BH, cr), wd); body.position.y = lerp(BY, 0.15, cr) - sag * 0.03; head.scale.set(q, lerp(1, 0.5, cr), q); head.position.y = lerp(HY, 0.3, cr) + br - sag * 0.08;
+      body.scale.set(wd * (1 - J.sq * 0.6), lerp(1, 0.3 / BH, cr) * (1 + J.sq), wd * (1 - J.sq * 0.6)); body.position.y = lerp(BY, 0.15, cr) - sag * 0.03 + J.sq * lerp(BH / 2, 0.15, cr); body.rotation.set(J.wz * 0.7, 0, -J.wx * 0.7); head.scale.set(q * (1 + J.sq * 0.5), lerp(1, 0.5, cr) * (1 - J.sq * 0.7), q * (1 + J.sq * 0.5)); head.position.set(J.wx, lerp(HY, 0.3, cr) + br - sag * 0.08 + J.sq * lerp(BH, 0.3, cr) * 0.9, J.wz);
       const mv = mel ? Math.sin(mel * PI) : 0;
       arms.rotation.set(pitch * 0.95 - lean.x + kick * 0.06 - rel * (0.6 + Math.sin(t * 9) * 0.12) - mv * 0.35, mel ? Math.sin(mel * PI) * 0.7 : 0, rel * 0.55 - lean.z); arms.position.set(0.2 * cr, lerp(PIV, 0.3, cr) + br * 1.5 - sag * 0.06, kick * 0.06 - mv * 0.3);
     },
@@ -307,6 +316,11 @@ function makeFx(scene) {
   });
   const star = pool(quad(), spriteMat({ fog: false, blending: T.AdditiveBlending }), 24, o => d.scale.set(o.size, o.size, Math.max(0.0001, 1 - o.t / o.life)));
   const hole = pool(new T.CircleGeometry(1, 9), new T.MeshBasicMaterial({ polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), 100, o => { d.quaternion.copy(o.q); d.scale.setScalar(o.size * clamp((o.life - o.t) * 2, 0.001, 1)); });
+  // balloon rubber: light rags that burst out, slow down in the air and flutter to the ground
+  const rag = pool(new T.BoxGeometry(1, 1, 1), new T.MeshLambertMaterial({ emissive: 0x201010 }), 120, (o, dt) => {
+    const k = Math.exp(-3.4 * dt); o.vx *= k; o.vz *= k; o.vy = Math.max(-2.2, o.vy * k - 9 * dt); o.x += (o.vx + Math.sin(o.t * 9 + o.rx) * 0.35) * dt; o.y = Math.max(o.floor + 0.02, o.y + o.vy * dt); o.z += o.vz * dt; const q = o.t / o.life, air = o.y > o.floor + 0.03 ? o.t : 0;
+    if (air) o.a = air; d.rotation.set(o.rx * o.a * 1.5, o.ry * o.a * 1.5, o.rx * o.a); d.scale.set(o.size, o.size * 0.1, o.size * o.long).multiplyScalar(Math.max(0.001, 1 - Math.pow(q, 5)));
+  });
   const put = (p, o) => { if (p.live.length >= p.n) p.live.shift(); o.t = 0; p.live.push(o); };
   const cloud = (p, vx, vy, vz, size, life, a = 0.4, tint = 0xc9c5be, delay = 0) => put(puff, { x: p.x, y: p.y, z: p.z, vx, vy, vz, size, life, a, tint, delay });
   const spark = (p, vx, vy, vz, size, life, tint) => put(chip, { x: p.x, y: p.y, z: p.z, vx, vy, vz, size, life, tint, rx: r(6), ry: r(6) });
@@ -333,6 +347,7 @@ function makeFx(scene) {
       for (let i = 0; i < n; i++) cloud({ x: p.x + r(0.2), y: p.y + r(0.3), z: p.z + r(0.2) }, r(1.2) * s, r(0.7) * s + 0.2, r(1.2) * s, 0.3 * s + Math.random() * 0.12, 0.55 + Math.random() * 0.4, 0.3);
     },
     flash(p) { boom(p, 0.2, 0.05); },
+    pop(p, tint, floor) { const n = low ? 14 : 24; boom(p, 0.75, 0.07); for (let i = 0; i < n; i++) { const u = Math.random() * 6.283, w = r(), h = Math.sqrt(1 - w * w), s = 5 + Math.random() * 6; put(rag, { x: p.x + Math.cos(u) * h * 0.35, y: p.y + w * 0.5, z: p.z + Math.sin(u) * h * 0.35, vx: Math.cos(u) * h * s, vy: w * s + 2.4, vz: Math.sin(u) * h * s, size: 0.07 + Math.random() * 0.1, long: 0.8 + Math.random() * 1.2, life: 1.3 + Math.random() * 0.9, tint, rx: r(7), ry: r(7), a: 0, floor }); } },
     // p is mid-body
     // retro guns fire short fat bolts
     bolt(p, q, tint) { const l = Math.hypot(q.x - p.x, q.y - p.y, q.z - p.z), life = clamp(l / 95, 0.08, 0.3); line(p, q, 0.06, life, tint, 1.7); line(p, q, 0.028, life, 0xffffff, 1.5); },

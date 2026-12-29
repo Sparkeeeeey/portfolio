@@ -157,7 +157,7 @@ function onKill(vid, by, w, part, aid = []) {
   if (v.mine) { v.deaths++; v.reloading = false; }
   v.alive = false; v.deadAt = T; v.hp = 0; if (tut) tut.kill(v, a, w, part);
   if (v.model && v !== me) { const d = a ? { x: v.x - a.x, y: 0, z: v.z - a.z } : { x: 0, y: 0, z: 1 }, l = Math.hypot(d.x, d.z) || 1; v.model.die({ x: d.x / l, y: 0, z: d.z / l }); }
-  fx.steam({ x: v.x, y: v.y + 1.2, z: v.z }, true); Sfx.play(v === me ? 'fah' : 'death', v === me ? null : v);
+  if (v === me) Sfx.play('fah', null); // everyone pops like a balloon: the model does it, see Art.onPop
   if (a && a !== v && a.mine) { a.kills++; a.streak++; if (a.streak % 2 === 0 && a.dashN < DASHES && ++a.dashN === DASHES) a.dashCd = 0; }
   if (a === me && v !== me) { Sfx.play('kill', null); marker('kill'); say('', (part === 'head' ? 'Headshot: ' : 'Eliminated: ') + v.name + (tut ? '' : `  +${v.bot ? 10 : 20} points`), 1.6); }
   if (v === me) { tip('dtip'); deathCam(); $('dead').hidden = false; $('killer').textContent = a && a !== me ? a.name : 'yourself'; $('killw').textContent = a ? `${W[w] ? W[w].name : ''}${part === 'head' ? ', headshot' : ''}, ${Math.max(0, Math.ceil(a.hp + a.shield + (a.boost || 0)))} health left` : ''; keys.ads = false; }
@@ -167,7 +167,7 @@ function onKill(vid, by, w, part, aid = []) {
 }
 function strike(a, v, dmg, part, w, p) {
   if (match.ph !== 'play') return; if (power(a)) dmg *= 2;
-  fx.hit(p, part === 'head');
+  fx.hit(p, part === 'head'); if (v.model && v !== me) v.model.jiggle(clamp(dmg / 45, .5, 2));
   if (a === me) { marker(part === 'head' ? 'head' : 'hit'); Sfx.play(part === 'head' ? 'headshot' : 'hit', null); }
   if (v.mine) damage(v, dmg, a.id, part, w); else pushH(['h', v.id, a.id, dmg, part, w, v.life]);
 }
@@ -691,6 +691,7 @@ async function start() {
   storeOn = false; $('store').hidden = true; labels();
   playing = true; spawn(me); camY = me.y; document.body.className = 'in'; b.disabled = false; b.textContent = 'Play'; pause(!locked); say(RULES[match.mode].name, match.mode === 'ffa' ? `First to ${GOAL} kills, or most kills after 5 minutes.` : 'Your team is blue, enemies are red. Hold the ring.', 3.5);
 }
+Art.onPop = (p, hex) => { const f = P.floorAt(p.x, p.y, p.z); fx.pop(p, hex, f < -5 ? p.y - 1 : f); Sfx.play('pop', p); };
 async function quit() { closeChat(); $('chatlog').textContent = ''; talk.clear(); playing = false; if (tut) endTut(); fallen = null; if (ghost) ghost.group.visible = false; storeOn = false; scoped = false; $('store').hidden = $('scope').hidden = $('charge').hidden = true; nades.length = 0; G.smokes.length = 0; nadeTick(1); match.pk = []; pickM.forEach(g => g.visible = false); for (const e of [...ents.values()]) drop(e); me = null; document.body.className = ''; for (const i of ['pause', 'dead', 'end', 'board', 'say']) $(i).hidden = true; if (document.pointerLockElement) document.exitPointerLock(); free = locked = false; feed.textContent = ''; await Net.leave(); }
 /* ---------- tutorial: see js/tutor.js for the course and its lessons ---------- */
 let course = null, coachAt = 0, wasGun = null;
