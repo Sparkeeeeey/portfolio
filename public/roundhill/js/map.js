@@ -67,12 +67,12 @@ const TRIM = '#f1ece0', BEAM = '#5a4030', GLASS = '#33505f', deco = [];
 const dress = (mat, x0, y0, z0, x1, y1, z1, hex) => deco.push([mat, Math.min(x0, x1), y0, Math.min(z0, z1), Math.max(x0, x1), y1, Math.max(z0, z1), hex]);
 // a bar lying on a wall face. ax: the way the wall runs, c: where the face is, n: which side is outside, u0 to u1 along it
 const bar = (ax, c, n, u0, u1, y0, y1, d, hex, mat = 'plain') => ax === 'x' ? dress(mat, u0, y0, c, u1, y1, c + n * d, hex) : dress(mat, c, y0, u0, c + n * d, y1, u1, hex);
-const frame = (ax, c, n, u, w, y0, y1, sill = true) => { const a = u - w / 2, b = u + w / 2, k = .1; bar(ax, c, n, a - k, a, y0, y1, .07, TRIM); bar(ax, c, n, b, b + k, y0, y1, .07, TRIM); bar(ax, c, n, a - k, b + k, y1, y1 + .14, .1, TRIM); if (sill) bar(ax, c, n, a - k - .05, b + k + .05, y0 - .1, y0, .15, TRIM); };
+const frame = (ax, c, n, u, w, y0, y1, sill = true) => { const a = u - w / 2, b = u + w / 2, k = .1; bar(ax, c, n, a - k, a, y0, y1, .07, TRIM); bar(ax, c, n, b, b + k, y0, y1, .07, TRIM); bar(ax, c, n, a - k, b + k, y1, y1 + .14, .1, TRIM); if (sill) bar(ax, c, n, a - k - .1, b + k + .1, y0 - .13, y0 + .01, .26, TRIM); }; // a proper sill along the bottom
 const pane = (ax, c, n, u, w, y0, y1, shut) => { frame(ax, c, n, u, w, y0, y1); bar(ax, c, n, u - w / 2, u + w / 2, y0, y1, .02, GLASS); bar(ax, c, n, u - .025, u + .025, y0, y1, .045, TRIM); bar(ax, c, n, u - w / 2, u + w / 2, (y0 + y1) / 2 - .025, (y0 + y1) / 2 + .025, .045, TRIM);
   if (shut) for (const q of [-1, 1]) { const m = u + q * (w / 2 + .1 + w * .22); bar(ax, c, n, m - w * .2, m + w * .2, y0 - .02, y1 + .02, .055, shut); } };
 const door = (ax, c, n, u, hex) => { frame(ax, c, n, u, 1.05, 0, 2.1, false); bar(ax, c, n, u - .525, u + .525, 0, 2.1, .03, hex); for (const [a, b] of [[.25, .95], [1.15, 1.9]]) for (const q of [-.25, .25]) bar(ax, c, n, u + q - .17, u + q + .17, a, b, .05, hex); bar(ax, c, n, u + .36, u + .43, 1, 1.07, .09, '#e2b44a'); bar(ax, c, n, u - .8, u + .8, 0, .09, .45, '#b9b2a2'); bar(ax, c, n, u - .85, u + .85, 2.4, 2.5, .6, BEAM); };
 // boards up the corners of a building, a plinth round the foot
-const corners = (x0, z0, x1, z1, y0, y1, hex = TRIM) => { for (const x of [x0, x1]) for (const z of [z0, z1]) { const p = x === x0 ? -1 : 1, q = z === z0 ? -1 : 1; dress('plain', x + p * .05, y0, z + q * .05, x - p * .2, y1, z - q * .02, hex); dress('plain', x + p * .05, y0, z + q * .05, x - p * .02, y1, z - q * .2, hex); } };
+const corners = (x0, z0, x1, z1, y0, y1, hex = TRIM) => { for (const x of [x0, x1]) for (const z of [z0, z1]) { const p = x === x0 ? -1 : 1, q = z === z0 ? -1 : 1; dress('plain', x + p * .05, y0, z + q * .05, x - p * .22, y1, z - q * .22, hex); } };
 const foot = (x0, z0, x1, z1) => { for (const [n, c] of [[-1, z0], [1, z1]]) bar('x', c, n, x0 - .06, x1 + .06, 0, .3, .06, '#8d877a'); for (const [n, c] of [[-1, x0], [1, x1]]) bar('z', c, n, z0, z1, 0, .3, .06, '#8d877a'); };
 // Upstairs: plaster walls with real window openings and a doorway where doors says so. Sides: n (low z), s, w (low x), e
 const storey = (x0, z0, x1, z1, y, top, hex, doors, w = 1) => {
@@ -80,7 +80,7 @@ const storey = (x0, z0, x1, z1, y, top, hex, doors, w = 1) => {
   for (const x of [x0, x1 - k]) for (const z of [z0, z1 - k]) pl(x, z, x + k, z + k, y, top);
   for (const [id, ax, c, n, a, b] of [['n', 'x', z0, -1, x0 + k, x1 - k], ['s', 'x', z1 - t, 1, x0 + k, x1 - k], ['w', 'z', x0, -1, z0 + k, z1 - k], ['e', 'z', x1 - t, 1, z0 + k, z1 - k]]) {
     const go = (p, q, lo, hi) => ax === 'x' ? pl(p, c, q, c + t, lo, hi) : pl(c, p, c + t, q, lo, hi), m = (a + b) / 2, face = n < 0 ? c : c + t; go(a, b, y + 2, top);
-    const span = (p, q) => { go(p, q, y, y + .95); bar(ax, face, n, p, q, y + .93, y + 1.02, .12, TRIM); bar(ax, face, n, p, q, y + 1.95, y + 2.04, .06, TRIM); const u = (p + q) / 2; ax === 'x' ? dress('plain', u - .04, y + .95, c + .04, u + .04, y + 2, c + .16, TRIM) : dress('plain', c + .04, y + .95, u - .04, c + .16, y + 2, u + .04, TRIM); };
+    const span = (p, q) => { go(p, q, y, y + .95); bar(ax, face, n, p - .06, q + .06, y + .9, y + 1.03, .24, TRIM); bar(ax, n < 0 ? c + t : c, -n, p, q, y + .92, y + 1.02, .12, TRIM); bar(ax, face, n, p, q, y + 1.95, y + 2.04, .06, TRIM); const u = (p + q) / 2; ax === 'x' ? dress('plain', u - .04, y + .95, c + .04, u + .04, y + 2, c + .16, TRIM) : dress('plain', c + .04, y + .95, u - .04, c + .16, y + 2, u + .04, TRIM); };
     if (doors.includes(id)) { span(a, m - w - .2); span(m + w + .2, b); go(m - w - .2, m - w, y, y + 2); go(m + w, m + w + .2, y, y + 2); frame(ax, face, n, m, w * 2, y, y + 2, false); } else span(a, b);
     bar(ax, face, n, a - k, b + k, y - .02, y + .14, .06, BEAM, 'wood');
   }
@@ -106,7 +106,7 @@ const house = (x0, z0, x1, z1, h, sides, shut) => {
       const f = u - w / 2, g = u + w / 2; go(p, f, 0, h); bar(ax, out, n, p, f, 0, .3, .06, '#8d877a'); if (lo) { go(f, g, 0, lo); bar(ax, out, n, f, g, 0, .3, .06, '#8d877a'); } go(f, g, hi, h); p = g;
       frame(ax, out, n, u, w, lo, hi, !!lo); frame(ax, inn, -n, u, w, lo, hi, !!lo);
       if (!lo) { bar(ax, out, n, f - .3, g + .3, hi + .32, hi + .42, .7, BEAM); bar(ax, out, n, f - .2, g + .2, 0, .04, .55, '#b9b2a2'); }
-      else { for (const q of [-1, 1]) { const m = u + q * (w / 2 + .1 + w * .2); bar(ax, out, n, m - w * .18, m + w * .18, lo - .02, hi + .02, .055, shut); } if (lo < 1.5) planter(ax, out, n, u, w, lo - .32); }
+      else { for (const q of [-1, 1]) { const m = u + q * (w / 2 + .1 + w * .2); bar(ax, out, n, m - w * .18, m + w * .18, lo - .02, hi + .02, .055, shut); } if (lo < 1.5) planter(ax, out, n, u, w, lo - .46); }
     }
     go(p, b, 0, h); bar(ax, out, n, p, b, 0, .3, .06, '#8d877a');
   }
@@ -115,7 +115,7 @@ const house = (x0, z0, x1, z1, h, sides, shut) => {
 // flowers: a box under a window, or loose in a bed
 let bloom = 5; const pickC = a => a[(bloom = bloom * 16807 % 2147483647) % a.length], frac = () => (bloom = bloom * 16807 % 2147483647) / 2147483647, PETAL = ['#e8506a', '#f3c13a', '#f4f0ff', '#d774d8', '#f08a3c'], floors = [];
 const flower = (x, y, z, k = 1) => { dress('plain', x - .02, y, z - .02, x + .02, y + .16 * k, z + .02, '#4d7a35'); const q = .055 * k; dress('plain', x - q, y + .14 * k, z - q, x + q, y + .14 * k + q * 1.6, z + q, pickC(PETAL)); };
-const planter = (ax, c, n, u, w, y) => { bar(ax, c, n, u - w / 2, u + w / 2, y, y + .2, .26, BEAM); for (let k = 0; k < 5; k++) { const v = u - w / 2 + (k + .5) * w / 5, d = c + n * .14; ax === 'x' ? flower(v, y + .18, d) : flower(d, y + .18, v); } };
+const planter = (ax, c, n, u, w, y) => { bar(ax, c, n, u - w / 2, u + w / 2, y, y + .24, .46, BEAM); for (let k = 0; k < 5; k++) { const v = u - w / 2 + (k + .5) * w / 5, d = c + n * .36; ax === 'x' ? flower(v, y + .22, d, 1.5) : flower(d, y + .22, v, 1.5); } };
 house(6.6, -11, 17, -6, 3.55, { w: [[-8.5, 1.7, 0, 2.3], [-10.2, .8, 1.1, 2.3], [-6.8, .7, 1.1, 2.3]], s: [[8.1, 1.2, 1.1, 2.3], [11, 1.5, 2.05, 3.05], [14.5, 1.8, 0, 2.3]], n: [[8.4, 1.2, 1.1, 2.3], [11.8, 1.8, 0, 2.3], [15, 1.4, 1.1, 2.3]] }, '#3f6b52');
 house(-17, 6.5, -7.5, 11.5, 3.55, { e: [[9, 1.7, 0, 2.3], [7.4, .7, 1.1, 2.3], [10.7, .8, 1.1, 2.3]], n: [[-8.5, 1.1, 1.1, 2.3], [-11, 1.5, 2.05, 3.05], [-14.5, 1.8, 0, 2.3]], s: [[-8.9, 1.2, 1.1, 2.3], [-11.9, 1.8, 0, 2.3], [-15.2, 1.4, 1.1, 2.3]] }, '#7a4b2c');
 // furniture: a table each, a crate, and a short wall that breaks the room in two
@@ -287,6 +287,26 @@ function bx(m, x0, y0, z0, x1, y1, z1, col = WHITE, fit) {
   f([[x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1]], -z1, y0, -z0, y1, side); f([[x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0]], z0, y0, z1, y1, side);
   f([[x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0]], x0, -z1, x1, -z0, col); f([[x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1]], x0, z0, x1, z1, col);
 }
+// ---- rounded boxes. Only edges that stand free are rounded: where two pieces touch they stay flush, so walls built from parts show no grooves ----
+const KEY = (a, s, b, t) => a < b ? a * 27 + (s + 1) * 9 + b * 3 + t + 1 : b * 27 + (t + 1) * 9 + a * 3 + s + 1, EDGES = []; for (let a = 0; a < 3; a++) for (let b = a + 1; b < 3; b++) for (const s of [-1, 1]) for (const t of [-1, 1]) EDGES.push([a, s, b, t]);
+const ALL = new Set(EDGES.map(e => KEY(...e)));
+function freeEdges(b, list) {
+  const lo = [b.x0, b.y0, b.z0], hi = [b.x1, b.y1, b.z1], e = .03, near = list.filter(o => o !== b && !o.ghost && o.mat !== 'line' && o.mat !== 'ground' && o.x0 < b.x1 + .1 && o.x1 > b.x0 - .1 && o.y0 < b.y1 + .1 && o.y1 > b.y0 - .1 && o.z0 < b.z1 + .1 && o.z1 > b.z0 - .1), out = new Set();
+  const full = p => p[1] < 0 && b.y0 >= 0 || near.some(o => p[0] > o.x0 && p[0] < o.x1 && p[2] > o.z0 && p[2] < o.z1 && p[1] > o.y0 && p[1] < G.P.topOf(o, p[0], p[2], 0));
+  for (const [a, s, c, t] of EDGES) { const k = 3 - a - c; let free = true; for (let i = 0; i < 6 && free; i++) for (const [m, n] of [[1, -1], [-1, 1], [1, 1]]) { const p = []; p[a] = (s > 0 ? hi : lo)[a] + s * e * m; p[c] = (t > 0 ? hi : lo)[c] + t * e * n; p[k] = lo[k] + (hi[k] - lo[k]) * (.02 + i * .192); if (full(p)) { free = false; break; } } if (free) out.add(KEY(a, s, c, t)); }
+  return out;
+}
+const AX = [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
+function rounded(m, x0, y0, z0, x1, y1, z1, col, free, R, fit) {
+  const lo = [x0, y0, z0], hi = [x1, y1, z1], r = Math.min(R, .3 * Math.min(x1 - x0, y1 - y0, z1 - z0)), t = batch(m), k = 1 / (SCALE[m] || 1), dark = y0 < .1 && y1 > .5 ? col.map(v => v * .8) : col;
+  const at = (a, g) => [0, 1, 2].map(i => (g[i] > 0 ? hi : lo)[i] - (i !== a && free.has(KEY(a, g[a], i, g[i])) ? g[i] * r : 0)), nor = (a, s) => AX[a].map(v => v * s);
+  const uv = (a, s, p) => { const q = i => fit ? (p[i] - lo[i]) / (hi[i] - lo[i]) : p[i] * k, f = i => fit ? 1 - q(i) : -q(i); return a === 0 ? [s > 0 ? f(2) : q(2), q(1)] : a === 1 ? [q(0), s > 0 ? f(2) : q(2)] : [s > 0 ? q(0) : f(0), q(1)]; };
+  const put = (P, N, U, face) => { const c = cross(sub(P[1], P[0]), sub(P[2], P[0])), o = c[0] * face[0] + c[1] * face[1] + c[2] * face[2] < 0 ? [0, 2, 1] : [0, 1, 2]; for (const i of o) { t.p.push(...P[i]); t.n.push(...N[i]); t.u.push(...U[i]); t.c.push(...(P[i][1] < y0 + r + .01 ? dark : col)); } };
+  const flat4 = (P, N, U, face) => { put([P[0], P[1], P[2]], [N[0], N[1], N[2]], [U[0], U[1], U[2]], face); put([P[0], P[2], P[3]], [N[0], N[2], N[3]], [U[0], U[2], U[3]], face); };
+  for (let a = 0; a < 3; a++) for (const s of [-1, 1]) { if (a === 1 && s < 0 && y0 < .01) continue; const P = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([u, v]) => { const g = []; g[a] = s; g[(a + 1) % 3] = u; g[(a + 2) % 3] = v; return at(a, g); }), n = nor(a, s); flat4(P, [n, n, n, n], P.map(p => uv(a, s, p)), n); }
+  for (const [a, s, c, q] of EDGES) { if (!free.has(KEY(a, s, c, q))) continue; const e = 3 - a - c, na = nor(a, s), nc = nor(c, q), g = v => { const o = []; o[a] = s; o[c] = q; o[e] = v; return o; }, P = [at(a, g(-1)), at(a, g(1)), at(c, g(1)), at(c, g(-1))]; flat4(P, [na, na, nc, nc], P.map(p => uv(a, s, p)), na.map((v, i) => v + nc[i])); }
+  for (const sx of [-1, 1]) for (const sy of [-1, 1]) for (const sz of [-1, 1]) { const g = [sx, sy, sz]; if (!free.has(KEY(0, sx, 1, sy)) || !free.has(KEY(1, sy, 2, sz)) || !free.has(KEY(0, sx, 2, sz))) continue; const P = [0, 1, 2].map(a => at(a, g)); put(P, [0, 1, 2].map(a => nor(a, g[a])), P.map(p => uv(0, sx, p)), g); }
+}
 function shade(b) { // soft contact darkening on the ground
   const y = b.y0 + .014, r = Math.min(.8, .28 + (b.y1 - b.y0) * .2), c = lin(0x1c2114), U = [[0, 0], [1, 0], [1, 1], [0, 1]], { x0, x1, z0, z1 } = b, q = P => quad('ao', P.map(p => [p[0], y, p[1]]), U, c, [0, 1, 0]);
   q([[x0, z1], [x0, z1 + r], [x1, z1 + r], [x1, z1]]); q([[x1, z0], [x1, z0 - r], [x0, z0 - r], [x0, z0]]); q([[x1, z1], [x1 + r, z1], [x1 + r, z0], [x1, z0]]); q([[x0, z0], [x0 - r, z0], [x0 - r, z1], [x0, z1]]);
@@ -318,20 +338,21 @@ function drawRamp(b) {
   const side = (a, c, n) => quad(b.side || 'stone', [[a[0], b.y0, a[1]], [c[0], b.y0, c[1]], [c[0], h(...c), c[1]], [a[0], h(...a), a[1]]], [a, c, c, a].map((q, i) => [(n[0] ? q[1] : q[0]) / 3.4, (i > 1 ? h(...q) : b.y0) / 3.4]), b.tint ? hue(b.tint) : WHITE, n);
   side([x0, z1], [x1, z1], [0, 0, 1]); side([x1, z0], [x0, z0], [0, 0, -1]); side([x1, z1], [x1, z0], [1, 0, 0]); side([x0, z0], [x0, z1], [-1, 0, 0]);
 }
-function drawBox(b) {
+function drawBox(b, _, list = [b]) {
   const { x0, y0, z0, x1, y1, z1 } = b; if (b.mat === 'ground' || b.mat === 'line') return; if (b.ramp) return drawRamp(b);
   if (y1 > y0 + .3 && y0 < 1.3 && !b.rise && b.mat !== 'trunk') { const k = b.mat === 'rock' ? .09 : 0, w = (x1 - x0) * k, d = (z1 - z0) * k; shade({ x0: x0 + w, x1: x1 - w, z0: z0 + d, z1: z1 - d, y0, y1 }); }
   if (b.mat === 'rock') return boulder(b);
   if (b.mat === 'trunk') return;
   if (b.mat === 'barrel') { const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, N = 10, ring = (r0, r1, a, c, col) => { for (let i = 0; i < N; i++) { const p = k => [Math.cos(k / N * 6.2832), Math.sin(k / N * 6.2832)], [ax, az] = p(i + 1), [bx2, bz] = p(i); quad('wood', [[cx + ax * r0, a, cz + az * r0], [cx + bx2 * r0, a, cz + bz * r0], [cx + bx2 * r1, c, cz + bz * r1], [cx + ax * r1, c, cz + az * r1]], [[a, i / N], [a, (i + 1) / N], [c, (i + 1) / N], [c, i / N]], col); } }, W3 = [.85, .85, .85], K3 = [.2, .2, .22];
     ring(.3, .37, y0, y0 + .2, W3); ring(.385, .385, y0 + .2, y0 + .27, K3); ring(.37, .39, y0 + .2, y0 + .48, W3); ring(.39, .37, y0 + .48, y0 + .74, W3); ring(.385, .385, y0 + .7, y0 + .77, K3); ring(.37, .31, y0 + .74, y1, W3); ring(.31, .001, y1 - .03, y1 - .03, [1.1, 1.1, 1.1]); return; }
-  if (b.mat === 'crate') return bx('crate', x0, y0, z0, x1, y1, z1, pick([[1, 1, 1], [.9, .9, .92], [1, .96, .9]]), true);
-  if (b.mat === 'timber') { bx('timber', x0, y0, z0, x1, y1 - .08, z1, [.85, .85, .85]); return bx('timber', x0 - .03, y1 - .08, z0 - .03, x1 + .03, y1, z1 + .03); }
-  if (b.mat === 'hedge') { bx('hedge', x0, y0, z0, x1, y1, z1); return skin(b); }
-  const m = b.mat; bx(m, x0, y0, z0, x1, y1, z1, b.tint ? hue(b.tint) : WHITE);
-  if (b.bed) { bx('plain', x0 - .05, y1 - .16, z0 - .05, x1 + .05, y1 + .004, z1 + .05, [.95, .94, .9]); quad('turf', [[x0 + .2, y1 + .012, z1 - .2], [x1 - .2, y1 + .012, z1 - .2], [x1 - .2, y1 + .012, z0 + .2], [x0 + .2, y1 + .012, z0 + .2]], [[x0 / 3, -z1 / 3], [x1 / 3, -z1 / 3], [x1 / 3, -z0 / 3], [x0 / 3, -z0 / 3]], WHITE); }
-  else if (b.rise) quad(b.top || 'paving', [[x0, y1 + .004, z1], [x1, y1 + .004, z1], [x1, y1 + .004, z0], [x0, y1 + .004, z0]], [[x0 / 3, -z1 / 3], [x1 / 3, -z1 / 3], [x1 / 3, -z0 / 3], [x0 / 3, -z0 / 3]], b.top === 'turf' ? [.68, .74, .68] : WHITE);
-  else if (!b.plain && y1 > 2.6) bx('plain', x0 - .04, y1 - .12, z0 - .04, x1 + .04, y1 + .004, z1 + .04, [.92, .92, .9]);
+  const free = freeEdges(b, list), top = b.rise ? [KEY(0, -1, 1, 1), KEY(0, 1, 1, 1), KEY(1, 1, 2, -1), KEY(1, 1, 2, 1)].map(k => free.has(k)) : null;
+  if (b.mat === 'crate') return rounded('crate', x0, y0, z0, x1, y1, z1, pick([[1, 1, 1], [.9, .9, .92], [1, .96, .9]]), free, .07, true);
+  if (b.mat === 'timber') { rounded('timber', x0, y0, z0, x1, y1 - .08, z1, [.85, .85, .85], free, .08); return rounded('timber', x0 - .04, y1 - .1, z0 - .04, x1 + .04, y1, z1 + .04, WHITE, ALL, .04); }
+  if (b.mat === 'hedge') { rounded('hedge', x0, y0, z0, x1, y1, z1, WHITE, free, .22); return skin(b); }
+  const m = b.mat, big = b.rise || b.tall || !b.plain ? .16 : .1; rounded(m, x0, y0, z0, x1, y1, z1, b.tint ? hue(b.tint) : WHITE, free, big);
+  if (b.bed) { rounded('plain', x0 - .07, y1 - .2, z0 - .07, x1 + .07, y1 + .004, z1 + .07, [.95, .94, .9], ALL, .07); quad('turf', [[x0 + .2, y1 + .012, z1 - .2], [x1 - .2, y1 + .012, z1 - .2], [x1 - .2, y1 + .012, z0 + .2], [x0 + .2, y1 + .012, z0 + .2]], [[x0 / 3, -z1 / 3], [x1 / 3, -z1 / 3], [x1 / 3, -z0 / 3], [x0 / 3, -z0 / 3]], WHITE); }
+  else if (b.rise) { const r = Math.min(big, .3 * Math.min(x1 - x0, y1 - y0, z1 - z0)), a = x0 + (top[0] ? r : 0), c = x1 - (top[1] ? r : 0), d = z0 + (top[2] ? r : 0), e = z1 - (top[3] ? r : 0); quad(b.top || 'paving', [[a, y1 + .004, e], [c, y1 + .004, e], [c, y1 + .004, d], [a, y1 + .004, d]], [[x0 / 3, -z1 / 3], [x1 / 3, -z1 / 3], [x1 / 3, -z0 / 3], [x0 / 3, -z0 / 3]], b.top === 'turf' ? [.68, .74, .68] : WHITE); }
+  else if (!b.plain && y1 > 2.6) rounded('plain', x0 - .06, y1 - .16, z0 - .06, x1 + .06, y1 + .004, z1 + .06, [.92, .92, .9], ALL, .06);
 }
 
 /* ---------------------------------------------------------------- nature */
@@ -341,7 +362,9 @@ function geoOf(list) { const g = new THREE.BufferGeometry(); for (const [k, a, s
 // Unit tree, all plain boxes: 4.7 m clear trunk, stepped crown up to ~8.6 m.
 function makeTree() {
   const G0 = { p: [], n: [], u: [], c: [] }, F = [[[1, 0, 0], .82], [[-1, 0, 0], .74], [[0, 1, 0], 1.12], [[0, -1, 0], .55], [[0, 0, 1], .88], [[0, 0, -1], .78]];
-  const block = (w, h, d, x, y, z, col) => { const g = new THREE.BoxGeometry(w, h, d).toNonIndexed(); g.translate(x, y, z); G0.p.push(...g.attributes.position.array); G0.n.push(...g.attributes.normal.array); G0.u.push(...g.attributes.uv.array); for (const [, k] of F) for (let i = 0; i < 6; i++) G0.c.push(col[0] * k, col[1] * k, col[2] * k); };
+  const block = (w, h, d, x, y, z, col) => { // rounded like everything else, lit from above by its colours
+    const keep = batches.tree; delete batches.tree; rounded('tree', x - w / 2, y - h / 2, z - d / 2, x + w / 2, y + h / 2, z + d / 2, WHITE, ALL, w > 1 ? .26 : .07); const g = batches.tree; if (keep) batches.tree = keep; else delete batches.tree;
+    G0.p.push(...g.p); G0.n.push(...g.n); G0.u.push(...g.u); for (let i = 0; i < g.n.length; i += 3) { let k = 0; for (const [q, v] of F) k += v * Math.max(0, q[0] * g.n[i] + q[1] * g.n[i + 1] + q[2] * g.n[i + 2]); G0.c.push(col[0] * k, col[1] * k, col[2] * k); } };
   block(.38, 5.2, .38, 0, 2.6, 0, [.13, .085, .05]);
   block(3.5, 1.5, 3.5, 0, 5.5, 0, [.1, .19, .055]); block(2.5, 1.3, 2.5, .15, 6.9, -.1, [.12, .225, .065]); block(1.3, 1, 1.3, -.05, 8.05, .05, [.145, .26, .075]);
   return geoOf(G0);
@@ -349,7 +372,7 @@ function makeTree() {
 
 function build(scene) {
   for (const k in batches) delete batches[k];
-  seed = 11; B.forEach(drawBox); for (const [m, x0, y0, z0, x1, y1, z1, hex] of deco) bx(m, x0, y0, z0, x1, y1, z1, m === 'plain' ? hue(hex) : m === 'slate' ? lin(hex).map(v => v * 1.7) : m === 'stone' ? WHITE : lin(hex).map(v => v * 3));
+  seed = 11; B.forEach(drawBox); for (const [m, x0, y0, z0, x1, y1, z1, hex] of deco) { const c = m === 'plain' ? hue(hex) : m === 'slate' ? lin(hex).map(v => v * 1.7) : m === 'stone' ? WHITE : lin(hex).map(v => v * 3), s = Math.min(x1 - x0, y1 - y0, z1 - z0); s >= .09 ? rounded(m, x0, y0, z0, x1, y1, z1, c, ALL, .08) : bx(m, x0, y0, z0, x1, y1, z1, c); }
   const t = {}; for (const k in T) if (k !== 'bark' && k !== 'leaves') t[k] = T[k]();
   const lam = (map, o) => new THREE.MeshLambertMaterial(Object.assign({ map, vertexColors: true }, o));
   // Lambert lights the back of a card with the flipped normal; use the front value on both sides so crowns shade as one volume
