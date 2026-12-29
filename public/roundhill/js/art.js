@@ -114,7 +114,7 @@ const retro = {
     const m = new Build(), mag = new Build(), bolt = new Build(), s = SIGHT.pistol;
     m.box(0.034, 0.115, 0.048, c.grip, 0, -0.032, 0.028, -0.2); for (let i = 0; i < 5; i++) m.box(0.037, 0.005, 0.05, c.dark, 0, -0.012 - i * 0.015, 0.024 + i * 0.003, -0.2); m.box(0.03, 0.022, 0.1, c.body, 0, 0.014, -0.05); tubeZ(m, 0, 0.013, -0.09, -0.15, 0.009, 0.009, c.trim, 8); m.box(0.006, 0.026, 0.006, c.metal, 0, -0.008, -0.03, 0.3);
     mag.box(0.036, 0.016, 0.052, c.trim, 0, -0.093, 0.041, -0.2); mag.box(0.038, 0.007, 0.03, c.lamp, 0, -0.093, 0.041, -0.2);
-    bolt.box(0.04, 0.046, 0.1, c.body, 0, 0.047, 0.0); bolt.box(0.044, 0.026, 0.07, c.panel, 0, 0.05, 0.004); bolt.box(0.045, 0.006, 0.07, c.stripe, 0, 0.041, 0.004); chips(bolt, 0.0226, 0.042, 0.06, -0.025, 0.035, 4, c.metal, 11); tubeZ(bolt, 0, 0.05, -0.05, -0.15, 0.013, 0.013, c.lamp); fins(bolt, 0, 0.05, -0.05, 5, 0.02, 0.0225, 0.009, c.metal); tubeZ(bolt, 0, 0.05, -0.145, -0.17, 0.018, 0.025, c.trim); tubeZ(bolt, 0, 0.05, -0.1695, -0.171, 0.014, 0.014, 0x0c0c0d);
+    bolt.box(0.04, 0.046, 0.1, c.body, 0, 0.047, 0.0); bolt.box(0.044, 0.026, 0.07, c.panel, 0, 0.05, 0.004); bolt.box(0.045, 0.006, 0.07, c.stripe, 0, 0.041, 0.004); chips(bolt, 0.0226, 0.042, 0.06, -0.025, 0.035, 4, c.metal, 11); tubeZ(bolt, 0, 0.05, -0.05, -0.15, 0.013, 0.013, c.lamp); fins(bolt, 0, 0.05, -0.05, 5, 0.02, 0.0225, 0.009, c.metal); tubeZ(bolt, 0, 0.05, -0.145, -0.17, 0.018, 0.025, c.trim); tubeZ(bolt, 0, 0.05, -0.1695, -0.171, 0.016, 0.016, c.lamp);
     bolt.rod([-0.02, 0.05, 0.02], [-0.027, 0.05, 0.02], 0.012, 0.012, c.trim, false, 12); bolt.rod([-0.026, 0.05, 0.02], [-0.0285, 0.05, 0.02], 0.009, 0.009, c.lamp, false, 12); bolt.box(0.006, s - 0.066, 0.01, c.trim, 0, (s + 0.066) / 2, -0.135); return { main: m, mag, bolt };
   },
   knife(c) { // the club, wrapped and wired: brown stick with metal bands and small lamps
@@ -201,7 +201,7 @@ function makeCharacter(color) {
   }
   return {
     group, reset, skin(code) { if (code === sk) return; sk = code; guns[cur].geometry = gunGeo(cur, sk); },
-    fire() { kick = 1; J.uz += 0.5; }, jiggle(k) { J.sv -= 3.2 * k; J.ux += (Math.random() - 0.5) * 4 * k; J.uz += (Math.random() - 0.5) * 4 * k; }, melee() { mel = 1; },
+    fire(k = 1) { kick = k; J.uz += 0.5 * k; }, jiggle(k) { J.sv -= 3.2 * k; J.ux += (Math.random() - 0.5) * 4 * k; J.uz += (Math.random() - 0.5) * 4 * k; }, melee() { mel = 1; },
     die(d) {
       if (dead >= 0) return; dead = 0; popped = false;
       const y = group.rotation.y, dx = d ? d.x : 0, dz = d ? d.z : 1, l = Math.hypot(dx, dz) || 1, c = Math.cos(y), s = Math.sin(y), lx = (dx * c - dz * s) / l, lz = (dx * s + dz * c) / l;
@@ -275,6 +275,7 @@ function makeViewmodel(camera) {
     set(w) { if (!O[w]) return; rt = -1; if (w === cur) return; if (cur) O[cur].g.visible = false; cur = w; O[w].g.visible = true; eq = 0; eqT = Math.max(0.2, (G.W && G.W[w] ? G.W[w].equip : 0.6) * 0.75); sl = -1; cyc = 9; kz = kr = side = flash = slide = 0; if (O[w].star) O[w].star.visible = false; },
     fire(a) {
       if (!cur) return; rt = -1; if (cur === 'knife') { sl = 0; alt = !!a; return; }
+      if (cur === 'pistol') { kz = kr = 0.1 + Math.random() * 0.08; cyc = 0; return; } // the laser only trembles
       kz = Math.min(1.4, kz + 1); kr = Math.min(1.4, kr + 1); side = (Math.random() - 0.5) * 2; slide = 1; flash = 0.045; cyc = 0;
       const s = O[cur].star; s.rotation.z = Math.random() * 6; s.scale.setScalar((cur === 'shotgun' ? 0.17 : cur === 'ak' ? 0.1 : 0.075) * (0.8 + Math.random() * 0.45));
     },
@@ -375,7 +376,19 @@ function makeFx(scene) {
   const boom = (p, size, life) => put(star, { x: p.x, y: p.y, z: p.z, size, life, tint: 0xffdfae });
   const line = (p, q, w, life, tint, seg) => { a.set(q.x - p.x, q.y - p.y, q.z - p.z); const len = a.length(); if (len < 0.05) return; a.divideScalar(len); put(glow, { x: p.x, y: p.y, z: p.z, dx: a.x, dy: a.y, dz: a.z, len, seg: Math.min(len, seg), q: new T.Quaternion().setFromUnitVectors(Z, a), w, life, tint }); };
   let low = false;
+  // laser beams: a coloured glow, a white core and a hot spot where it lands
+  const add = (geo, o) => { const m = new T.InstancedMesh(geo, new T.MeshBasicMaterial(Object.assign({ transparent: true, depthWrite: false, fog: false }, o)), 12); m.frustumCulled = false; m.visible = false; m.setColorAt(0, new T.Color(1, 1, 1)); scene.add(m); return m; };
+  const tube = new T.CylinderGeometry(1, 1, 1, 8, 1, true).rotateX(PI / 2), glowM = add(new T.CylinderGeometry(1, 0.35, 1, 12, 1, true).rotateX(PI / 2), { opacity: 0.45, blending: T.AdditiveBlending }), midM = add(tube, { opacity: 0.9 }), coreM = add(tube, { opacity: 1 }), tipM = add(new T.IcosahedronGeometry(1, 1), { opacity: 0.85 }), B4 = new T.Matrix4(), BQ = new T.Quaternion(), BS = V(1, 1, 1), BP = V(0, 0, 0), WH = new T.Color(1, 1, 1);
   return {
+    beams(list, t) {
+      const n = Math.min(12, list.length); for (const m of [glowM, midM, coreM, tipM]) { m.visible = n > 0; m.count = n; } if (!n) return; const f = 1 + 0.16 * Math.sin(t * 70) + 0.08 * Math.sin(t * 113);
+      for (let i = 0; i < n; i++) {
+        const [p, q, tint] = list[i]; a.set(q.x - p.x, q.y - p.y, q.z - p.z); const l = Math.max(0.05, a.length()); a.divideScalar(l); BQ.setFromUnitVectors(Z, a); BP.set((p.x + q.x) / 2, (p.y + q.y) / 2, (p.z + q.z) / 2);
+        for (const [m, w] of [[glowM, 0.042 * f], [midM, 0.022 * f], [coreM, 0.009]]) { m.setMatrixAt(i, B4.compose(BP, BQ, BS.set(w, w, l))); m.setColorAt(i, m === coreM ? WH : tone(tint)); }
+        tipM.setMatrixAt(i, B4.compose(BP.set(q.x, q.y, q.z), BQ, BS.setScalar(0.06 * f))); tipM.setColorAt(i, tone(tint));
+      }
+      for (const m of [glowM, midM, coreM, tipM]) { m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true; }
+    },
     quality(v) { low = v; }, // Low keeps tracers, muzzle flashes and hit sparks only
     // A bright streak that flies to where the bullet went: coloured outside, white core. heavy = the sniper's lasting line, thin = one shotgun pellet
     tracer(p, q, tint = 0xffc94d, kind = '') {

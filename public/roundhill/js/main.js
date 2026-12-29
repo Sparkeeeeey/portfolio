@@ -19,7 +19,7 @@ delete set.skin;
 // crosshairs saved by older versions
 if (/-dot$/.test(set.xType)) { set.xType = set.xType.slice(0, -4); set.xDot = 'on'; set.xDotSize = set.xThick + 1; } if (set.xType === 'dot') { set.xType = 'none'; set.xDot = 'on'; set.xDotSize = set.xThick + 1; } if (set.xOut === 'off') set.xOutW = 0; delete set.xOut;
 // action: [label, default key]. Mouse buttons are Mouse0-4; the wheel is WheelUp / WheelDown.
-const ACTS = { fwd: ['Forward', 'KeyW'], back: ['Back', 'KeyS'], left: ['Left', 'KeyA'], right: ['Right', 'KeyD'], jump: ['Jump', 'Space'], crouch: ['Go flat (crouch)', 'KeyC'], walk: ['Walk quietly', 'ShiftLeft'], dash: ['Dash', 'KeyE'], fire: ['Shoot', 'Mouse0'], ads: ['Aim, heavy swing', 'Mouse2'], nade: ['Grenade, hold for distance', 'KeyG'], reload: ['Reload', 'KeyR'], store: ['Store', 'KeyB'], ak: ['Main gun', 'Digit1'], pistol: ['Sidearm', 'Digit2'], knife: ['Club', 'Digit3'], last: ['Last weapon', 'KeyQ'], scores: ['Scores', 'Tab'], bots: ['Practice range: bot menu', 'KeyF'], addbot: ['Practice range: add a bot, start', 'KeyT'], chat: ['Chat', 'Enter'] };
+const ACTS = { fwd: ['Forward', 'KeyW'], back: ['Back', 'KeyS'], left: ['Left', 'KeyA'], right: ['Right', 'KeyD'], jump: ['Jump', 'Space'], crouch: ['Go flat (crouch)', 'KeyC'], walk: ['Walk quietly', 'ShiftLeft'], dash: ['Dash', 'KeyE'], fire: ['Shoot', 'Mouse0'], ads: ['Aim, heavy swing', 'Mouse2'], nade: ['Grenade, hold for distance', 'KeyG'], reload: ['Reload', 'KeyR'], store: ['Store', 'KeyB'], ak: ['Main gun', 'Digit1'], pistol: ['Laser', 'Digit2'], knife: ['Club', 'Digit3'], last: ['Last weapon', 'KeyQ'], scores: ['Scores', 'Tab'], bots: ['Practice range: bot menu', 'KeyF'], addbot: ['Practice range: add a bot, start', 'KeyT'], chat: ['Chat', 'Enter'] };
 { const b = {}; for (const a in ACTS) b[a] = set.binds && typeof set.binds[a] === 'string' ? set.binds[a] : ACTS[a][1]; set.binds = b; }
 const keyName = c => !c ? 'Not set' : ({ Mouse0: 'Left click', Mouse1: 'Middle click', Mouse2: 'Right click', Mouse3: 'Mouse 4', Mouse4: 'Mouse 5', WheelUp: 'Wheel up', WheelDown: 'Wheel down', ShiftLeft: 'Shift', ShiftRight: 'Right Shift', ControlLeft: 'Ctrl', ControlRight: 'Right Ctrl', AltLeft: 'Alt', AltRight: 'Right Alt', CapsLock: 'Caps' })[c] || c.replace(/^(Key|Digit|Arrow)/, '');
 const actsOf = c => Object.keys(ACTS).filter(a => set.binds[a] === c);
@@ -196,7 +196,7 @@ function shoot(e, w) {
   const b = at(o, d, end);
   if (hit && e.bot && hit.part === 'head') { // a bot gets one headshot per life of the person it is shooting, the rest count as body hits
     const k = e.heads || (e.heads = {}); if (k[hit.v.id] === hit.v.life) hit.part = 'body'; else k[hit.v.id] = hit.v.life; }
-  if (hit) strike(e, hit.v, Math.round(w[hit.part] * mul * G.falloff(w, end) * (e.weapon === 'pistol' && end > 25 ? .85 : 1)), hit.part, e.weapon, b);
+  if (hit) strike(e, hit.v, Math.round(w[hit.part] * mul * G.falloff(w, end)), hit.part, e.weapon, b);
   shotFx(e, e.weapon, b); pushS([e.id, WN.indexOf(e.weapon), r2(b.x), r2(b.y), r2(b.z)]);
   // recoil: climbs, then sways; the view carries it, so shots stay on the crosshair
   const n = e.shots, ak = e.weapon === 'ak', climb = ak ? (n < 2 ? .55 : n < 8 ? 1.35 : .35) : 1;
@@ -215,10 +215,10 @@ function blast(e, w) {
   e.rp += w.kick * lerp(1, .8, e.ads); e.ry += (rnd() - .5) * w.kick * .4; e.shots++; e.shotAt = T; e.safeT = 0;
 }
 function shotFx(e, wn, b, ends) {
-  if (tut && tut.shot && e === me) tut.shot(); if (e === me) { vm.muzzle(tmp); vm.fire(false); } else if (e.model) { e.model.muzzle(tmp); e.model.fire(); } else return;
-  const a = { x: tmp.x, y: tmp.y, z: tmp.z }; const tint = e === me ? 0xffd04d : foe(me, e) ? 0xff5a3c : 0x5ab4ff; if ((wn === 'ak' || wn === 'pistol')) fx.bolt(a, b, tint); else fx.tracer(a, b, tint, wn === 'sniper' ? 'heavy' : W[wn] && W[wn].pellets ? 'thin' : ''); if (W[wn] && W[wn].pellets) for (let k = 1; k < 7; k++) { // the other pellets: real ones for your own shots, a matching spray for others
+  if (tut && tut.shot && e === me) tut.shot(); if (e === me) { vm.muzzle(tmp); vm.fire(false); } else if (e.model) { e.model.muzzle(tmp); e.model.fire(W[wn].beam ? .2 : 1); } else return;
+  const a = { x: tmp.x, y: tmp.y, z: tmp.z }; const tint = e === me ? 0xffd04d : foe(me, e) ? 0xff5a3c : 0x5ab4ff; if (W[wn].beam) { if (!e.beam || T - e.beamT > .2) e.beam = { x: b.x, y: b.y, z: b.z }; e.beamTo = b; e.beamT = T; } else if (wn === 'ak') fx.bolt(a, b, tint); else fx.tracer(a, b, tint, wn === 'sniper' ? 'heavy' : W[wn] && W[wn].pellets ? 'thin' : ''); if (W[wn] && W[wn].pellets) for (let k = 1; k < 7; k++) { // the other pellets: real ones for your own shots, a matching spray for others
     if (ends) fx.tracer(a, ends[k], tint, 'thin'); else { const l = Math.min(12, Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z)), u = l / (Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z) || 1), j = () => (rnd() - .5) * l * .11; fx.tracer(a, { x: a.x + (b.x - a.x) * u + j(), y: a.y + (b.y - a.y) * u + j(), z: a.z + (b.z - a.z) * u + j() }, tint, 'thin'); } }
-  if (e !== me) fx.flash(a); { const deep = Skins.shaped(e === me ? Skins.look() : e.skin), at = e === me ? null : e; Sfx.play(wn, at, 1, deep ? .6 : 1); if (deep) Sfx.play('deep', at, wn === 'pistol' ? .6 : wn === 'ak' ? .8 : 1); } noises.push({ x: e.x, z: e.z, t: T, id: e.id });
+  if (e !== me && !W[wn].beam) fx.flash(a); { const deep = Skins.shaped(e === me ? Skins.look() : e.skin), at = e === me ? null : e; Sfx.play(wn, at, 1, deep ? .6 : 1); if (deep && !W[wn].beam) Sfx.play('deep', at, wn === 'ak' ? .8 : 1); } noises.push({ x: e.x, z: e.z, t: T, id: e.id });
 }
 function stab(e, alt) {
   const w = W.knife, o = eyeOf(e); let r = null, bd = null;
@@ -627,6 +627,17 @@ function deathCam() {
   ghost.reset(); ghost.group.visible = true; ghost.skin(Skins.look()); ghost.group.position.set(me.x, me.y, me.z); ghost.group.rotation.y = look.yaw; ghost.update(.001, { vx: 0, vz: 0, yaw: look.yaw, pitch: 0, crouch: me.crouch, ground: true, weapon: me.weapon }); ghost.group.updateMatrixWorld(true); ghost.die(G.dirOf(look.yaw + Math.PI, 0)); me.ads = 0;
 }
 let last = now(), startT = 0, bob = 0, camY = 0, zTick = 0, lastZ = -1, lastOwn = -1, menuA = 0, hero = null;
+// laser beams: redrawn every frame from the muzzle, so your own never trails behind the crosshair
+const rays = [];
+function beams(dt) {
+  rays.length = 0; for (const e of ents.values()) {
+    if (!e.beam || !e.alive || e.weapon !== 'pistol' || T - e.beamT > .17) continue;
+    if (e === me) { const o = eyeOf(e), d = G.dirOf(look.yaw, look.pitch), wall = P.ray(o, d, 90), h = nearest(e, o, d, wall ? wall.t : 90); Object.assign(e.beam, at(o, d, h ? h.t : wall ? wall.t : 90)); vm.muzzle(tmp); }
+    else { const k = 1 - Math.exp(-25 * dt); for (const q of ['x', 'y', 'z']) e.beam[q] += (e.beamTo[q] - e.beam[q]) * k; if (!e.model) continue; e.model.muzzle(tmp); }
+    rays.push([{ x: tmp.x, y: tmp.y, z: tmp.z }, e.beam, foe(me, e) ? 0xff2a1a : 0x2aa8ff]);
+  }
+  fx.beams(rays, T);
+}
 function frame() {
   requestAnimationFrame(frame); const t = now(); let dt = Math.min(.1, t - last); last = t; if (G.paused) return; pace(dt); tick(dt); if (set.gfx === 'high' && shN++ % 2 === 0) renderer.shadowMap.needsUpdate = true; renderer.render(scene, cam);
 }
@@ -658,7 +669,7 @@ function tick(dt) {
     const f = fallen; f.t += dt; const u = Math.min(1, f.t / .9), k = u * u * (3 - 2 * u); cam.position.lerpVectors(f.p0, f.p1, k); cam.quaternion.copy(f.q0).slerp(f.q1, Math.min(1, k * 1.25)); ghost.update(dt);
   }
   const fv = baseFov(), f2 = 2 * Math.atan(Math.tan(fv * Math.PI / 360) / lerp(1, W[me.weapon].adsZoom || 1, me.ads)) * 180 / Math.PI + (me.dashT > 0 ? 7 : 0), nf = lerp(cam.fov, f2, 1 - Math.exp(-dt * (W[me.weapon].scope ? 48 : 24))); if (Math.abs(nf - cam.fov) > .01) { cam.fov = nf; cam.updateProjectionMatrix(); }
-  barTick(); vm.group.visible = me.alive && !(W[me.weapon].scope && me.ads > .85); vm.update(dt, { speed: sp, ground: me.ground, ads: me.ads, swayX: sway[0], swayY: sway[1] }); sway = [0, 0]; Sfx.listener(cam.position.x, cam.position.y, cam.position.z, look.yaw);
+  barTick(); vm.group.visible = me.alive && !(W[me.weapon].scope && me.ads > .85); vm.update(dt, { speed: sp, ground: me.ground, ads: me.ads, swayX: sway[0], swayY: sway[1] }); sway = [0, 0]; beams(dt); Sfx.listener(cam.position.x, cam.position.y, cam.position.z, look.yaw);
   if (zone) { ring.visible = true; ring.position.set(zone.x, zone.y, zone.z); ring.scale.set(zone.r, 1, zone.r); const c = match.own === 0 || match.own === 1 ? sideC(match.own) : match.own === 2 ? '#ffdf5a' : '#ffffff'; ring.children.forEach(m => m.material.color.set(c)); if (match.z !== lastZ) { if (lastZ >= 0) { say('Hill moved', zone.name, 2.5); Sfx.play('count', null); } lastZ = match.z; } if (match.own !== lastOwn) { if (match.own === me.team) Sfx.play('zoneMine', null, .7); lastOwn = match.own; } if ((zTick += dt) > 1) { zTick = 0; if (match.own === 0 || match.own === 1) Sfx.play('zoneTick', null, .25); } } else ring.visible = false;
   endScreen(); hud(dt);
 }
@@ -745,7 +756,7 @@ bind('sens', 'sens'); bind('fov', 'fov'); bind('vol', 'vol', () => Sfx.volume(se
 // sounds: pick how guns sound on your side, and try every sound in the game
 { Sfx.gun = set.bang; const hear = () => { Sfx.init(); Sfx.volume(set.vol); }, shots = $('bangs'), mark = () => [...shots.children].forEach((b, i) => { b.classList.toggle('on', i === Sfx.gun); b.setAttribute('aria-pressed', i === Sfx.gun); });
   Sfx.guns.forEach((g, i) => { const b = document.createElement('button'), n = document.createElement('b'), p = document.createElement('span'); b.type = 'button'; n.textContent = (i + 1) + ' ' + g.name; p.textContent = g.about; b.append(n, p); b.onclick = () => { hear(); Sfx.gun = set.bang = i; save(); mark(); Sfx.warm(); [0, 200, 400].forEach(t => setTimeout(() => Sfx.play('ak', null), t)); }; shots.append(b); }); mark();
-  const TRY = { ak: 'AK', sniper: 'Sniper', shotgun: 'Shotgun', reloadShotgun: 'Shotgun reload', pistol: 'Sidearm', knife: 'Club swing', knifeHit: 'Club hit', boom: 'Grenade', bounce: 'Grenade bounce', tick: 'Grenade tick', smoke: 'Grenade smoke', throw: 'Throw', step: 'Footstep', jump: 'Jump', land: 'Land', dash: 'Dash', reload: 'Reload', reloadPistol: 'Sidearm reload', reloadEnd: 'Reload done', empty: 'Empty', equip: 'Switch gun', hit: 'Body hit', headshot: 'Headshot', kill: 'Kill', hurt: 'You get hit', fah: 'You die', death: 'Someone dies', respawn: 'Respawn', zoneMine: 'Ring captured', count: 'Ring moves', win: 'Win', lose: 'Lose' };
+  const TRY = { ak: 'AK', sniper: 'Sniper', shotgun: 'Shotgun', reloadShotgun: 'Shotgun reload', pistol: 'Laser', knife: 'Club swing', knifeHit: 'Club hit', boom: 'Grenade', bounce: 'Grenade bounce', tick: 'Grenade tick', smoke: 'Grenade smoke', throw: 'Throw', step: 'Footstep', jump: 'Jump', land: 'Land', dash: 'Dash', reload: 'Reload', reloadPistol: 'Laser reload', reloadEnd: 'Reload done', empty: 'Empty', equip: 'Switch gun', hit: 'Body hit', headshot: 'Headshot', kill: 'Kill', hurt: 'You get hit', fah: 'You die', death: 'Someone dies', respawn: 'Respawn', zoneMine: 'Ring captured', count: 'Ring moves', win: 'Win', lose: 'Lose' };
   for (const k in TRY) { const b = document.createElement('button'); b.type = 'button'; b.textContent = TRY[k]; b.onclick = () => { hear(); Sfx.play(k, null); }; $('tries').append(b); } }
 bind('chatset', 'chat', () => { if (set.chat === 'off') $('chatlog').textContent = ''; }); bind('gfx', 'gfx', () => { resK = 1; size(); });
 const XK = ['xType', 'xColor', 'xSize', 'xTall', 'xThick', 'xGap', 'xRot', 'xAlpha', 'xOutW', 'xOutC', 'xMove', 'xDot', 'xDotSize', 'xOuter', 'xOuterL', 'xOuterG', 'xHit', 'xHitC', 'xHitS', 'xAds', 'xAdsC'];

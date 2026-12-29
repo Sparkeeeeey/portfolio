@@ -71,7 +71,8 @@ const S = {
   // guns: same family, three clear voices
   ak: [1.2, 4, 1.15, 45, shot('ak')],
   sniper: [2.6, 3, 1.3, 75, shot('sniper'), t => { clack(t, .33, 1250, .3); t.hiss(.35, .03, 'bp', 1600, 900, 1.6, .16, .015); clack(t, .5, 1700, .34); }],
-  pistol: [.75, 4, .95, 40, shot('pistol')],
+  // the laser: a humming, sizzling note, one per burn. They overlap into one long buzz while the trigger is held
+  pistol: [.36, 3, .8, 40, t => { const w = rr(5, 8); let n = 0; for (let i = 0; i < t.n; i++) { const s = i / SR, env = Math.min(1, s / .02) * Math.max(0, 1 - Math.max(0, s - .1) / .22), saw = f => 2 * ((s * f) % 1) - 1, f = 220 * (1 + .012 * Math.sin(TAU * 31 * s)); n += .5 * (white() - n); t.d[i] += env * (saw(f) * .5 + saw(f * 1.503) * .35 + saw(f * .5) * .5 + Math.sin(TAU * f * 6 * s + w * Math.sin(TAU * 110 * s)) * .35 + n * .22); } t.drive(1.6); }],
   // shotgun: one wide, heavy blast with a long tail; breaks open, two shells drop in, snaps shut
   shotgun: [1.8, 4, 1.35, 55, t => { t.crack(0, 2.2, 2.4).hiss(0, .022, 'hp', 1700, 1000, .8, 1.8).hiss(0, .075, 'bp', 1050, 300, .7, 8).hiss(0, .12, 'lp', 1300, 210, .8, 8).thump(0, .11, 310, 80, 2.8, .03).thump(.03, .1, 190, 72, 1.8, .03).drive(4.2); for (let i = 0; i < 10; i++) t.hiss(.05 + R() * .16, .005, 'bp', rr(1600, 3600), 1300, 1.5, rr(.08, .22)); t.yard(1.5, 1.3); }],
   reloadShotgun: [1.9, 3, .45, 22, t => { clack(t, .08, 820, 1); t.thump(.08, .025, 220, 120, .6, .012).hiss(.12, .06, 'bp', 700, 420, 1.2, .5, .02); for (const a of [.24, .3]) t.hit(a, rr(2300, 2700), .03, .3, METAL); for (const a of [.72, 1.12]) { t.hiss(a - .05, .035, 'bp', 900, 1500, 1.4, .4, .02); t.hit(a, 520, .022, .8, WOOD).thump(a, .016, 240, 150, .5, .01); clack(t, a + .02, 1500, .35); } }],
@@ -141,7 +142,7 @@ function render(name, g = gun) {
 }
 
 /* ---------- recorded sounds: a file listed here plays in place of the computed one. Several files = one picked at random ---------- */
-const FILES = { pistol: ['pistol.wav'], sniper: ['sniper.wav'], kill: ['kill.wav'], fah: ['fah.wav'], knife: ['huss-1.wav', 'huss-2.wav'], reloadPistol: ['reload-pistol.wav'], reloadPistolEnd: ['reload-pistol-end.wav'] }, raw = {}, rec = {};
+const FILES = { sniper: ['sniper.wav'], kill: ['kill.wav'], fah: ['fah.wav'], knife: ['huss-1.wav', 'huss-2.wav'], reloadPistol: ['reload-pistol.wav'], reloadPistolEnd: ['reload-pistol-end.wav'] }, raw = {}, rec = {};
 const VER = typeof document !== 'undefined' && document.currentScript ? document.currentScript.src.split('?')[1] || '' : '';
 function decode(name) { if (ctx && raw[name] && !rec[name]) { rec[name] = []; raw[name].forEach(b => ctx.decodeAudioData(b.slice(0)).then(d => rec[name].push(d), () => {})); } }
 if (typeof fetch !== 'undefined' && typeof document !== 'undefined') for (const k in FILES) Promise.all(FILES[k].map(f => fetch('sounds/' + f + '?' + VER).then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); }))).then(l => { raw[k] = l; decode(k); }, () => {}); // missing file: the computed sound stays

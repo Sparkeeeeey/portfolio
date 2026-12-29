@@ -10,7 +10,7 @@ Uses three.js (MIT, in `lib/`).
 
 After changing any file, run `python3 stamp.py` here before pushing. It gives the build a new version so players update by themselves.
 
-Recorded sounds live in `sounds/` and are listed in `FILES` at the top of the playback part of `js/sfx.js`. Sidearm shot and reload: [Mixkit](https://mixkit.co) sound effects, Mixkit License. Sniper shot: "one use camera clic" by emmanuel, sound 16461 (file supplied by the site owner; check its license). Club swing and own death: cut from clips supplied by the site owner (source and license unknown). Kill sound: "hehe boi" by jomamacreams, sound 584419 (same note).
+Recorded sounds live in `sounds/` and are listed in `FILES` at the top of the playback part of `js/sfx.js`. Laser reload: [Mixkit](https://mixkit.co) sound effects, Mixkit License. Sniper shot: "one use camera clic" by emmanuel, sound 16461 (file supplied by the site owner; check its license). Club swing and own death: cut from clips supplied by the site owner (source and license unknown). Kill sound: "hehe boi" by jomamacreams, sound 584419 (same note).
 
 The guns are original designs built in `js/art.js` (`LOOK` for colours, `retro` for shapes). The game lowers its picture size by itself when it cannot hold 60 frames a second.
 
