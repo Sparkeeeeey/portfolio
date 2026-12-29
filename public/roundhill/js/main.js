@@ -65,7 +65,9 @@ function drop(e) { if (e.tag) { e.tag.material.map.dispose(); e.tag.material.dis
 const css = e => e === me || ((match.mode === 'koth' || tut) && me && e.team === me.team) ? BLUE : RED;
 const foe = (a, b) => a !== b && (match.mode === 'ffa' && !tut || a.team !== b.team);
 function dress(e) { const c = css(e); if (e.model && e.tint === c) return; if (e.model) { scene.remove(e.model.group); e.model.dispose(); } e.model = Art.makeCharacter(c); e.tint = c; e.model.group.traverse(o => { if (o.isMesh) o.castShadow = true; }); scene.add(e.model.group); e.model.group.visible = false; }
+const ARMS = ['ak', 'shotgun', 'sniper']; // what bots carry, picked again every life
 function spawn(e) {
+  if (e.bot && !tut) e.main = ARMS[rnd() * ARMS.length | 0];
   let best = null, bs = -1e9;
   for (const s of MAP.spawns) {
     let sc = rnd() * 4, near = 999;
@@ -74,7 +76,7 @@ function spawn(e) {
     if (match.mode === 'koth') { const z = MAP.zones[match.z]; sc -= Math.hypot(z.x - s.x, z.z - s.z) * .12; }
     if (sc > bs) { bs = sc; best = s; }
   }
-  Object.assign(e, { x: best.x, y: best.y, z: best.z, yaw: best.yaw, pitch: 0, vx: 0, vy: 0, vz: 0, hp: HP, shield: SH, alive: true, ground: true, crouch: false, leap: false, flatT: 0, leapCd: 0, reloading: false, relT: 0, cook: false, spare: 0, dashT: 0, dashN: DASHES, dashCd: 0, dashReady: true, streak: 0, rp: 0, ry: 0, bloom: 0, shots: 0, bn: 0, safeT: 1.5, weapon: e.main, last: 'pistol', equipT: .4, fireT: 0, ads: 0, life: e.life + 1, boost: 0 });
+  Object.assign(e, { x: best.x, y: best.y, z: best.z, yaw: best.yaw, pitch: 0, vx: 0, vy: 0, vz: 0, hp: HP, shield: SH, alive: true, ground: true, crouch: false, leap: false, flatT: 0, leapCd: 0, reloading: false, relT: 0, cook: false, spare: 0, dashT: 0, dashN: DASHES, dashCd: 0, dashReady: true, streak: 0, rp: 0, ry: 0, bloom: 0, shots: 0, bn: 0, safeT: 1.5, weapon: e.main, last: 'pistol', equipT: .4, fireT: 0, ads: 0, life: e.life + 1, boost: 0, hurtBy: null });
   for (const w of AMMO) e.mag[w] = W[w].mag; // spare ammo never runs out, only the magazine does
   if (e.model) e.model.reset();
   if (e === me) { look.yaw = e.yaw; look.pitch = 0; vm.set(e.main); Sfx.play('respawn', null, .6); $('dead').hidden = true; }
@@ -85,7 +87,7 @@ const match = { id: 0, mode: 'ffa', left: 0, ph: 'play', z: 0, zt: 0, sc: [0, 0]
 let evenT = 0, host = false, hostGone = 0, acc = 0, evS = [], evH = [], seq = 1, joinT = 0; const seen = new Map();
 const pushS = a => { evS.push([seq++, ...a]); if (evS.length > 18) evS.shift(); }, pushH = a => { evH.push([seq++, ...a]); if (evH.length > 14) evH.shift(); };
 function fresh() { Object.assign(match, { id: match.id + 1, left: RULES[match.mode].time, ph: 'play', z: 0, zt: RULES.koth.move, sc: [0, 0], own: -1 }); reset(); }
-function reset() { nades.length = 0; G.smokes.length = 0; if (host) match.pk = []; for (const e of ents.values()) { e.kills = 0; e.deaths = 0; e.run = 0; e.powT = 0; if (e.mine) spawn(e); } $('end').hidden = true; feed.textContent = ''; if (playing) say(RULES[match.mode].name, match.mode === 'ffa' ? `First to ${GOAL} kills, or most kills after 5 minutes.` : 'Hold the ring. Most points in 5 minutes wins.', 3); }
+function reset() { nades.length = 0; G.smokes.length = 0; if (host) match.pk = []; for (const e of ents.values()) { e.kills = 0; e.deaths = 0; e.aids = 0; e.run = 0; e.powT = 0; if (e.mine) spawn(e); } $('end').hidden = true; feed.textContent = ''; if (playing) say(RULES[match.mode].name, match.mode === 'ffa' ? `First to ${GOAL} kills, or most kills after 5 minutes.` : 'Hold the ring. Most points in 5 minutes wins.', 3); }
 const leader = () => [...ents.values()].sort((a, b) => b.kills - a.kills || a.deaths - b.deaths)[0];
 const humans = () => [...ents.values()].filter(e => !e.bot);
 // Bots belong to the match, not to one player: anyone can change them, whoever runs the match carries it out
@@ -123,17 +125,19 @@ function endScreen() {
   shownEnd = match.id; let win, txt;
   if (match.mode === 'ffa') { const l = leader(); win = l === me; txt = win ? 'You win' : l.name + ' wins'; }
   else { const [a, b] = match.sc, t = a > b ? 0 : 1; win = a !== b && me.team === t; txt = Math.floor(a) === Math.floor(b) ? 'Draw' : (me.team === t ? 'Your team wins' : 'Enemy team wins'); }
-  $('endh').textContent = txt; $('ends').textContent = `You: ${me.kills} kills, ${me.deaths} deaths`; $('end').hidden = false; Sfx.play(win ? 'win' : 'lose', null); if (win) { Skins.earn(50); $('ends').textContent += ', +50 coins'; }
+  $('endh').textContent = txt; $('ends').textContent = `You: ${me.kills} kills, ${me.aids | 0} assists, ${me.deaths} deaths`; $('end').hidden = false; Sfx.play(win ? 'win' : 'lose', null); if (win) { Skins.earn(50); $('ends').textContent += ', +50 points'; }
 }
 
 /* ---------- combat ---------- */
+// Assists: anyone else who did at least 20 damage in the last 10 seconds
+const AID_T = 10, AID_MIN = 20, AID = 2, helpers = (v, by) => tut ? [] : Object.entries(v.hurtBy || {}).filter(([id, q]) => id !== by && id !== v.id && q.n >= AID_MIN && T - q.t <= AID_T && ents.has(id)).sort((a, b) => b[1].n - a[1].n).slice(0, 3).map(([id]) => id);
 function damage(v, dmg, by, part, w) {
   if (!v.alive || match.ph !== 'play' || v.safeT > 0) return;
-  const x = Math.min(v.boost || 0, dmg); v.boost = (v.boost || 0) - x; dmg -= x; // bonus shield goes first and never comes back by itself
+  const dmg0 = dmg, x = Math.min(v.boost || 0, dmg); v.boost = (v.boost || 0) - x; dmg -= x; // bonus shield goes first and never comes back by itself
   const s = Math.min(v.shield, dmg); v.shield -= s; v.hp -= dmg - s; v.hurtAt = T;
-  const a = ents.get(by);
+  const a = ents.get(by); if (a && a !== v) { const h = v.hurtBy || (v.hurtBy = {}), q = h[by] || (h[by] = { n: 0, t: T }); if (T - q.t > AID_T) q.n = 0; q.n += dmg0; q.t = T; }
   if (v === me) { Sfx.play('hurt', null); if (a) hurtFrom(a); }
-  if (v.hp <= 0) { v.hp = 0; pushH(['k', v.id, by, w, part]); onKill(v.id, by, w, part); }
+  if (v.hp <= 0) { v.hp = 0; const aid = helpers(v, by); pushH(['k', v.id, by, w, part, aid]); onKill(v.id, by, w, part, aid); }
 }
 // Kill streak titles: kills in a row without dying. Everyone counts everyone from the kills they hear about
 const TITLES = [[2, 'Double Trouble'], [3, 'On a Roll'], [5, 'Wrecking Ball'], [7, 'Rampage'], [10, 'Unstoppable'], [15, 'Woodyville Legend']];
@@ -147,18 +151,19 @@ function streaks(v, a) {
   const won = gift(n); if (won && n % 10 === 0) a.powT = T + POWER; else if (won && a.mine && a.alive) a.boost = BOOST;
   if (!hit) return; const t = titleOf(n); if (a === me) { say(t, n + ' kills in a row' + (won ? '. ' + won : ''), won ? 3.6 : 2.4); Sfx.play('zoneMine', null, .8); } if (n >= 3) feedLine([[a.name, css(a)], [t + ', ' + n + ' in a row' + (won ? n % 10 === 0 ? ', double damage' : ', +100 shield' : ''), '', 'st']], a === me);
 }
-function onKill(vid, by, w, part) {
-  const v = ents.get(vid), a = ents.get(by); if (!v) return;
+function onKill(vid, by, w, part, aid = []) {
+  const v = ents.get(vid), a = ents.get(by); if (!v) return; v.hurtBy = null;
+  const help = aid.map(id => ents.get(id)).filter(e => e && e !== a && e !== v); for (const e of help) { if (e.mine) e.aids = (e.aids | 0) + 1; if (e === me) { Skins.earn(AID); say('', `Assist: ${v.name}  +${AID} points`, 1.6); Sfx.play('zoneMine', null, .6); } }
   if (v.mine) { v.deaths++; v.reloading = false; }
   v.alive = false; v.deadAt = T; v.hp = 0; if (tut) tut.kill(v, a, w, part);
   if (v.model && v !== me) { const d = a ? { x: v.x - a.x, y: 0, z: v.z - a.z } : { x: 0, y: 0, z: 1 }, l = Math.hypot(d.x, d.z) || 1; v.model.die({ x: d.x / l, y: 0, z: d.z / l }); }
   fx.steam({ x: v.x, y: v.y + 1.2, z: v.z }, true); Sfx.play(v === me ? 'fah' : 'death', v === me ? null : v);
   if (a && a !== v && a.mine) { a.kills++; a.streak++; if (a.streak % 2 === 0 && a.dashN < DASHES && ++a.dashN === DASHES) a.dashCd = 0; }
-  if (a === me && v !== me) { Sfx.play('kill', null); marker('kill'); say('', (part === 'head' ? 'Headshot: ' : 'Eliminated: ') + v.name + (tut ? '' : `  +${v.bot ? 10 : 20} coins`), 1.6); }
+  if (a === me && v !== me) { Sfx.play('kill', null); marker('kill'); say('', (part === 'head' ? 'Headshot: ' : 'Eliminated: ') + v.name + (tut ? '' : `  +${v.bot ? 10 : 20} points`), 1.6); }
   if (v === me) { tip('dtip'); deathCam(); $('dead').hidden = false; $('killer').textContent = a && a !== me ? a.name : 'yourself'; $('killw').textContent = a ? `${W[w] ? W[w].name : ''}${part === 'head' ? ', headshot' : ''}, ${Math.max(0, Math.ceil(a.hp + a.shield + (a.boost || 0)))} health left` : ''; keys.ads = false; }
   if (!tut) { if (a === me && v !== me) { Board.kill(!v.bot, (me.run | 0) + 1); Skins.earn(v.bot ? 10 : 20); } if (v === me) Board.death(); }
   const all = e => !tut && e && !e.bot ? [['\u2605' + (e === me ? Board.me.k : e.all | 0).toLocaleString('en-US'), '', 'all']] : []; // people show their all-time kills
-  feedLine([[a ? a.name : '?', a && css(a)], ...(a === v ? [] : all(a)), [(W[w] ? W[w].name : '') + (part === 'head' ? ' headshot' : ''), '', 'w'], [v.name, css(v)], ...all(v)], a === me || v === me); if (!tut) streaks(v, a);
+  feedLine([[a ? a.name : '?', a && css(a)], ...(a === v ? [] : all(a)), ...help.flatMap(e => [['+', '', 'w'], [e.name, css(e), 'aid']]), [(W[w] ? W[w].name : '') + (part === 'head' ? ' headshot' : ''), '', 'w'], [v.name, css(v)], ...all(v)], a === me || v === me); if (!tut) streaks(v, a);
 }
 function strike(a, v, dmg, part, w, p) {
   if (match.ph !== 'play') return; if (power(a)) dmg *= 2;
@@ -395,7 +400,7 @@ function apart(e, dt) {
 function feet(e, dt) { const v = Math.hypot(e.vx, e.vz); if (e.alive && e.ground && v > 3.6 && v < 12) { e.stepD += v * dt; if (e.stepD > 2.2) { e.stepD = 0; Sfx.play('step', e === me ? null : e, e === me ? .35 : .9); noises.push({ x: e.x, z: e.z, t: T, id: e.id }); } } }
 
 /* ---------- sync ---------- */
-const enc = e => [r2(e.x), r2(e.y), r2(e.z), r3(wrap(e.yaw)), r3(e.pitch), (e.crouch ? 1 : 0) | (e.ground ? 2 : 0) | (e.reloading ? 4 : 0) | (e.dashT > 0 ? 8 : 0) | (e.alive ? 16 : 0) | (e.safeT > 0 ? 32 : 0), WN.indexOf(e.weapon), Math.ceil(e.hp), Math.ceil(e.shield), e.kills, e.deaths, e.life, e.team, Math.ceil(e.boost || 0)];
+const enc = e => [r2(e.x), r2(e.y), r2(e.z), r3(wrap(e.yaw)), r3(e.pitch), (e.crouch ? 1 : 0) | (e.ground ? 2 : 0) | (e.reloading ? 4 : 0) | (e.dashT > 0 ? 8 : 0) | (e.alive ? 16 : 0) | (e.safeT > 0 ? 32 : 0), WN.indexOf(e.weapon), Math.ceil(e.hp), Math.ceil(e.shield), e.kills, e.deaths, e.life, e.team, Math.ceil(e.boost || 0), e.aids | 0];
 // Updates arrive unevenly. Each one says when it was sent, so movement is replayed at the pace it really happened,
 // late enough (100 to 400 ms) that the usual unevenness of that player's connection is hidden.
 const clocks = new Map();
@@ -411,7 +416,7 @@ function dec(e, a, t = now(), peer = '') {
   e.snaps.push({ t, x: clamp(n[0], -99, 99), y: clamp(n[1], -20, 40), z: clamp(n[2], -99, 99), yaw: n[3], pitch: clamp(n[4], -1.5, 1.5) }); if (e.snaps.length > 24) e.snaps.shift();
   const flat = e.crouch && e.ground; e.crouch = !!(n[5] & 1); e.ground = !!(n[5] & 2); if (flat && !e.crouch && !e.ground && al && T - (e.leapAt || -9) > LEAP_CD - .3) { e.leapAt = T; leapFx(e); } e.reloading = !!(n[5] & 4);
   if (n[5] & 8 && !e.wasDash) { fx.dash({ x: e.x, y: e.y + .9, z: e.z }, { x: 0, y: 0, z: 0 }); Sfx.play('dash', e); } e.wasDash = !!(n[5] & 8); e.dashT = e.wasDash ? .1 : 0;
-  e.weapon = WN[n[6]] || 'ak'; e.hp = clamp(n[7], 0, HP); e.shield = clamp(n[8], 0, SH); e.boost = clamp(n[13] || 0, 0, BOOST); e.kills = n[9] | 0; e.deaths = n[10] | 0; e.team = n[12] ? 1 : 0; e.safeT = n[5] & 32 ? 1 : 0;
+  e.weapon = WN[n[6]] || 'ak'; e.hp = clamp(n[7], 0, HP); e.shield = clamp(n[8], 0, SH); e.boost = clamp(n[13] || 0, 0, BOOST); e.aids = clamp(n[14] | 0, 0, 999); e.kills = n[9] | 0; e.deaths = n[10] | 0; e.team = n[12] ? 1 : 0; e.safeT = n[5] & 32 ? 1 : 0;
 }
 function glide(e, dt) { // show others slightly in the past, between two known positions
   const c = clocks.get(e.from), want = clamp(.06 + (c ? c.rough : .04) * 1.15, .1, .4); e.back = e.back === undefined ? want : e.back + clamp(want - e.back, -dt * .08, dt * .3);
@@ -431,7 +436,7 @@ function hear(peer, p) {
     else if (v[1] === 't') taken.add(v[2]);
     else if (v[1] === 'u') { const e = ents.get(v[2]); if (e && e.mine && e.alive && e.crouch) fling(e, TEAM); }
     else if (v[1] === 'g') { const e = ents.get(v[2]), g = v.slice(3, 9).map(x => clamp(num(x), -60, 60)); if (e && !e.mine && g.length === 6) { launch(e.id, { x: g[0], y: g[1], z: g[2] }, { x: g[3], y: g[4], z: g[5] }); Sfx.play('throw', e); } }
-    else if (v[1] === 'k') { const e = ents.get(v[2]); if (e && !e.mine) onKill(v[2], v[3], String(v[4]), String(v[5])); }
+    else if (v[1] === 'k') { const e = ents.get(v[2]); if (e && !e.mine) onKill(v[2], v[3], String(v[4]), String(v[5]), Array.isArray(v[6]) ? v[6].filter(i => typeof i === 'string').slice(0, 3) : []); }
   }
   s.n = Math.max(s.n, top);
 }
@@ -447,7 +452,7 @@ function sync(dt) {
   if (pid !== me.id) { ents.delete(me.id); me.id = pid; ents.set(pid, me); live.add(pid); }
   if (host && hp && hp.peer < pid) { host = false; for (const e of [...ents.values()]) if (e.bot) drop(e); Net.send({ m: null, b: null }); }
   if (!host && !hp) { hostGone += dt; const first = others.filter(p => p.presence.a && !p.presence.idle).every(p => num(p.presence.j) > joinT || (num(p.presence.j) === joinT && p.peer > pid));
-    if ((hostGone > (T - startT < 3 && others.length ? 1.6 : .5) || !others.length) && first && !document.hidden) { host = true; for (const e of ents.values()) if (e.bot) { e.mine = true; e.brain = Bots.newBrain(SKILL[match.bl] || .5); for (const w of AMMO) e.mag[w] = W[w].mag; } if (!match.id) fresh(); } } else hostGone = 0;
+    if ((hostGone > (T - startT < 3 && others.length ? 1.6 : .5) || !others.length) && first && !document.hidden) { host = true; for (const e of ents.values()) if (e.bot) { e.mine = true; if (MAIN.includes(e.weapon)) e.main = e.weapon; e.brain = Bots.newBrain(SKILL[match.bl] || .5); for (const w of AMMO) e.mag[w] = W[w].mag; } if (!match.id) fresh(); } } else hostGone = 0;
   for (const p of others) {
     const q = p.presence; if (!q.a || q.idle) continue; live.add(p.peer); let e = ents.get(p.peer);
     if (!e) e = mk(p.peer, { run: clamp(num(q.r) | 0, 0, 999) });
@@ -562,7 +567,7 @@ function drawList() {
 function board(on) { $('board').hidden = !on; if (on) drawBoard(); }
 function drawBoard() {
   const l = [...ents.values()].sort((a, b) => (match.mode === 'koth' ? a.team - b.team : 0) || b.kills - a.kills || a.deaths - b.deaths);
-  $('rows').replaceChildren(...l.map(e => { const tr = document.createElement('tr'); if (e === me) tr.className = 'me'; for (const [v, c] of [[e.name, css(e)], [e.kills], [e.deaths], [e.bot ? '' : (e === me ? Board.me.k : e.all | 0).toLocaleString('en-US')]]) { const td = document.createElement('td'); td.textContent = v; if (c) { const i = document.createElement('i'); i.style.background = c; td.prepend(i); const tt = titleOf(e.run); if (tt) { const s = document.createElement('small'); s.textContent = tt; td.append(s); } } tr.append(td); } return tr; }));
+  $('rows').replaceChildren(...l.map(e => { const tr = document.createElement('tr'); if (e === me) tr.className = 'me'; for (const [v, c] of [[e.name, css(e)], [e.kills], [e.aids | 0], [e.deaths], [e.bot ? '' : (e === me ? Board.me.k : e.all | 0).toLocaleString('en-US')]]) { const td = document.createElement('td'); td.textContent = v; if (c) { const i = document.createElement('i'); i.style.background = c; td.prepend(i); const tt = titleOf(e.run); if (tt) { const s = document.createElement('small'); s.textContent = tt; td.append(s); } } tr.append(td); } return tr; }));
   txt('bhead', RULES[match.mode].name + (Net.online ? ', online' : ', offline'));
 }
 const mm = $('map').getContext('2d'), mB = MAP.bounds, mS = 168 / Math.max(mB.x1 - mB.x0, mB.z1 - mB.z0), base = document.createElement('canvas'); {
@@ -693,7 +698,7 @@ function startTut() {
 function tutTick(dt) { tut.tick(dt); if (!tut || !$('tutend').hidden) return; match.own = tut.ring ? tut.own : -1; tut.gateTick(dt, (id, k) => course.gate(id, k)); course.follow(me.z); }
 function endTut() { tut.stop(); tut = null; course.show(false); MAP = G.MAP = PARK; match.id = 0; match.own = -1; $('tutend').hidden = true; if (wasGun) { set.gun = wasGun; save(); } }
 /* ---------- tips: on the menu, when you are out, and on the pause screen ---------- */
-const TIPS = ['Stop moving before you shoot. Running makes you miss.', 'The club takes one hit from behind and two from the front.', 'Hold {nade} to load a grenade. The longer you hold, the further it flies.', 'Go flat with {crouch}, then press {jump} for a super jump. It takes you up one floor.', 'Stand on a flat teammate, go flat too, then jump. You both fly almost twice as high.', 'You carry two dashes. Save one to get away.', 'Dash works in the air. Jump first to cross big gaps.', 'The sniper shoots through crates and thin walls.', 'The shotgun drops anyone in one shot, but only right up close.', 'The AK fires bursts of three. Tap for one burst, or hold to keep them coming.', 'Up close the AK needs two headshots. Far away it needs three.', 'Going flat behind low cover hides you completely.', 'A grenade leaves smoke for 5 seconds. Use it to cross open ground.', 'Green balls on the ground are spare grenades.', 'Hold {jump} to keep hopping. You stay fast and get harder to hit.', 'Hold {walk} to walk quietly. Running can be heard.', 'Stay out of trouble for 8 seconds and you start healing.', 'Three kills in a row puts a title over your head. Everyone can see it.', 'Five kills in a row gives you a 100 point bonus shield. It does not grow back.', 'Ten kills in a row doubles your damage for 10 seconds.', 'A gold bar over a head means a bonus shield. x2 means double damage.', 'Press {store} to switch between the AK, sniper and shotgun.', 'Press {reload} behind cover. Do not wait for an empty gun.', 'The roofs are solid. Fight from on top or hide underneath.'];
+const TIPS = ['Stop moving before you shoot. Running makes you miss.', 'The club takes one hit from behind and two from the front.', 'Hold {nade} to load a grenade. The longer you hold, the further it flies.', 'Go flat with {crouch}, then press {jump} for a super jump. It takes you up one floor.', 'Stand on a flat teammate, go flat too, then jump. You both fly almost twice as high.', 'You carry two dashes. Save one to get away.', 'Dash works in the air. Jump first to cross big gaps.', 'The sniper shoots through crates and thin walls.', 'The shotgun drops anyone in one shot, but only right up close.', 'The AK fires bursts of three. Tap for one burst, or hold to keep them coming.', 'Up close the AK needs two headshots. Far away it needs three.', 'Going flat behind low cover hides you completely.', 'A grenade leaves smoke for 5 seconds. Use it to cross open ground.', 'Green balls on the ground are spare grenades.', 'Do 20 damage before someone else gets the kill and you earn an assist: 2 points.', 'Winning a match earns 50 points.', 'Hold {jump} to keep hopping. You stay fast and get harder to hit.', 'Hold {walk} to walk quietly. Running can be heard.', 'Stay out of trouble for 8 seconds and you start healing.', 'Three kills in a row puts a title over your head. Everyone can see it.', 'Five kills in a row gives you a 100 point bonus shield. It does not grow back.', 'Ten kills in a row doubles your damage for 10 seconds.', 'A gold bar over a head means a bonus shield. x2 means double damage.', 'Press {store} to switch between the AK, sniper and shotgun.', 'Press {reload} behind cover. Do not wait for an empty gun.', 'The roofs are solid. Fight from on top or hide underneath.'];
 let tipN = Math.floor(rnd() * TIPS.length); const tip = id => { tipN = (tipN + 7) % TIPS.length; chips($(id), 'Tip: ' + TIPS[tipN]); };
 tip('mtip'); setInterval(() => { if (!playing && !document.hidden) tip('mtip'); }, 8000);
 const PARK = G.MAP, newHere = () => { $('tutnew').hidden = !!set.tut; };
@@ -759,5 +764,5 @@ Bots.nav(); size(); menuCam(0); { // draw everything once now, so nothing has to
   const hid = []; scene.traverse(o => { if (!o.visible) { hid.push(o); o.visible = true; } }); renderer.shadowMap.needsUpdate = true; renderer.render(scene, cam); hid.forEach(o => o.visible = false); }
 $('load').remove(); requestAnimationFrame(frame);
 for (const w of WN) Art.picture(renderer, w); // draw every gun once now, so nobody joining causes a hitch
-G.dbg = { hit: v => strike(me, v, 999, 'body', 'ak', { x: v.x, y: v.y + 1, z: v.z }), hurt: (e, n) => damage(e, n, 'x', 'body', 'ak'), hurtMe: () => damage(me, 999, me.id, 'body', 'nade'), ents, match, tick, step, start, set, look, keys, edge, cam, renderer, scene, get me() { return me; }, get host() { return host; }, lockOn() { locked = true; pause(false); }, input };
+G.dbg = { zap: (v, n) => strike(me, v, n, 'body', 'ak', { x: v.x, y: v.y + 1, z: v.z }), hit: v => strike(me, v, 999, 'body', 'ak', { x: v.x, y: v.y + 1, z: v.z }), hurt: (e, n) => damage(e, n, 'x', 'body', 'ak'), hurtMe: () => damage(me, 999, me.id, 'body', 'nade'), ents, match, tick, step, start, set, look, keys, edge, cam, renderer, scene, get me() { return me; }, get host() { return host; }, lockOn() { locked = true; pause(false); }, input };
 }

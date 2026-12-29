@@ -1,8 +1,8 @@
-// Gun skins: the catalogue, boxes bought with coins from kills (never money), codes to share, and a maker for your own.
+// Gun skins: the catalogue, boxes bought with points from playing (never money), codes to share, and a maker for your own.
 // A look is 28 bytes: 8 part colours, a second colour, pattern, glow. Written as text that is 38 characters, which is all other players are sent.
 window.G = window.G || {};
 {
-// ---- the switch: false = everyone has the default gun, nothing can be opened, added or worn. Coins are saved up meanwhile ----
+// ---- the switch: false = everyone has the default gun, nothing can be opened, added or worn. Points are saved up meanwhile ----
 const OPEN = !!(window.ROOM_CONF && window.ROOM_CONF.skins) || false;
 const KEY = 'woodyville-skins', PRICE = 100, PITY = 10, LOOK_RE = /^[\w-]{38}$/, PARTS = ['body', 'panel', 'stripe', 'metal', 'dark', 'trim', 'grip', 'lamp'], PATTERNS = ['Plain', 'Fade to second colour', 'Patches of second colour'];
 const RARITY = { common: { name: 'Common', odds: 60, back: 20, hex: '#8a949c' }, rare: { name: 'Rare', odds: 27, back: 40, hex: '#2f7fd6' }, epic: { name: 'Epic', odds: 10, back: 80, hex: '#a34fd8' }, legendary: { name: 'Legendary', odds: 3, back: 200, hex: '#e8a300' } };
@@ -58,7 +58,7 @@ G.Skins.ui = api => {
   const card = (s, tag) => { const c = el(tag || 'div', 'skin'), r = s.rarity && RARITY[s.rarity]; c.style.setProperty('--r', r ? r.hex : s.custom ? '#1f9d6b' : '#10161a'); c.append(pic(s.look), el('b', '', s.name), el('small', '', r ? r.name : s.custom ? 'Custom' : 'Default')); return c; };
   let busy = false; const make = { c: [0x2f6a8a, 0x4a90b8, 0xf0c040, 0x7a8088, 0x1a2830, 0xd8e4ea, 0x1f2c34, 0x60e0ff], two: 0xe05a90, pat: 1, glow: 10 };
   function draw() {
-    $('skcoins').textContent = $('skcoins2').textContent = S.c.toLocaleString('en-US'); $('sklocked').hidden = OPEN; $('skopen').disabled = busy || !OPEN || S.c < PRICE; $('skopen').textContent = !OPEN ? 'Boxes are not open yet' : S.c < PRICE ? `Open a box: ${PRICE - S.c} more coins needed` : `Open a box for ${PRICE} coins`;
+    $('skcoins').textContent = $('skcoins2').textContent = S.c.toLocaleString('en-US'); $('sklocked').hidden = OPEN; $('skopen').disabled = busy || !OPEN || S.c < PRICE; $('skopen').textContent = !OPEN ? 'Boxes are not open yet' : S.c < PRICE ? `Open a box: ${PRICE - S.c} more points needed` : `Open a box for ${PRICE} points`;
     $('skpity').textContent = `Epic or better is certain within ${PITY - S.n} ${PITY - S.n === 1 ? 'box' : 'boxes'}.`;
     const own = mine(); $('skmine').replaceChildren(...own.map(s => { const c = card(s, 'button'); c.type = 'button'; const on = (OPEN ? S.e : '') === s.id; c.setAttribute('aria-pressed', on); c.append(el('em', '', on ? 'Using' : 'Use')); c.onclick = () => G.Skins.wear(s.id); if (!s.custom) return c; const w = el('div', 'skwrap'), b = el('div', 'row'), k = el('button', '', 'Copy code'), x = el('button', '', 'Remove'); k.type = x.type = 'button'; k.onclick = () => copy(s.id); x.onclick = () => G.Skins.drop(s.id); b.append(k, x); w.append(c, b); return w; }));
     $('skall').replaceChildren(...CAT.map(s => { const c = card(s); if (!S.o.includes(s.id)) { c.classList.add('no'); c.append(el('em', '', 'Not found yet')); } else c.append(el('em', '', 'Yours')); return c; }));
@@ -70,7 +70,7 @@ G.Skins.ui = api => {
     strip.replaceChildren(...list.map(s => card(s))); $('skreel').hidden = false; $('skgot').textContent = ''; const calm = matchMedia('(prefers-reduced-motion:reduce)').matches, W = strip.children[1].offsetLeft - strip.children[0].offsetLeft, to = strip.children[29].offsetLeft + strip.children[29].offsetWidth * (.3 + Math.random() * .4) - $('skreel').clientWidth / 2, ms = calm ? 50 : 4200;
     strip.style.transition = 'none'; strip.style.transform = 'translateX(0)'; void strip.offsetWidth; strip.style.transition = `transform ${ms}ms cubic-bezier(.1,.75,.12,1)`; strip.style.transform = `translateX(${-to}px)`;
     let last = -1; const t0 = performance.now(), tick = () => { if (performance.now() - t0 > ms) return; const x = -new DOMMatrixReadOnly(getComputedStyle(strip).transform).m41, n = Math.floor((x + $('skreel').clientWidth / 2) / W); if (n !== last) { last = n; api.sound('ui'); } requestAnimationFrame(tick); }; if (!calm) tick();
-    setTimeout(() => { busy = false; strip.children[29].classList.add('won'); $('skgot').textContent = got.dup ? `${got.skin.name}. You already have it, so you got ${got.back} coins back.` : `You got ${got.skin.name}! ${RARITY[got.skin.rarity].name}.`; api.sound(got.skin.rarity === 'common' ? 'zoneMine' : 'win'); draw(); }, ms + 120);
+    setTimeout(() => { busy = false; strip.children[29].classList.add('won'); $('skgot').textContent = got.dup ? `${got.skin.name}. You already have it, so you got ${got.back} points back.` : `You got ${got.skin.name}! ${RARITY[got.skin.rarity].name}.`; api.sound(got.skin.rarity === 'common' ? 'zoneMine' : 'win'); draw(); }, ms + 120);
   };
   $('skadd').onclick = () => { const r = G.Skins.add($('skcode').value); $('sksaid').textContent = r === 'bad' ? 'That is not a skin code. Copy the whole thing and try again.' : r === 'have' ? 'You already have that one.' : r === 'full' ? 'You have 40 custom skins. Remove one first.' : r === 'closed' ? 'Skins are not open yet.' : 'Added. It is under My skins.'; if (r.startsWith('WS1')) $('skcode').value = ''; };
   const show = () => { const s = pic(pack(make)); $('mkpic').replaceChildren(s); };

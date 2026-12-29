@@ -27,7 +27,7 @@ function buildNav() {
     return f;
   };
   // Walk in a straight line like P.move does. Returns the height reached, or null when blocked.
-  const walk = (x, y, z, tx, tz, r = P.R, drop = 3.5) => {
+  const walk = (x, y, z, tx, tz, r = P.R, drop = 4.5) => {
     const d = Math.hypot(tx - x, tz - z), n = Math.max(1, Math.ceil(d / 0.16)), sx = (tx - x) / n, sz = (tz - z) / n;
     for (let i = 0; i < n; i++) {
       x += sx; z += sz;
@@ -64,7 +64,10 @@ function buildNav() {
   // Only keep what can be reached from a spawn
   const open = []; for (const s of m.nav || m.spawns) { const n = nearest(s.x, s.y, s.z, true); if (n && !n.ok) { n.ok = true; open.push(n); } }
   while (open.length) { const n = open.pop(); for (let k = 0; k < n.links.length; k += 2) if (!n.links[k].ok) { n.links[k].ok = true; open.push(n.links[k]); } }
-  nav = m.net = { map: m, N, ok: N.filter(n => n.ok), nearest, walk, g: new Float32Array(N.length), from: new Int32Array(N.length), mark: new Int32Array(N.length), run: 0 };
+  // Places only a super jump reaches are fine to stand on, as long as there is a way down. Bots never plan a walk up there
+  const ok = N.filter(n => n.ok), into = N.map(() => []); for (const n of N) for (let k = 0; k < n.links.length; k += 2) into[n.links[k].id].push(n);
+  const down = [...ok]; while (down.length) for (const n of into[down.pop().id]) if (!n.ok) { n.ok = true; down.push(n); }
+  nav = m.net = { map: m, N, ok, nearest, walk, g: new Float32Array(N.length), from: new Int32Array(N.length), mark: new Int32Array(N.length), run: 0 };
   return nav;
 }
 const getNav = () => nav && nav.map === G.MAP ? nav : nav = G.MAP.net || buildNav();
@@ -79,18 +82,19 @@ function search(V, a, b, lane) {
     hq[i] = q; hf[i] = f; return r;
   };
   const h = n => Math.hypot(n.x - b.x, n.z - b.z), done = V.done || (V.done = new Int32Array(N.length));
+  const trail = id => { const p = []; for (let k = id; k >= 0; k = from[k]) p.push(N[k]); return p.reverse(); }; let close = a, cd = h(a);
   g[a.id] = 0; from[a.id] = -1; mark[a.id] = run; push(a.id, h(a));
   while (hq.length) {
     const id = pop(); if (done[id] === run) continue; done[id] = run;
-    if (id === b.id) { const p = []; for (let k = id; k >= 0; k = from[k]) p.push(N[k]); return p.reverse(); }
-    const n = N[id];
+    if (id === b.id) return trail(id);
+    const n = N[id], far = h(n); if (far < cd) { cd = far; close = n; }
     for (let k = 0; k < n.links.length; k += 2) {
       const m = n.links[k]; if (done[m.id] === run) continue;
       const c = g[id] + n.links[k + 1] * (1 + m.pen + lane[((m.x + 90) / 6 | 0) * 5 + ((m.z + 90) / 6 | 0) * 3 & 31]);
       if (mark[m.id] !== run || c < g[m.id]) { mark[m.id] = run; g[m.id] = c; from[m.id] = id; push(m.id, c + h(m)); }
     }
   }
-  return null;
+  return close === a ? null : trail(close.id); // no way there: as near as possible
 }
 let budgetT = -1, budgetN = 0;
 const mayPlan = t => { if (t !== budgetT) { budgetT = t; budgetN = 0; } return budgetN++ < 2; }; // at most two searches per frame
@@ -131,7 +135,7 @@ function wake(B, me, t) {
   stop(B);
   Object.assign(B, { fresh: false, yaw: me.yaw, pitch: me.pitch || 0, tgt: null, seen: new Map(), senseAt: t + rnd() * 0.1, last: null, hp: me.hp + (me.shield || 0) + (me.boost || 0), noiseT: t, lookUntil: 0,
     ex: 0, ey: 0, tx: 0, tz: 0, onFor: 0, burst: 0, pauseUntil: 0, shots: 0, shotAt: -9, mag: null, side: rnd() < 0.5 ? 1 : -1, phase: 'stop', phaseUntil: 0, push: 0, glance: 0, glanceAt: 0, scan: null, alertUntil: 0, quietAt: 0, checkAt: 0, look: null, crouchUntil: 0, headAim: false,
-    goalAt: 0, hold: 0, zoneKey: '', want: 'ak', askAt: -9, askW: null, reloadAt: -9, coverUntil: 0, stuckT: t, stuckX: me.x, stuckZ: me.z, stuckN: 0, jink: 0, runKnife: false, clickAt: 0, dryAt: 0, dashAt: t + between(0.5, 2.5), hopAt: t + between(1, 4) });
+    goalAt: 0, hold: 0, zoneKey: '', want: '', leapAt: t + between(3, 12), squat: 0, askAt: -9, askW: null, reloadAt: -9, coverUntil: 0, stuckT: t, stuckX: me.x, stuckZ: me.z, stuckN: 0, jink: 0, runKnife: false, clickAt: 0, dryAt: 0, dashAt: t + between(0.5, 2.5), hopAt: t + between(1, 4) });
 }
 
 const chest = e => e.y + G.P.SHAPE(e.crouch).mid, head = e => e.y + G.P.SHAPE(e.crouch).hy;
@@ -214,7 +218,7 @@ function think(B, me, W, dt) {
   }
 
   // ----- where to go -----
-  const mag = me.mag || {}, ak = mag.ak ?? 1, pi = mag.pistol ?? 1, have = me.weapon === 'knife' ? 1 : mag[me.weapon] ?? 1;
+  const mag = me.mag || {}, main = me.main || 'ak', ak = mag[main] ?? 1, pi = mag.pistol ?? 1, have = me.weapon === 'knife' ? 1 : mag[me.weapon] ?? 1;
   if (ak > 0) B.dryAt = t; const noAk = t - B.dryAt > 6; // still empty after that long: nothing left to load
   const fd = foe ? Math.hypot(foe.x - me.x, foe.z - me.z) : 1e9;
   let dir = null, go = 1;
@@ -289,13 +293,14 @@ function think(B, me, W, dt) {
   else if (sp > 1.1) steer(-vx / sp, -vz / sp); // counter-strafe
 
   // ----- hands -----
-  const busy = me.reloading; let want = noAk ? 'pistol' : 'ak';
+  const busy = me.reloading; let want = noAk ? 'pistol' : main; const shot = main === 'shotgun', snipe = main === 'sniper';
   if (foe) {
     if (fd < 2.4 && have === 0) want = 'knife';
     else if (me.weapon === 'knife' && fd < 2.6 && B.runKnife) want = 'knife';
     else if (ak === 0 && pi > 0 && fd < 13) want = 'pistol';
+    else if (pi > 0 && (shot && fd > (me.weapon === 'pistol' ? 10 : 15) || snipe && fd < (me.weapon === 'pistol' ? 6 : 4))) want = 'pistol'; // wrong distance for the big gun
   } else if (B.runKnife && dir && !B.last && !zone && t > B.quietAt && !busy) want = 'knife';
-  else if (zone && !inZone && zd > 14 && !B.last && B.boldness > 0.45 && ak > 12) want = 'knife';
+  else if (zone && !inZone && zd > 14 && !B.last && B.boldness > 0.45 && ak >= G.W[main].mag * .8) want = 'knife';
   if (hurt || loud && Math.hypot(loud.x - me.x, loud.z - me.z) < 12) B.quietAt = t + 2.5;
   if (want !== me.weapon && !(busy && !foe) && (B.askW !== want || t - B.askAt > 1.2)) { I.weapon = want; B.askW = want; B.askAt = t; }
   if (want === me.weapon) B.askW = null;
@@ -307,13 +312,14 @@ function think(B, me, W, dt) {
     if (B.mag != null && B.magW === me.weapon && have < B.mag) { B.shots += B.mag - have; B.shotAt = t; B.burst -= B.mag - have; }
     B.mag = have; B.magW = me.weapon; if (t - B.shotAt > w.reset) B.shots = 0;
     if (foe && vis && vis.vis && !busy && have > 0 && !fleeing) {
-      const tol = Math.max(0.42 / Math.max(fd, 1), 1.1 * D) * lerp(1.5, 1.05, s), on = Math.abs(wrap(B.trueYaw - B.yaw)) < tol && Math.abs(B.truePitch - B.pitch) < tol * 1.6 + B.shots * w.kick;
-      const calm = sp < 1.3 || fd < 6 || me.weapon === 'pistol' && fd < 6;
-      if (B.burst <= 0 && t > B.pauseUntil && on) {
+      const sn = me.weapon === 'sniper', sg = me.weapon === 'shotgun', tol = Math.max(0.42 / Math.max(fd, 1), 1.1 * D) * lerp(1.5, 1.05, s) * (sg ? 1.5 : 1), on = Math.abs(wrap(B.trueYaw - B.yaw)) < tol && Math.abs(B.truePitch - B.pitch) < tol * 1.6 + B.shots * w.kick;
+      const calm = sg || sp < 1.3 || !sn && fd < 6 || me.weapon === 'pistol' && fd < 6;
+      if (B.burst <= 0 && t > B.pauseUntil && on && !(sg && fd > 10) && !(sn && B.onFor < lerp(1.1, .55, s))) {
         B.burst = fd < 6 ? 6 + rnd() * 6 | 0 : fd < 14 ? 3 + rnd() * 4 | 0 : 1 + rnd() * 3 | 0;
+        if (sn) B.burst = 1; else if (sg) B.burst = 2;
         B.pauseUntil = 0;
       }
-      if (fd > 13 && s > 0.3 && B.phase === 'stop') I.ads = true;
+      if (fd > (sn ? 6 : 13) && (sn || s > 0.3) && B.phase === 'stop') I.ads = true;
       if (B.burst > 0 && calm && (on || B.shots > 0 && t - B.shotAt < 0.25)) {
         if (w.auto) I.fire = true;
         else if (t >= B.clickAt) { I.fire = true; B.clickAt = t + w.gap * lerp(2, 1.25, s) * between(0.95, 1.4); }
@@ -340,9 +346,12 @@ function think(B, me, W, dt) {
     if (d) { steer(d.x, d.z); I.dash = true; I.crouch = false; B.dashAt = t + (hurt ? between(0.8, 1.6) : between(1.2, 2.8)); if (foe) { B.phase = 'stop'; B.phaseUntil = t + between(0.25, 0.45); } }
   }
   if (!I.dash && dir && go && me.ground && !me.reloading && t > B.hopAt) { // hops keep speed over open ground, and now and then throw off someone's aim
-    const far = !foe && dir.d > 5, dodge = foe && fd > 4 && fd < 20 && B.phase === 'strafe' && s > 0.3;
-    if ((far || dodge && rnd() < 0.5) && V.walk(me.x, me.y, me.z, me.x + dir.x * 4, me.z + dir.z * 4, P.R, 0.5) != null) { I.jump = true; B.hopAt = t + (far ? (rnd() < 0.65 ? 0.35 : between(2, 6)) : between(2.5, 6)); } else B.hopAt = t + 0.4;
+    const far = !foe && dir.d > 5, dodge = foe && fd > 2.5 && fd < 22 && B.phase === 'strafe';
+    if ((far || dodge && rnd() < 0.75) && V.walk(me.x, me.y, me.z, me.x + dir.x * 4, me.z + dir.z * 4, P.R, 0.5) != null) { I.jump = true; B.hopAt = t + (far ? (rnd() < 0.75 ? 0.35 : between(1.2, 3.5)) : between(1.2, 3)); } else B.hopAt = t + 0.4;
   }
+  // ----- super jump: flat for a moment, then up. Now and then on the move, or to get out of trouble -----
+  if (B.squat) { if (I.dash || !me.ground || t > B.squat + .5) B.squat = 0; else { I.crouch = true; if (t > B.squat) I.jump = true; else I.jump = false; } }
+  else if (dir && go && me.ground && !me.leapCd && !me.reloading && !I.dash && !inZone && t > B.leapAt) { B.leapAt = t + (rnd() < .4 ? between(3, 6) : between(7, 16)); if (!foe && dir.d > 1.5 || hurt || fd > 9 && fd < 25) { B.squat = t + .24; I.crouch = true; I.jump = false; } }
   return I;
 }
 
@@ -350,8 +359,10 @@ function think(B, me, W, dt) {
 function fight(B, me, foe, fd, zone, inZone, t) {
   const V = nav, dx = (foe.x - me.x) / (fd || 1), dz = (foe.z - me.z) / (fd || 1);
   if (me.weapon === 'knife' && B.askW == null || fd < 3 && (me.mag || {})[me.weapon] === 0) return { x: dx, z: dz, d: fd, stop: fd < 1 };
+  const rush = me.main === 'shotgun' && fd > 4; // useless from afar: close in, weaving
+  if (rush && B.phase === 'stop' && !me.reloading) B.phaseUntil = 0;
   if (t > B.phaseUntil) {
-    if (B.phase === 'stop') { B.phase = 'strafe'; B.phaseUntil = t + between(0.55, 1.35); B.flipAt = rnd() < 0.45 ? t + between(0.22, 0.6) : 1e9; if (rnd() < 0.5) B.side *= -1; B.push = fd > 16 ? 0.7 : fd < 4 ? -0.35 : between(-0.25, 0.45); }
+    if (B.phase === 'stop') { B.phase = 'strafe'; B.phaseUntil = t + between(0.55, 1.35); B.flipAt = rnd() < 0.45 ? t + between(0.22, 0.6) : 1e9; if (rnd() < 0.5) B.side *= -1; B.push = rush ? 1.4 : me.weapon === 'sniper' && fd < 12 ? -0.5 : fd > 16 ? 0.7 : fd < 4 ? -0.35 : between(-0.25, 0.45); }
     else { B.phase = 'stop'; B.phaseUntil = t + lerp(0.6, 0.34, B.skill) * between(0.7, 1.4); }
   }
   if (B.phase === 'strafe' && t > B.flipAt) { B.flipAt = 1e9; B.side *= -1; } // a sudden change of direction
