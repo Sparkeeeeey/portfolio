@@ -96,8 +96,8 @@ const sees = (a, b) => !smoky(a, b) && los(a, b);
 G.P = { sees, topOf, R, STEP, GRAV, H, EYE, SHAPE, hitBox, floorAt, move, tuck, ray, los, rayBody };
 G.W = {
   ak: { name: 'AK', auto: true, gap: 0.125, mag: 15, reserve: 60, reload: 2.4, equip: 0.9, run: 4.6, head: 50, body: 20, legs: 14, range: [[10, 1.4], [18, 1], [32, 0.92]], spread: 0.22 * deg, bloom: 0.17 * deg, maxBloom: 1.5 * deg, moveSpread: 5 * deg, kick: 0.62 * deg, adsZoom: 1.3, reset: 0.38 },
-  // a steady beam while the trigger is held: every 0.125 s it burns whoever it touches. mag is the battery, about two seconds
-  pistol: { name: 'Laser', auto: true, beam: true, gap: 0.125, mag: 15, reserve: 45, reload: 1.7, equip: 0.6, run: 4.95, head: 45, body: 30, legs: 24, range: [[16, 1], [30, 0.6]], spread: 0.05 * deg, bloom: 0, maxBloom: 0, moveSpread: 0.5 * deg, kick: 0, adsZoom: 1.2, reset: 0.45 },
+  // a steady beam while the trigger is held: every 0.125 s it burns whoever it touches. mag is the battery, about two seconds. No headshots: a head hit counts as a body hit
+  pistol: { name: 'Laser', auto: true, beam: true, gap: 0.125, mag: 15, reserve: 45, reload: 1.7, equip: 0.6, run: 4.95, head: 25, body: 25, legs: 24, range: [[16, 1], [30, 0.6]], spread: 0.05 * deg, bloom: 0, maxBloom: 0, moveSpread: 0.5 * deg, kick: 0, adsZoom: 1.2, reset: 0.45 },
   // bolt action: close to exact from the hip, exact through the scope. pierce = thickest wall in metres a shot passes, at full damage
   sniper: { name: 'Sniper', auto: false, scope: true, bolt: true, gap: 0.85, mag: 5, reserve: 15, reload: 2.8, equip: 0.9, run: 4.7, head: 160, body: 60, legs: 50, pierce: 1.6, spread: 0.35 * deg, bloom: 0, maxBloom: 0, moveSpread: 1.8 * deg, kick: 2 * deg, adsZoom: 3.4, adsRun: 0.65, adsTime: 0.08, reset: 0.5 },
   // double barrel: every pellet flies on its own inside the spread cone, and does next to nothing past a few metres

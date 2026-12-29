@@ -87,7 +87,7 @@ const match = { id: 0, mode: 'ffa', left: 0, ph: 'play', z: 0, zt: 0, sc: [0, 0]
 let evenT = 0, host = false, hostGone = 0, acc = 0, evS = [], evH = [], seq = 1, joinT = 0; const seen = new Map();
 const pushS = a => { evS.push([seq++, ...a]); if (evS.length > 18) evS.shift(); }, pushH = a => { evH.push([seq++, ...a]); if (evH.length > 14) evH.shift(); };
 function fresh() { Object.assign(match, { id: match.id + 1, left: RULES[match.mode].time, ph: 'play', z: 0, zt: RULES.koth.move, sc: [0, 0], own: -1 }); reset(); }
-function reset() { nades.length = 0; G.smokes.length = 0; if (host) match.pk = []; for (const e of ents.values()) { e.kills = 0; e.deaths = 0; e.aids = 0; e.run = 0; e.powT = 0; if (e.mine) spawn(e); } $('end').hidden = true; feed.textContent = ''; if (playing) say(RULES[match.mode].name, match.mode === 'ffa' ? `First to ${GOAL} kills, or most kills after 5 minutes.` : 'Hold the ring. Most points in 5 minutes wins.', 3); }
+function reset() { nades.length = 0; G.smokes.length = 0; if (host) match.pk = []; for (const e of ents.values()) { e.kills = 0; e.deaths = 0; e.aids = 0; e.run = 0; e.powT = 0; if (e.mine) spawn(e); } $('end').hidden = true; feed.textContent = ''; if (playing) say(RULES[match.mode].name, match.mode === 'ffa' ? `First to ${GOAL} kills on real players. Bots only give points.` : 'Hold the ring. Most points in 5 minutes wins.', 3); }
 const leader = () => [...ents.values()].sort((a, b) => b.kills - a.kills || a.deaths - b.deaths)[0];
 const humans = () => [...ents.values()].filter(e => !e.bot);
 // Bots belong to the match, not to one player: anyone can change them, whoever runs the match carries it out
@@ -158,7 +158,7 @@ function onKill(vid, by, w, part, aid = []) {
   v.alive = false; v.deadAt = T; v.hp = 0; if (tut) tut.kill(v, a, w, part);
   if (v.model && v !== me) { const d = a ? { x: v.x - a.x, y: 0, z: v.z - a.z } : { x: 0, y: 0, z: 1 }, l = Math.hypot(d.x, d.z) || 1; v.model.die({ x: d.x / l, y: 0, z: d.z / l }); }
   if (v === me) Sfx.play('fah', null); // everyone pops like a balloon: the model does it, see Art.onPop
-  if (a && a !== v && a.mine) { a.kills++; a.streak++; if (a.streak % 2 === 0 && a.dashN < DASHES && ++a.dashN === DASHES) a.dashCd = 0; }
+  if (a && a !== v && a.mine) { if (!v.bot) a.kills++; a.streak++; if (a.streak % 2 === 0 && a.dashN < DASHES && ++a.dashN === DASHES) a.dashCd = 0; }
   if (a === me && v !== me) { Sfx.play('kill', null); marker('kill'); say('', (part === 'head' ? 'Headshot: ' : 'Eliminated: ') + v.name + (tut ? '' : `  +${v.bot ? 10 : 20} points`), 1.6); }
   if (v === me) { tip('dtip'); deathCam(); $('dead').hidden = false; $('killer').textContent = a && a !== me ? a.name : 'yourself'; $('killw').textContent = a ? `${W[w] ? W[w].name : ''}${part === 'head' ? ', headshot' : ''}, ${Math.max(0, Math.ceil(a.hp + a.shield + (a.boost || 0)))} health left` : ''; keys.ads = false; }
   if (!tut) { if (a === me && v !== me) { Board.kill(!v.bot, (me.run | 0) + 1); Skins.earn(v.bot ? 10 : 20); } if (v === me) Board.death(); }
@@ -194,6 +194,7 @@ function shoot(e, w) {
     if ((w.pierce ? wall.box.mat !== 'ground' && wall.exit - wall.t < w.pierce : wall.box.pen && wall.exit - wall.t < 2.2) && i < 2) { skip = wall.box; from += wall.exit + .01; oo = at(o, d, from); if (w.pierce) fx.impact(oo, d); else mul *= .6; } else break;
   }
   const b = at(o, d, end);
+  if (hit && w.beam) hit.part = 'body'; // the laser has no headshots
   if (hit && e.bot && hit.part === 'head') { // a bot gets one headshot per life of the person it is shooting, the rest count as body hits
     const k = e.heads || (e.heads = {}); if (k[hit.v.id] === hit.v.life) hit.part = 'body'; else k[hit.v.id] = hit.v.life; }
   if (hit) strike(e, hit.v, Math.round(w[hit.part] * mul * G.falloff(w, end)), hit.part, e.weapon, b);
@@ -701,7 +702,7 @@ async function start() {
   let col = 0; while (cols.has(col) && col < 7) col++;
   me = mk('me', { mine: true, main: MAIN.includes(set.gun) ? set.gun : 'ak', name: set.name, color: col, team: c[0] > c[1] ? 1 : 0 }); if (hero) hero.group.visible = false;
   storeOn = false; $('store').hidden = true; labels();
-  playing = true; spawn(me); camY = me.y; document.body.className = 'in'; b.disabled = false; b.textContent = 'Play'; pause(!locked); say(RULES[match.mode].name, match.mode === 'ffa' ? `First to ${GOAL} kills, or most kills after 5 minutes.` : 'Your team is blue, enemies are red. Hold the ring.', 3.5);
+  playing = true; spawn(me); camY = me.y; document.body.className = 'in'; b.disabled = false; b.textContent = 'Play'; pause(!locked); say(RULES[match.mode].name, match.mode === 'ffa' ? `First to ${GOAL} kills on real players. Bots only give points.` : 'Your team is blue, enemies are red. Hold the ring.', 3.5);
 }
 Art.onPop = (p, hex) => { const f = P.floorAt(p.x, p.y, p.z); fx.pop(p, hex, f < -5 ? p.y - 1 : f); Sfx.play('pop', p); };
 async function quit() { closeChat(); $('chatlog').textContent = ''; talk.clear(); playing = false; if (tut) endTut(); fallen = null; if (ghost) ghost.group.visible = false; storeOn = false; scoped = false; $('store').hidden = $('scope').hidden = $('charge').hidden = true; nades.length = 0; G.smokes.length = 0; nadeTick(1); match.pk = []; pickM.forEach(g => g.visible = false); for (const e of [...ents.values()]) drop(e); me = null; document.body.className = ''; for (const i of ['pause', 'dead', 'end', 'board', 'say', 'yard']) $(i).hidden = true; if (document.pointerLockElement) document.exitPointerLock(); free = locked = false; feed.textContent = ''; await Net.leave(); }
