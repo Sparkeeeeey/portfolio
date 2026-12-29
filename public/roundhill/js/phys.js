@@ -100,7 +100,7 @@ G.W = {
   // bolt action: close to exact from the hip, exact through the scope. pierce = thickest wall in metres a shot passes, at full damage
   sniper: { name: 'Sniper', auto: false, scope: true, bolt: true, gap: 0.85, mag: 5, reserve: 15, reload: 2.8, equip: 0.9, run: 4.7, head: 160, body: 90, legs: 75, pierce: 1.6, spread: 0.35 * deg, bloom: 0, maxBloom: 0, moveSpread: 1.8 * deg, kick: 2 * deg, adsZoom: 3.4, adsRun: 0.65, adsTime: 0.08, reset: 0.5 },
   // double barrel: every pellet flies on its own inside the spread cone, and does next to nothing past a few metres
-  shotgun: { name: 'Shotgun', auto: false, pellets: 9, gap: 0.5, mag: 2, reserve: 20, reload: 1.6, equip: 0.8, run: 4.8, head: 24, body: 20, legs: 15, range: [[3.4, 1], [5.4, 0.66], [9, 0.32], [14, 0.08]], spread: 3.2 * deg, bloom: 0, maxBloom: 0, moveSpread: 0.6 * deg, kick: 2.6 * deg, adsZoom: 1.12, reset: 0.5 },
+  shotgun: { name: 'Shotgun', auto: false, pellets: 9, gap: 0.32, mag: 2, reserve: 20, reload: 1, equip: 0.8, run: 4.8, head: 24, body: 20, legs: 15, range: [[3.4, 1], [5.4, 0.66], [9, 0.32], [14, 0.08]], spread: 3.2 * deg, bloom: 0, maxBloom: 0, moveSpread: 0.6 * deg, kick: 2.6 * deg, adsZoom: 1.12, reset: 0.5 },
   // thrown, not held: one at a time, back after cd seconds. Not enough to finish a full-health player alone
   nade: { name: 'Grenade', cd: 10, fuse: 1.6, near: 7, far: 25, charge: 1.1, radius: 5, dmg: 125 },
   // the cloud every grenade leaves behind
